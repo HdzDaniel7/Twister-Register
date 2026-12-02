@@ -990,9 +990,9 @@ step('  y con la pieza girada el marco gira con ella, no contra ella', () => {
   drawer('ref');
   const ejeX = () => {
     window.BARCOMP.drawGizmo();
-    /* el brazo X: el circulo que lleva el texto X, en el mismo orden de pintado */
+    /* el brazo del eje interno x: el circulo que lleva el texto Y, en el mismo orden de pintado */
     const g = q('#gizmo svg');
-    const t = [...g.querySelectorAll('text')].findIndex(e => e.textContent === 'X');
+    const t = [...g.querySelectorAll('text')].findIndex(e => e.textContent === 'Y');
     const c = g.querySelectorAll('circle')[t];
     return [+c.getAttribute('cx'), +c.getAttribute('cy')];
   };

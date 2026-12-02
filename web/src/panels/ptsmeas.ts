@@ -6,6 +6,7 @@
    lo tecleado vive en ptstate.ts (borrador de interfaz, sin pasos de deshacer).
    ========================================================================= */
 import { T } from '../i18n.ts';
+import { AXIS_LABEL } from '../i18n/axes.ts';
 import type { Model } from '../types.ts';
 import { ST } from '../state.ts';
 import { ptUI, ptSync, ptResult, ptVariant, ptAllMeasured, ptFrameToTyped } from '../ptstate.ts';
@@ -14,7 +15,7 @@ import { fx, esc, cls, sgn } from './fmt.ts';
 import type { I18nKey } from './fmt.ts';
 import { safeColor } from '../safe.ts';
 
-const AX = ['X', 'Y', 'Z'];
+const AX = AXIS_LABEL;
 
 /** Valor de un campo: vacío si no hay, 3 decimales como mucho. */
 const val = (x: number | null | undefined): string =>

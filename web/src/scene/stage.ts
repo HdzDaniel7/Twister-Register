@@ -16,6 +16,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import * as E from '../engine.ts';
 import { ST, anchoredShownPis, placeMatrix, shownBasis } from '../state.ts';
 import { T } from '../i18n.ts';
+import { axisLabel } from '../i18n/axes.ts';
 import { esc, safeColor } from '../safe.ts';
 import { $ } from '../dom.ts';
 import { edgesGeometry } from './geometry.ts';
@@ -353,7 +354,7 @@ export function drawGizmo() {
         stroke-width="1.6" stroke-linecap="round" opacity="${op}"/>
       <circle cx="${x}" cy="${y}" r="7.5" fill="${col}" opacity="${op}"/>
       <text x="${x}" y="${(a.y + 3.2).toFixed(1)}" text-anchor="middle" font-size="9"
-        font-weight="600" fill="var(--bg)" opacity="${op}">${T(a.k)}</text>`;
+        font-weight="600" fill="var(--bg)" opacity="${op}">${axisLabel(a.k)}</text>`;
   };
   /* El rótulo dice DE DÓNDE es el marco. Sin él el widget vuelve a prometer
      tres nombres sin decir dónde valen, que es el fallo que se acaba de

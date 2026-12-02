@@ -16,6 +16,7 @@
    El residuo sale de `datumResult()`, el MISMO ajuste que dibuja la escena y
    que coloca la pieza: lo escrito y lo pintado no pueden discrepar. ============ */
 import { T } from '../i18n.ts';
+import { AXIS_LABEL } from '../i18n/axes.ts';
 import { ST, datumResult, datumRange } from '../state.ts';
 import { piName } from '../pivotlabel.ts';
 import * as E from '../engine.ts';
@@ -31,7 +32,7 @@ function idxLabel(at: E.DatumAt, i: number, n: number): string {
   return i === n - 1 ? T('dtTail') : 'R' + (i + 1);
 }
 
-const AXN = ['X', 'Y', 'Z'];
+const AXN = AXIS_LABEL;
 
 function card(d: E.Datum, res: E.DatumResid | undefined, tol: number): string {
   const n = datumRange(d.at);

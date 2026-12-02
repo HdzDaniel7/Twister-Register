@@ -1,6 +1,7 @@
 /* ESPAÑOL — el idioma en el que se escriben las claves nuevas.
    ========================================================================= */
 import type { I18nKey } from './keys.ts';
+import { AXIS_LABEL } from './axes.ts';
 
 /* `Record<I18nKey, string>` y no un objeto suelto: con la anotacion, una clave
    que falte aqui es un error de compilacion y una de mas tambien. Es la unica
@@ -96,11 +97,11 @@ export const es: Record<I18nKey, string> = {
  gainOne: 'Ganancia', sbOne: 'Recuperación',
  secOneConst: 'La barra es redonda: una sola constante. Con Iz = Iy no hay «de canto» ni «de plano», así que repartir en dos compensaría un doblez con el retorno del otro.',
  confirmNew: '¿Crear un modelo nuevo vacío? Se perderá lo no guardado.',
- pts: 'Punto', x: 'X', y: 'Y', z: 'Z',
- gizmoClamp: 'Ejes de la sección en el amarre: X el eje de la barra, Y el espesor,'
-   + ' Z el ancho. Elige un doblez en la tabla para verlos ahí.',
- gizmoBend: 'Ejes de la sección al salir del doblez %b: X el eje de la barra ahí,'
-   + ' Y el espesor, Z el ancho.',
+ pts: 'Punto', x: AXIS_LABEL[0], y: AXIS_LABEL[1], z: AXIS_LABEL[2],
+ gizmoClamp: 'Ejes de la sección en el amarre: Y el eje de la barra, Z el espesor,'
+   + ' X el ancho. Elige un doblez en la tabla para verlos ahí.',
+ gizmoBend: 'Ejes de la sección al salir del doblez %b: Y el eje de la barra ahí,'
+   + ' Z el espesor, X el ancho.',
  variants: 'Modelos', addVar: '+ Modelo', dupVar: 'Duplicar',
  setRef: 'Usar como referencia', isRef: 'REF',
  /* Procedencia de una pieza: sin esto, una pieza inventada por el simulador y
@@ -132,7 +133,7 @@ export const es: Record<I18nKey, string> = {
  pinShow: 'Ver', pinShowFree: 'Libre', pinShowHeld: 'Sujeta', pinShowBoth: 'Las dos',
  pinShowTip: 'Qué barra se ve y contra cuál se mide TODO, en todos los modelos a la vez: la libre —el diseño, la pieza fuera del fixture— o la que de verdad queda sujeta por los pines y colgando de su peso. Con «Sujeta» o «Las dos» van con la sujeta las dos tablas, las cotas, la flecha, los puntos PI y sus etiquetas, el desplazamiento entre modelos, la cinta, los colores de los apoyos y dónde nacen los pedestales y pines sembrados. «Las dos» añade la libre en alambre como referencia. Lo único que no cambia es dónde se COLOCA la pieza ni dónde están los apoyos, que están atornillados a la mesa.',
  pinTilt: 'Inclin.', pinTiltTip: 'Cuánto se tumba el poste respecto de la vertical, en grados. 0 = a plomo. Un pin inclinado toca la barra en un punto distinto y con otra dirección: el contacto se resuelve entre los dos ejes en el espacio, no en planta.',
- pinYaw: 'Rumbo', pinYawTip: 'Hacia dónde se tumba, medido en planta desde +X. Sin inclinación no significa nada: un cilindro vertical girado sobre su propio eje es el mismo cilindro.',
+ pinYaw: 'Rumbo', pinYawTip: 'Hacia dónde se tumba, medido en planta desde +Y. Sin inclinación no significa nada: un cilindro vertical girado sobre su propio eje es el mismo cilindro.',
  pinLen: 'Largo', pinLenTip: 'Lo que MIDE el poste desde su base, en milímetros. No es a qué altura está puesto: uno que se queda corto no llega a la barra y no sujeta de lado por bien colocado que esté, y uno demasiado largo acaba tocando también por donde no debe. Para subirlo sin alargarlo está la columna de al lado.',
  pinZ: 'Altura', pinZTip: 'A qué altura sobre la mesa ARRANCA la base del poste, en milímetros. 0 es el pin atornillado a la mesa, que es lo normal. Se levanta para llegar a una barra que pasa alta sin que el poste toque además por debajo, donde a lo mejor pasa otro tramo de la pieza. Lo que lo sostiene ahí arriba —un dado, un suplemento, el propio cuerpo del fixture— no se dibuja ni entra en la cuenta: esto dice dónde está el cilindro, no de qué cuelga.',
  pinDist: 'Dist.', pinDistTip: 'Distancia entre el eje del pin y el eje de la barra donde más se acercan, en el espacio. Con los pines a plomo coincide con la distancia en planta; inclinados, no.',
@@ -366,10 +367,10 @@ export const es: Record<I18nKey, string> = {
  bakeAsk: 'Este modelo tiene Δ sin fundir.\n\nEditar puntos trabaja sobre la geometría efectiva, así que los Δ se funden en la base y quedan en cero.\n\n¿Continuar?',
  dTip: 'Δ extremo vs ref', dTipTip: 'Desplazamiento del extremo más alejado del punto de coincidencia respecto a la referencia', pivSufP0: '(amarre)', pivSufPE: '(punta)', coinTip: 'Punto de coincidencia', coinSet: 'Fijar como punto de coincidencia', dblz: 'dbl',
 
- place: 'Colocación', pivot: 'Punto de coincidencia', plX: 'X absoluta', plY: 'Y absoluta', plZ: 'Z absoluta',
- plRX: 'Giro X', plRY: 'Giro Y', plRZ: 'Giro Z', plReset: 'Restablecer colocación',
- plNote: 'X/Y/Z es la posición del punto de pivote medida desde el 0 del taller; los giros, alrededor de él. Cambiar el pivote no mueve la pieza.',
- plAt: 'En el taller (desde el 0)', markFrame: 'Cotas', frWorld: 'Origen 0', frPiece: 'Pieza (como antes)',
+ place: 'Colocación', pivot: 'Punto de coincidencia', plX: 'Y absoluta', plY: 'Z absoluta', plZ: 'X absoluta',
+ plRX: 'Giro Y', plRY: 'Giro Z', plRZ: 'Giro X', plReset: 'Restablecer colocación',
+ plNote: 'Y/Z/X es la posición del punto de pivote medida desde el 0 del taller; los giros, alrededor de él. Cambiar el pivote no mueve la pieza.',
+ plAt: 'En el taller (desde el 0; orden Y, Z, X)', markFrame: 'Cotas', frWorld: 'Origen 0', frPiece: 'Pieza (como antes)',
  markFrameNote: 'Origen 0: las cotas son coordenadas del taller. Pieza: se mueven con la colocación, como antes. Cambiarlo no convierte los números, solo cómo se leen.',
  ptsFrame: 'Puntos de medición',
  ptsFrameNote: 'Puntos de medición «Por puntos»: en Origen 0 se teclean en coordenadas del taller y quedan fijos; la desviación cambia si mueves la pieza.',
@@ -396,9 +397,9 @@ export const es: Record<I18nKey, string> = {
  pedWorst: 'Vano mayor',
  pedOff: 'la barra no le pasa por encima',
  pedOffN: '{n} sin apoyo',
- pedOffTip: 'El pie queda más lejos del eje de la barra que media cuna más medio ancho de sección: este pedestal no sostiene nada. Mueve X e Y hasta que la barra le pase por encima.',
+ pedOffTip: 'El pie queda más lejos del eje de la barra que media cuna más medio ancho de sección: este pedestal no sostiene nada. Mueve Y y Z hasta que la barra le pase por encima.',
  pedLiftTip: 'Con esta inclinación la barra se despega {v} mm en la punta de la cuna. Se compara contra la tolerancia de punto.',
- pedYawTip: 'Hacia dónde mira el eje largo de la cuna, en planta y desde +x, en grados.'
+ pedYawTip: 'Hacia dónde mira el eje largo de la cuna, en planta y desde +y, en grados.'
    + ' Es un dato del fixture, no una lectura: la cuna está donde alguien la atornilló y'
    + ' NO se apunta sola a la pieza. Media vuelta es la misma chapa, así que 30 y 210'
    + ' describen lo mismo.',
@@ -411,7 +412,7 @@ export const es: Record<I18nKey, string> = {
  seedPed: 'Sembrar {n}',
  clearPed: 'Vaciar',
  fixEmpty: 'Sin pedestales. «Sembrar» reparte unos cuantos bajo la pieza con la altura y la inclinación que pide en cada sitio; a partir de ahí se corrigen con las medidas del fixture real.',
- fixNote: 'El fixture está atornillado a la mesa: X, Y, alto y cuna son del taller y no se mueven cuando la pieza se recoloca. «Pide» es la inclinación que la barra tiene justo encima; Δ es lo que le sobra al pedestal, y se pinta en rojo cuando levanta la barra más que la tolerancia de punto. «Hueco» es el aire entre la cuna y la cara de abajo: positivo la barra vuela, negativo el pedestal estorba. «Vano» es la distancia al pedestal anterior a lo largo de la barra, que es lo que decide la flecha por gravedad.',
+ fixNote: 'El fixture está atornillado a la mesa: Y, Z, alto y cuna son del taller y no se mueven cuando la pieza se recoloca. «Pide» es la inclinación que la barra tiene justo encima; Δ es lo que le sobra al pedestal, y se pinta en rojo cuando levanta la barra más que la tolerancia de punto. «Hueco» es el aire entre la cuna y la cara de abajo: positivo la barra vuela, negativo el pedestal estorba. «Vano» es la distancia al pedestal anterior a lo largo de la barra, que es lo que decide la flecha por gravedad.',
 
  /* --- el resorte: cuándo se puede creer la tendencia (M4) --- */
  sbFew: 'tendencia: faltan piezas',
@@ -497,8 +498,8 @@ export const es: Record<I18nKey, string> = {
  ptTitle: 'Medir y corregir por puntos',
  ptFlow: 'Nominal + Edición = Objetivo. Con Medido: Comando = Objetivo + ganancia·(Nominal − Medido). La «Barra resultante» es la que llega al comando.',
  ptBoard: 'Barra (tablero)',
- ptFrameHint: 'Coordenadas en el marco del punto de coincidencia {p}: origen en ese PI, X por el tramo que llega desde el amarre.',
- ptFrameBest: 'Con «mejor ajuste» el marco es el de la máquina: P0 en el origen, X por la recta de entrada.',
+ ptFrameHint: 'Coordenadas en el marco del punto de coincidencia {p}: origen en ese PI, Y por el tramo que llega desde el amarre.',
+ ptFrameBest: 'Con «mejor ajuste» el marco es el de la máquina: P0 en el origen, Y por la recta de entrada.',
  ptAlign: 'Medidas',
  ptAlignPivot: 'Tal cual',
  ptAlignPivotTip: 'Los puntos medidos se leen tal cual, en el marco del punto de coincidencia.',
@@ -546,11 +547,11 @@ export const es: Record<I18nKey, string> = {
  prxRef: 'Referencia',
  prxActive: 'Modelo activo',
  prxMag: 'Magnitud',
- prxAxX: 'Eje X',
- prxAxY: 'Eje Y',
- prxAxZ: 'Eje Z (arriba)',
- prxAxThick: 'Espesor (y de la sección)',
- prxAxWidth: 'Ancho (z de la sección)',
+ prxAxX: 'Eje Y',
+ prxAxY: 'Eje Z',
+ prxAxZ: 'Eje X (arriba)',
+ prxAxThick: 'Espesor (z de la sección)',
+ prxAxWidth: 'Ancho (x de la sección)',
  prxHint: 'Pinta la pieza A según lo lejos que pasa de la B en el espacio. Solo cuenta la desviación transversal: lo que A esté corrida a lo largo de su eje no se mide. Con un eje, el signo dice hacia dónde queda B (+ = en el sentido del eje).',
  prxLegend: 'Leyenda',
  prxMaxPos: 'Máx +',
@@ -566,7 +567,7 @@ export const es: Record<I18nKey, string> = {
  angRange: 'Fuera de rango: el ángulo interno va de 0 a 180°.',
 
  aDatums: 'Varios puntos (fixture)',
- dtHint: 'Esquema 3-2-1: cada punto sujeta la pieza SOLO en las direcciones que marques (X, Y, Z del marco de la referencia), como un apoyo de fixture. Con más restricciones que grados de libertad se reparte por mínimos cuadrados.',
+ dtHint: 'Esquema 3-2-1: cada punto sujeta la pieza SOLO en las direcciones que marques (Y, Z, X del marco de la referencia), como un apoyo de fixture. Con más restricciones que grados de libertad se reparte por mínimos cuadrados.',
  dtName: 'Nombre',
  dtOn: 'Activo',
  dtAt: 'Tipo',
@@ -587,9 +588,9 @@ export const es: Record<I18nKey, string> = {
  dt321: '3-2-1',
  dtFromFix: 'Desde fixture',
  dtClear: 'Borrar todos',
- dtFromFixTip: 'Un punto en Z donde apoya cada pedestal visible y uno lateral (Y) donde toca cada pin visible.',
+ dtFromFixTip: 'Un punto en X donde apoya cada pedestal visible y uno lateral (Z) donde toca cada pin visible.',
  dtNoFix: 'No hay pedestales ni pines visibles de los que sacar puntos.',
- dt321Tip: 'Siembra tres puntos en Z, dos en Y y uno en X sobre rectas de la referencia (reemplaza los actuales).',
+ dt321Tip: 'Siembra tres puntos en X, dos en Z y uno en Y sobre rectas de la referencia (reemplaza los actuales).',
  dtStatus: '{n} restricciones · {f} grados libres',
  dtFree: '{f} grados quedan del mejor ajuste de todos los PI',
  dtFixed: 'La pieza queda fijada por completo.',

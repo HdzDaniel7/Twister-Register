@@ -5,6 +5,7 @@
    PI es Schnittpunkt; longitud desarrollada es Abwicklungslaenge. OJO: «datum»
    en aleman significa fecha, asi que el datum de medicion es Bezug. */
 import type { I18nKey } from './keys.ts';
+import { AXIS_LABEL } from './axes.ts';
 
 /* `Record<I18nKey, string>` y no un objeto suelto: con la anotacion, una clave
    que falte aqui es un error de compilacion y una de mas tambien. Es la unica
@@ -104,11 +105,11 @@ export const de: Record<I18nKey, string> = {
  gainOne: 'Verstärkung', sbOne: 'Rückfederung',
  secOneConst: 'Die Stange ist rund: eine einzige Konstante. Bei Iz = Iy gibt es kein »hochkant« und kein »flach«, zwei Werte würden also eine Biegung mit der Rückfederung der anderen kompensieren.',
  confirmNew: 'Ein neues leeres Modell anlegen? Nicht Gespeichertes geht verloren.',
- pts: 'Punkt', x: 'X', y: 'Y', z: 'Z',
- gizmoClamp: 'Querschnittsachsen an der Einspannung: X die Stabachse, Y die Dicke,'
-   + ' Z die Breite. Für eine Biegung diese in der Tabelle wählen.',
- gizmoBend: 'Querschnittsachsen beim Verlassen von Biegung %b: X die Stabachse dort,'
-   + ' Y die Dicke, Z die Breite.',
+ pts: 'Punkt', x: AXIS_LABEL[0], y: AXIS_LABEL[1], z: AXIS_LABEL[2],
+ gizmoClamp: 'Querschnittsachsen an der Einspannung: Y die Stabachse, Z die Dicke,'
+   + ' X die Breite. Für eine Biegung diese in der Tabelle wählen.',
+ gizmoBend: 'Querschnittsachsen beim Verlassen von Biegung %b: Y die Stabachse dort,'
+   + ' Z die Dicke, X die Breite.',
  variants: 'Modelle', addVar: '+ Modell', dupVar: 'Duplizieren',
  setRef: 'Als Referenz verwenden', isRef: 'REF',
  srcSim: 'SIM', srcVerify: 'SIM ✓', srcMeas: 'MESS', srcUnk: 'K.A.',
@@ -138,7 +139,7 @@ export const de: Record<I18nKey, string> = {
  pinShow: 'Zeigen', pinShowFree: 'Frei', pinShowHeld: 'Gehalten', pinShowBoth: 'Beide',
  pinShowTip: 'Welche Stange gezeigt wird und wogegen ALLES gemessen wird, für alle Modelle zugleich: die freie — die Konstruktion, das Teil außerhalb der Vorrichtung — oder die, die es tatsächlich annimmt, von den Stiften gehalten und unter Eigengewicht hängend. Mit „Gehalten“ oder „Beide“ folgen der gespannten Stange beide Tabellen, die Bezugspunkte, die Durchbiegung, die PI-Punkte und ihre Beschriftungen, der Versatz zwischen Modellen, das Band, die Farben der Auflagen und wo gesäte Auflagen und Stifte entstehen. „Beide“ zeigt die freie zusätzlich als Drahtmodell. Nur zwei Dinge ändern sich nicht: wo das Teil PLATZIERT ist und wo die Auflagen stehen – sie sind auf den Tisch geschraubt.',
  pinTilt: 'Neigung', pinTiltTip: 'Wie weit der Bolzen aus der Senkrechten kippt, in Grad. 0 = lotrecht. Ein geneigter Bolzen berührt die Stange an anderer Stelle und aus anderer Richtung: der Kontakt wird zwischen beiden Achsen im Raum gelöst, nicht im Grundriss.',
- pinYaw: 'Richtung', pinYawTip: 'Wohin er kippt, im Grundriss ab +X gemessen. Ohne Neigung bedeutungslos: ein senkrechter Zylinder um die eigene Achse gedreht ist derselbe Zylinder.',
+ pinYaw: 'Richtung', pinYawTip: 'Wohin er kippt, im Grundriss ab +Y gemessen. Ohne Neigung bedeutungslos: ein senkrechter Zylinder um die eigene Achse gedreht ist derselbe Zylinder.',
  pinLen: 'Länge', pinLenTip: 'Wie lang der Bolzen von seiner Basis aus MISST, in Millimetern. Nicht, wie hoch er sitzt: ein zu kurzer erreicht die Stange nie und hält seitlich nichts, so gut er auch steht, und ein zu langer berührt am Ende auch dort, wo er nicht soll. Zum Anheben ohne Verlängern dient die Spalte daneben.',
  pinZ: 'Höhe', pinZTip: 'In welcher Höhe über dem Tisch die Basis des Bolzens BEGINNT, in Millimetern. 0 ist der auf den Tisch geschraubte Bolzen, der Normalfall. Angehoben wird er, um eine hoch verlaufende Stange zu erreichen, ohne dass der Bolzen zusätzlich darunter berührt, wo vielleicht ein anderer Abschnitt des Teils vorbeiläuft. Was ihn dort oben hält — ein Klotz, eine Beilage, der Körper der Vorrichtung — wird weder gezeichnet noch gerechnet: das sagt, wo der Zylinder steht, nicht woran er hängt.',
  pinDist: 'Abst.', pinDistTip: 'Abstand zwischen Bolzenachse und Stangenachse an ihrer engsten Stelle, im Raum. Bei lotrechten Bolzen gleich dem Grundrissabstand, bei geneigten nicht.',
@@ -362,12 +363,12 @@ export const de: Record<I18nKey, string> = {
  bakeAsk: 'Dieses Modell hat noch nicht eingerechnete Δ.\n\nDie Punktbearbeitung arbeitet auf der wirksamen Geometrie, deshalb werden die Δ in die Basis eingerechnet und auf null gesetzt.\n\nFortfahren?',
  dTip: 'Δ Ende ggü. Ref.', dTipTip: 'Verschiebung des vom Bezugspunkt am weitesten entfernten Endes gegenüber der Referenz', pivSufP0: '(Einspannung)', pivSufPE: '(Spitze)', coinTip: 'Bezugspunkt', coinSet: 'Als Bezugspunkt setzen', dblz: 'Bg.',
 
- place: 'Platzierung', pivot: 'Bezugspunkt', plX: 'Absolut X', plY: 'Absolut Y',
- plZ: 'Absolut Z',
- plRX: 'Drehung X', plRY: 'Drehung Y', plRZ: 'Drehung Z',
+ place: 'Platzierung', pivot: 'Bezugspunkt', plX: 'Absolut Y', plY: 'Absolut Z',
+ plZ: 'Absolut X',
+ plRX: 'Drehung Y', plRY: 'Drehung Z', plRZ: 'Drehung X',
  plReset: 'Platzierung zurücksetzen',
- plNote: 'X/Y/Z ist die Position des Bezugspunkts, vom Werkstatt-Nullpunkt aus gemessen; die Drehungen erfolgen um ihn. Den Bezugspunkt zu ändern bewegt das Teil nicht.',
- plAt: 'In der Werkstatt (ab 0)', markFrame: 'Maße', frWorld: 'Nullpunkt 0', frPiece: 'Teil (wie bisher)',
+ plNote: 'Y/Z/X ist die Position des Bezugspunkts, vom Werkstatt-Nullpunkt aus gemessen; die Drehungen erfolgen um ihn. Den Bezugspunkt zu ändern bewegt das Teil nicht.',
+ plAt: 'In der Werkstatt (ab 0; Reihenfolge Y, Z, X)', markFrame: 'Maße', frWorld: 'Nullpunkt 0', frPiece: 'Teil (wie bisher)',
  markFrameNote: 'Nullpunkt 0: die Maße sind Werkstattkoordinaten. Teil: sie bewegen sich mit der Platzierung, wie bisher. Das Umschalten rechnet die Zahlen nicht um, nur ihre Lesart.',
  ptsFrame: 'Messpunkte',
  ptsFrameNote: 'Messpunkte »Nach Punkten«: bei Nullpunkt 0 werden sie in Werkstattkoordinaten eingegeben und bleiben fest; die Abweichung ändert sich, wenn das Teil bewegt wird.',
@@ -394,9 +395,9 @@ export const de: Record<I18nKey, string> = {
  pedWorst: 'Größte Stützweite',
  pedOff: 'die Stange verläuft nicht darüber',
  pedOffN: '{n} ohne Auflage',
- pedOffTip: 'Der Fuß liegt weiter von der Stangenachse entfernt als die halbe Auflage plus die halbe Querschnittsbreite: dieser Bock trägt nichts. X und Y verschieben, bis die Stange darüber verläuft.',
+ pedOffTip: 'Der Fuß liegt weiter von der Stangenachse entfernt als die halbe Auflage plus die halbe Querschnittsbreite: dieser Bock trägt nichts. Y und Z verschieben, bis die Stange darüber verläuft.',
  pedLiftTip: 'Bei dieser Neigung hebt die Stange am Ende der Auflage um {v} mm ab. Verglichen wird mit der Punkttoleranz.',
- pedYawTip: 'Wohin die Längsachse der Auflage zeigt, im Grundriss ab +x, in Grad.'
+ pedYawTip: 'Wohin die Längsachse der Auflage zeigt, im Grundriss ab +y, in Grad.'
    + ' Eine Angabe des Fixtures, keine Ablesung: die Auflage sitzt dort, wo sie jemand'
    + ' verschraubt hat, und richtet sich NICHT selbst nach dem Teil aus. Eine halbe'
    + ' Drehung ist dieselbe Platte, 30 und 210 sagen also dasselbe.',
@@ -409,7 +410,7 @@ export const de: Record<I18nKey, string> = {
  seedPed: '{n} setzen',
  clearPed: 'Leeren',
  fixEmpty: 'Keine Böcke. "Setzen" verteilt einige unter dem Teil mit der Höhe und Neigung, die es an der jeweiligen Stelle verlangt; danach werden sie mit den Maßen der echten Vorrichtung korrigiert.',
- fixNote: 'Die Vorrichtung ist auf dem Tisch verschraubt: X, Y, Höhe und Auflage gehören der Werkstatt und wandern nicht mit, wenn das Teil neu gesetzt wird. "Verlangt" ist die Neigung, die die Stange direkt darüber hat; Δ ist der Überschuss des Bocks und wird rot, wenn er die Stange stärker anhebt als die Punkttoleranz. "Spalt" ist die Luft zwischen Auflage und Unterseite: positiv schwebt die Stange, negativ steht der Bock im Weg. "Stützweite" ist der Abstand zum vorherigen Bock entlang der Stange und bestimmt die Durchbiegung.',
+ fixNote: 'Die Vorrichtung ist auf dem Tisch verschraubt: Y, Z, Höhe und Auflage gehören der Werkstatt und wandern nicht mit, wenn das Teil neu gesetzt wird. "Verlangt" ist die Neigung, die die Stange direkt darüber hat; Δ ist der Überschuss des Bocks und wird rot, wenn er die Stange stärker anhebt als die Punkttoleranz. "Spalt" ist die Luft zwischen Auflage und Unterseite: positiv schwebt die Stange, negativ steht der Bock im Weg. "Stützweite" ist der Abstand zum vorherigen Bock entlang der Stange und bestimmt die Durchbiegung.',
 
  /* --- el resorte: cuándo se puede creer la tendencia (M4) --- */
  sbFew: 'Trend: zu wenige Teile',
@@ -495,8 +496,8 @@ export const de: Record<I18nKey, string> = {
  ptTitle: 'Nach Punkten messen und korrigieren',
  ptFlow: 'Nominal + Änderung = Ziel. Mit Gemessen: Befehl = Ziel + Gain·(Nominal − Gemessen). Der „Ergebnisstab“ erreicht den Befehl.',
  ptBoard: 'Stab (Tafel)',
- ptFrameHint: 'Koordinaten im Rahmen des Deckungspunkts {p}: Ursprung in diesem PI, X entlang des Segments von der Einspannung.',
- ptFrameBest: 'Bei „Bestanpassung“ gilt der Maschinenrahmen: P0 im Ursprung, X entlang der Eingangsgeraden.',
+ ptFrameHint: 'Koordinaten im Rahmen des Deckungspunkts {p}: Ursprung in diesem PI, Y entlang des Segments von der Einspannung.',
+ ptFrameBest: 'Bei „Bestanpassung“ gilt der Maschinenrahmen: P0 im Ursprung, Y entlang der Eingangsgeraden.',
  ptAlign: 'Messwerte',
  ptAlignPivot: 'Wie eingegeben',
  ptAlignPivotTip: 'Messpunkte werden unverändert im Rahmen des Deckungspunkts gelesen.',
@@ -544,11 +545,11 @@ export const de: Record<I18nKey, string> = {
  prxRef: 'Referenz',
  prxActive: 'Aktives Modell',
  prxMag: 'Betrag',
- prxAxX: 'X-Achse',
- prxAxY: 'Y-Achse',
- prxAxZ: 'Z-Achse (oben)',
- prxAxThick: 'Dicke (y des Querschnitts)',
- prxAxWidth: 'Breite (z des Querschnitts)',
+ prxAxX: 'Y-Achse',
+ prxAxY: 'Z-Achse',
+ prxAxZ: 'X-Achse (oben)',
+ prxAxThick: 'Dicke (z des Querschnitts)',
+ prxAxWidth: 'Breite (x des Querschnitts)',
  prxHint: 'Färbt Teil A danach, wie weit es im Raum von B entfernt verläuft. Nur die Querabweichung zählt: eine Verschiebung von A entlang der eigenen Achse wird nicht gemessen. Bei einer Achse zeigt das Vorzeichen, wo B liegt (+ = in Achsrichtung).',
  prxLegend: 'Legende',
  prxMaxPos: 'Max +',
@@ -564,7 +565,7 @@ export const de: Record<I18nKey, string> = {
  angRange: 'Außerhalb des Bereichs: der Innenwinkel liegt zwischen 0 und 180°.',
 
  aDatums: 'Mehrere Punkte (Vorrichtung)',
- dtHint: '3-2-1-Schema: Jeder Punkt hält das Teil NUR in den angehakten Richtungen (X, Y, Z des Referenzrahmens), wie eine Auflage der Vorrichtung. Bei mehr Bedingungen als Freiheitsgraden wird nach kleinsten Quadraten verteilt.',
+ dtHint: '3-2-1-Schema: Jeder Punkt hält das Teil NUR in den angehakten Richtungen (Y, Z, X des Referenzrahmens), wie eine Auflage der Vorrichtung. Bei mehr Bedingungen als Freiheitsgraden wird nach kleinsten Quadraten verteilt.',
  dtName: 'Name',
  dtOn: 'Aktiv',
  dtAt: 'Art',
@@ -585,9 +586,9 @@ export const de: Record<I18nKey, string> = {
  dt321: '3-2-1',
  dtFromFix: 'Aus Vorrichtung',
  dtClear: 'Alle löschen',
- dtFromFixTip: 'Ein Z-Punkt, wo jeder sichtbare Sockel trägt, und ein seitlicher (Y), wo jeder sichtbare Stift berührt.',
+ dtFromFixTip: 'Ein X-Punkt, wo jeder sichtbare Sockel trägt, und ein seitlicher (Z), wo jeder sichtbare Stift berührt.',
  dtNoFix: 'Keine sichtbaren Sockel oder Stifte, aus denen Punkte entstehen könnten.',
- dt321Tip: 'Setzt drei Z-Punkte, zwei Y und einen X auf Geraden der Referenz (ersetzt die vorhandenen).',
+ dt321Tip: 'Setzt drei X-Punkte, zwei Z und einen Y auf Geraden der Referenz (ersetzt die vorhandenen).',
  dtStatus: '{n} Bedingungen · {f} freie Grade',
  dtFree: '{f} Grade bleiben beim besten Fit aller PI',
  dtFixed: 'Das Teil ist vollständig festgelegt.',
