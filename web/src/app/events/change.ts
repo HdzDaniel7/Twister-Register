@@ -22,6 +22,7 @@ import { $ } from '../../dom.ts';
 import { refresh } from '../render.ts';
 import { commit } from '../history.ts';
 import { T } from '../../i18n.ts';
+import { shopRead, frameRead } from '../../i18n/axes.ts';
 import { angUI, angleDs, angVals, angRepIdx, parseDec, angSummary, angDispToAbs } from '../../panels/angles.ts';
 import { setBoard, setReportVals, setReportUse, renameReport, reportsOf, renameDataset, syncPlan, setPlanName, setPlanNominal } from '../../state.ts';
 import { drawRibbon } from '../../ribbon.ts';
@@ -84,6 +85,21 @@ function setNum(obj: object, keys: Set<string>, k: string | undefined, v: string
   (obj as Record<string, number>)[k as string] = n;
   return true;
 }
+
+/** Como `setNum()`, para los campos que viven en el TALLER (posición de pines y
+ *  pedestales, dirección de la carga): lo tecleado está en los ejes mostrados del
+ *  taller y se guarda en los internos. `ax` = índice interno del eje, o -1 si el
+ *  campo no es una coordenada (ángulos, largos, nombre). */
+const SHOP_AX: Record<string, number> = { x: 0, y: 1, z: 2 };
+function setShopNum(obj: object, keys: Set<string>, k: string | undefined, v: string, axes: Record<string, number>): boolean {
+  const n = k !== undefined && keys.has(k) ? num(v) : null;
+  if (n === null) return false;
+  const ax = axes[k as string];
+  (obj as Record<string, number>)[k as string] = ax === undefined ? n : shopRead(ax, n);
+  return true;
+}
+/** Los ejes de la dirección de la carga (dx, dy, dz) en el taller. */
+const LOAD_AX: Record<string, number> = { dx: 0, dy: 1, dz: 2 };
 
 export function bindChange(): void {
   /* Un `change` confirmado es una edición del documento: se apila después, y
@@ -159,9 +175,12 @@ function onPoints(t: HTMLInputElement, d: DOMStringMap): boolean {
     if (!Number.isInteger(i) || !Number.isInteger(ax) || i < 0 || ax < 0 || ax > 2) return true;
     const v = parseDec(t.value);
     if (v === null && t.value.trim()) { t.value = d.po ?? ''; return true; }
+    /* objetivo y medida se teclean en el marco de los puntos (en «Origen 0», los
+       ejes mostrados del taller); la edición va siempre en el de la pieza */
+    const vi = v === null ? null : frameRead(ST.ptsFrame, ax, v);
     if (d.pe !== undefined) setPtEdit(i, ax, v);
-    else if (d.pt !== undefined) setPtTarget(i, ax, v);
-    else setPtMeas(i, ax, v);
+    else if (d.pt !== undefined) setPtTarget(i, ax, vi);
+    else setPtMeas(i, ax, vi);
     renderPanels(); rebuildScene();
     return true;
   }
@@ -381,7 +400,7 @@ function onPin(t: HTMLInputElement, d: DOMStringMap): boolean {
     const p = ST.pins.find(x => x.id === d.pn);
     if (!p || !d.k || !PIN_KEYS.has(d.k)) return true;
     if (d.k === 'name') p.name = t.value;
-    else if (!setNum(p, PIN_NUM, d.k, t.value)) return true;
+    else if (!setShopNum(p, PIN_NUM, d.k, t.value, { x: 0, y: 1, z: 2 })) return true;
     pintar();
     return true;
   }
@@ -432,7 +451,7 @@ function onPin(t: HTMLInputElement, d: DOMStringMap): boolean {
       /* Mordaza o libre: se sanea con la misma función que un archivo, así
          que lo que no sea exactamente 'free' es mordaza. */
       ST.load.hold = E.normLoad({ hold: t.value as 'clamp' | 'free' }).hold;
-    } else if (!setNum(ST.load, LOAD_NUM, d.ld, t.value)) return true;
+    } else if (!setShopNum(ST.load, LOAD_NUM, d.ld, t.value, LOAD_AX)) return true;
     pintar();
     return true;
   }
@@ -519,11 +538,15 @@ function onCell(t: HTMLInputElement, d: DOMStringMap): boolean {
 function onPlacement(t: HTMLInputElement, d: DOMStringMap): boolean {
   if (d.pl !== undefined) {
     const abs = d.pl === 'x' || d.pl === 'y' || d.pl === 'z';
-    const n = abs ? num(t.value) : null;
-    /* X/Y/Z son la posición ABSOLUTA del pivote en el taller; los giros, directos.
+    const ri = ['rx', 'ry', 'rz'].indexOf(d.pl);
+    const n = abs || ri >= 0 ? num(t.value) : null;
+    /* X/Y/Z son la posición ABSOLUTA del pivote en el taller; los giros, alrededor
+       de sus ejes. Ambos se teclean en los ejes MOSTRADOS del taller (shopRead):
+       el signo de «X» y de «Giro X» está en una sola parte, i18n/axes.ts.
        No se repinta el panel izquierdo: se perdería el foco con Tab. */
-    if (abs ? n !== null : setNum(ST.place, PLACE_KEYS, d.pl, t.value)) {
-      if (abs) setPlaceAbs(d.pl as 'x' | 'y' | 'z', n as number);
+    if (n !== null && (abs || (ri >= 0 && PLACE_KEYS.has(d.pl)))) {
+      if (abs) setPlaceAbs(d.pl as 'x' | 'y' | 'z', shopRead(d.pl as 'x' | 'y' | 'z', n));
+      else ST.place[d.pl as 'rx' | 'ry' | 'rz'] = shopRead(ri, n);
       const at = document.getElementById('plAt');
       if (at) at.textContent = `${T('plAt')}: ${plAtText()}`;
       renderStatus(); rebuildScene();
@@ -562,7 +585,7 @@ function onMark(t: HTMLInputElement, d: DOMStringMap): boolean {
     const mk = ST.marks.find(x => x.id === d.mk);
     if (!mk || !d.k || !MARK_KEYS.has(d.k)) return true;
     if (d.k === 'name') mk.name = t.value;
-    else if (!setNum(mk, POINT_KEYS, d.k, t.value)) return true;
+    else if (!setShopNum(mk, POINT_KEYS, d.k, t.value, ST.marksFrame === 'world' ? SHOP_AX : {})) return true;
     renderRight(); rebuildScene();
     return true;
   }
@@ -589,7 +612,7 @@ function onPedestal(t: HTMLInputElement, d: DOMStringMap): boolean {
     const p = ST.fixture.find(x => x.id === d.pd);
     if (!p || !d.k || !PED_KEYS.has(d.k)) return true;
     if (d.k === 'name') p.name = t.value;
-    else if (!setNum(p, PED_NUM, d.k, t.value)) return true;
+    else if (!setShopNum(p, PED_NUM, d.k, t.value, { x: 0, y: 1 })) return true;
     /* La escena también: mover un pedestal cambia de color al que deja de
        sostener la barra, y ese es el aviso que se ve sin leer la tabla. */
     renderRight(); rebuildScene();

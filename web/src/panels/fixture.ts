@@ -9,6 +9,7 @@
    ========================================================================= */
 import * as E from '../engine.ts';
 import { T } from '../i18n.ts';
+import { shopAxisLabel, shopShow } from '../i18n/axes.ts';
 import type { Model } from '../types.ts';
 import type { PedFit } from '../engine.ts';
 import { ST, shownPath, shownModel, heldResult, heldOn, refHeldOn, pedCarrying } from '../state.ts';
@@ -25,8 +26,10 @@ import { fx, esc, cls, nfield, reacCell, th } from './fmt.ts';
  *  todavía debajo, rojo cuando ya no la hay. */
 const SLIP_TOL = E.CRADLE_W / 4;
 
-const PED_LBL = { x: 'x', y: 'y', h: 'pedH', pad: 'pedPad',
+const PED_LBL = { h: 'pedH', pad: 'pedPad',
                   tilt: 'pedTilt', yaw: 'pedYaw' } as const;
+/** Pie del pedestal: coordenadas del TALLER (rótulo y signo del taller). */
+const PED_POS = { x: 0, y: 1 } as const;
 
 /** Una fila. Sale aparte porque la de un pedestal tiene trece columnas y
  *  `paneFixture` se pasaba de las 60 líneas de la regla con el bucle dentro. */
@@ -37,12 +40,14 @@ function pedRow(M: Model, i: number, f: PedFit | null, vano: number, flecha: num
      columna, siete campos seguidos dicen «Alto» y no se sabe de qué pedestal. */
   const nombre = (col: string) => `aria-label="${esc(`${p.name} · ${col}`)}"`;
   const num = (k: 'x' | 'y' | 'h' | 'pad' | 'tilt' | 'yaw', fmt = '1') =>
-    `<td>${nfield(fmt, `data-pd="${p.id}" data-k="${k}" ${nombre(T(PED_LBL[k]))}`, p[k])}</td>`;
+    k === 'x' || k === 'y'
+      ? `<td>${nfield(fmt, `data-pd="${p.id}" data-k="${k}" ${nombre(shopAxisLabel(PED_POS[k]))}`, shopShow(PED_POS[k], p[k]))}</td>`
+      : `<td>${nfield(fmt, `data-pd="${p.id}" data-k="${k}" ${nombre(T(PED_LBL[k]))}`, p[k])}</td>`;
   const cabeza = `<tr class="ped"><td><input type="checkbox" data-pv="${p.id}" ${p.visible ? 'checked' : ''}
       ${nombre(T('colVis'))}></td>
     <td><input type="text" data-pd="${p.id}" data-k="name" value="${esc(p.name)}" style="min-width:64px"
       aria-label="${esc(`${T('fixture')} ${i + 1} · ${T('name')}`)}"></td>
-    ${num('x')}${num('y')}${num('h')}${num('pad', '0')}${num('tilt', '2')}${num('yaw', '2')}`;
+    ${num('y')}${num('x')}${num('h')}${num('pad', '0')}${num('tilt', '2')}${num('yaw', '2')}`;
   const cola = `<td><button class="xbtn" data-px="${p.id}" title="${T('del')}"
       ${nombre(T('del'))}>✕</button></td></tr>`;
   /* Sin barra encima, las columnas derivadas no dicen «0»: dicen «—». Un cero
@@ -75,7 +80,7 @@ function pedRow(M: Model, i: number, f: PedFit | null, vano: number, flecha: num
  *  máquina se leían grados donde había milímetros. */
 const pedHead = (): string => `<tr>
   ${th('', '', T('colVis'))}${th(T('name'))}
-  ${th(T('x'), 'mm', T('xyTip'))}${th(T('y'), 'mm', T('xyTip'))}
+  ${th(shopAxisLabel(1), 'mm', T('xyTip'))}${th(shopAxisLabel(0), 'mm', T('xyTip'))}
   ${th(T('pedH'), 'mm', T('pedHTip'))}${th(T('pedPad'), 'mm', T('pedPadTip'))}
   ${th(T('pedTilt'), '°', T('pedTiltTip'))}${th(T('pedYaw'), '°', T('pedYawTip'))}
   ${th(T('pedWant'), '°', T('pedWantTip'))}

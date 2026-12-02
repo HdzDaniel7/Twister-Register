@@ -367,10 +367,10 @@ export const es: Record<I18nKey, string> = {
  bakeAsk: 'Este modelo tiene Δ sin fundir.\n\nEditar puntos trabaja sobre la geometría efectiva, así que los Δ se funden en la base y quedan en cero.\n\n¿Continuar?',
  dTip: 'Δ extremo vs ref', dTipTip: 'Desplazamiento del extremo más alejado del punto de coincidencia respecto a la referencia', pivSufP0: '(amarre)', pivSufPE: '(punta)', coinTip: 'Punto de coincidencia', coinSet: 'Fijar como punto de coincidencia', dblz: 'dbl',
 
- place: 'Colocación', pivot: 'Punto de coincidencia', plX: 'Y absoluta', plY: 'Z absoluta', plZ: 'X absoluta',
- plRX: 'Giro Y', plRY: 'Giro Z', plRZ: 'Giro X', plReset: 'Restablecer colocación',
- plNote: 'Y/Z/X es la posición del punto de pivote medida desde el 0 del taller; los giros, alrededor de él. Con todo en 0 la pieza queda con el ancho horizontal y el espesor hacia arriba. Cambiar el pivote no mueve la pieza.',
- plAt: 'En el taller (desde el 0; orden Y, Z, X)', markFrame: 'Cotas', frWorld: 'Origen 0', frPiece: 'Pieza (como antes)',
+ place: 'Colocación', pivot: 'Punto de coincidencia', plX: 'Y absoluta', plY: 'X absoluta', plZ: 'Z absoluta',
+ plRX: 'Giro Y', plRY: 'Giro X', plRZ: 'Giro Z', plReset: 'Restablecer colocación',
+ plNote: 'Y/X/Z es la posición del punto de pivote medida desde el 0 del taller; los giros, alrededor de él. Con todo en 0 la pieza queda con el ancho horizontal y el espesor hacia arriba. Cambiar el pivote no mueve la pieza.',
+ plAt: 'En el taller (desde el 0)', markFrame: 'Cotas', frWorld: 'Origen 0', frPiece: 'Pieza (como antes)',
  markFrameNote: 'Origen 0: las cotas son coordenadas del taller. Pieza: se mueven con la colocación, como antes. Cambiarlo no convierte los números, solo cómo se leen.',
  ptsFrame: 'Puntos de medición',
  ptsFrameNote: 'Puntos de medición «Por puntos»: en Origen 0 se teclean en coordenadas del taller y quedan fijos; la desviación cambia si mueves la pieza.',
@@ -397,9 +397,9 @@ export const es: Record<I18nKey, string> = {
  pedWorst: 'Vano mayor',
  pedOff: 'la barra no le pasa por encima',
  pedOffN: '{n} sin apoyo',
- pedOffTip: 'El pie queda más lejos del eje de la barra que media cuna más medio ancho de sección: este pedestal no sostiene nada. Mueve Y y Z hasta que la barra le pase por encima.',
+ pedOffTip: 'El pie queda más lejos del eje de la barra que media cuna más medio ancho de sección: este pedestal no sostiene nada. Mueve Y y X hasta que la barra le pase por encima.',
  pedLiftTip: 'Con esta inclinación la barra se despega {v} mm en la punta de la cuna. Se compara contra la tolerancia de punto.',
- pedYawTip: 'Hacia dónde mira el eje largo de la cuna, en planta y desde +y, en grados.'
+ pedYawTip: 'Hacia dónde mira el eje largo de la cuna, en planta y desde +Y, en grados.'
    + ' Es un dato del fixture, no una lectura: la cuna está donde alguien la atornilló y'
    + ' NO se apunta sola a la pieza. Media vuelta es la misma chapa, así que 30 y 210'
    + ' describen lo mismo.',
@@ -412,7 +412,7 @@ export const es: Record<I18nKey, string> = {
  seedPed: 'Sembrar {n}',
  clearPed: 'Vaciar',
  fixEmpty: 'Sin pedestales. «Sembrar» reparte unos cuantos bajo la pieza con la altura y la inclinación que pide en cada sitio; a partir de ahí se corrigen con las medidas del fixture real.',
- fixNote: 'El fixture está atornillado a la mesa: Y, Z, alto y cuna son del taller y no se mueven cuando la pieza se recoloca. «Pide» es la inclinación que la barra tiene justo encima; Δ es lo que le sobra al pedestal, y se pinta en rojo cuando levanta la barra más que la tolerancia de punto. «Hueco» es el aire entre la cuna y la cara de abajo: positivo la barra vuela, negativo el pedestal estorba. «Vano» es la distancia al pedestal anterior a lo largo de la barra, que es lo que decide la flecha por gravedad.',
+ fixNote: 'El fixture está atornillado a la mesa: Y, X, alto y cuna son del taller y no se mueven cuando la pieza se recoloca. «Pide» es la inclinación que la barra tiene justo encima; Δ es lo que le sobra al pedestal, y se pinta en rojo cuando levanta la barra más que la tolerancia de punto. «Hueco» es el aire entre la cuna y la cara de abajo: positivo la barra vuela, negativo el pedestal estorba. «Vano» es la distancia al pedestal anterior a lo largo de la barra, que es lo que decide la flecha por gravedad.',
 
  /* --- el resorte: cuándo se puede creer la tendencia (M4) --- */
  sbFew: 'tendencia: faltan piezas',
@@ -548,8 +548,8 @@ export const es: Record<I18nKey, string> = {
  prxActive: 'Modelo activo',
  prxMag: 'Magnitud',
  prxAxX: 'Eje Y',
- prxAxY: 'Eje Z',
- prxAxZ: 'Eje X (arriba)',
+ prxAxY: 'Eje X',
+ prxAxZ: 'Eje Z (arriba)',
  prxAxThick: 'Espesor (z de la sección)',
  prxAxWidth: 'Ancho (x de la sección)',
  prxHint: 'Pinta la pieza A según lo lejos que pasa de la B en el espacio. Solo cuenta la desviación transversal: lo que A esté corrida a lo largo de su eje no se mide. Con un eje, el signo dice hacia dónde queda B (+ = en el sentido del eje).',

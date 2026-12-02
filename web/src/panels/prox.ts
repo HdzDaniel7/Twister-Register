@@ -12,6 +12,7 @@ import { T } from '../i18n.ts';
 import { ST } from '../state.ts';
 import { proxUI, proxResult } from '../proxstate.ts';
 import { PROX_AXES } from '../engine/proximity.ts';
+import { SHOP_ORDER } from '../i18n/axes.ts';
 import { fx, esc } from './fmt.ts';
 import type { I18nKey } from './fmt.ts';
 
@@ -28,7 +29,10 @@ export function proxPane(): string {
     return `<select ${attr}>${o('', first)}${ST.variants.map(v => o(v.id, v.name)).join('')}` +
       `${ST.datasets.map(d => o(d.id, d.name)).join('')}</select>`;
   };
-  const axes = PROX_AXES.map(a =>
+  /* x, y, z son ejes del TALLER: en el orden en que se muestran (X, Y, Z) */
+  const shown = [...PROX_AXES.filter(a => a === 'mag'), ...SHOP_ORDER.map(i => (['x', 'y', 'z'] as const)[i]),
+    ...PROX_AXES.filter(a => a === 'thick' || a === 'width')];
+  const axes = shown.map(a =>
     `<option value="${a}" ${a === proxUI.axis ? 'selected' : ''}>${esc(T(AX_KEY[a]))}</option>`).join('');
 
   let body = '';

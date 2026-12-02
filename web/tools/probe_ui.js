@@ -890,11 +890,12 @@ step('colocacion absoluta: el campo X muestra el pivote en el taller y teclear 0
   if (!/PE \(/.test(at()) || !/P0 \(/.test(at())) throw new Error('#plAt no dice P0 y PE: ' + at());
   setval('input[data-pl="x"]', '250');
   const a = at();
-  if (!/PE \(250\.0,/.test(a)) throw new Error('el PE no quedo en x=250: ' + a);
+  /* el campo «x» interno es la «Y» del taller (la barra), y #plAt va en orden X, Y, Z */
+  if (!/PE \(X [^,]+, Y 250\.0,/.test(a)) throw new Error('el PE no quedo en Y=250: ' + a);
   if (Math.abs(parseFloat(q('input[data-pl="x"]').value) - 250) > 1e-6) throw new Error('el campo no enseña 250');
   setval('input[data-pl="x"]', '0');
   if (at() === a) throw new Error('#plAt no cambio');
-  if (!/PE \(-?0\.0,/.test(at())) throw new Error('el PE no quedo en x=0: ' + at());
+  if (!/PE \(X [^,]+, Y -?0\.0,/.test(at())) throw new Error('el PE no quedo en Y=0: ' + at());
   /* cambiar el pivote no mueve la pieza */
   setval('input[data-pl="rz"]', '30');
   const antes = at();
@@ -918,6 +919,52 @@ step('marcos: los selectores de cotas y de puntos existen, conmutan y se deshace
   if (S().marksFrame !== m0 || S().ptsFrame !== p0) throw new Error('deshacer no devolvio los marcos');
 });
 
+step('ejes del taller: «X absoluta» es −y del taller, «Giro X» es −ry, y las etiquetas son las del taller', () => {
+  drawer('ref');
+  click('[data-a="placereset"]');
+  drawer('ref');
+  /* los rótulos: campo interno x → «Y», y → «X», z → «Z» (y lo mismo con los giros) */
+  const lab = k => q(`input[data-pl="${k}"]`).previousElementSibling.textContent;
+  const esperado = { x: 'Y', y: 'X', z: 'Z', rx: 'Y', ry: 'X', rz: 'Z' };
+  for (const k of Object.keys(esperado)) {
+    if (!lab(k).includes(esperado[k])) throw new Error(`campo ${k} rotulado «${lab(k)}», debía llevar ${esperado[k]}`);
+  }
+  /* y se presentan en el orden X, Y, Z (campos internos y, x, z) */
+  const orden = [...document.querySelectorAll('input[data-pl]')].map(e => e.dataset.pl).join();
+  if (orden !== 'y,x,z,ry,rx,rz') throw new Error('orden de los campos del taller: ' + orden);
+  click('[data-a="pivE"]'); drawer('ref');
+  setval('input[data-pl="y"]', '100');
+  if (!/PE \(X 100\.0,/.test(q('#plAt').textContent)) throw new Error('«X absoluta»=100 no sale X 100: ' + q('#plAt').textContent);
+  /* y se guarda al revés: el interno es −100 */
+  const B = window.BARCOMP;
+  const wy = B.E.placeTransform(S().place, B.E.fk(B.refModelFree()).pis[S().place.pivot]);
+  const pw = B.E.fk(B.refModelFree()).pis[S().place.pivot].clone().applyMatrix4(wy);
+  if (Math.abs(pw.y + 100) > 1e-6) throw new Error('el pivote debía quedar en y interno −100: ' + pw.y);
+  if (Math.abs(parseFloat(q('input[data-pl="y"]').value) - 100) > 1e-6) throw new Error('el campo no enseña 100');
+  setval('input[data-pl="ry"]', '10');
+  if (Math.abs(S().place.ry + 10) > 1e-9) throw new Error('«Giro X»=10 debía dejar ry=−10: ' + S().place.ry);
+  if (Math.abs(parseFloat(q('input[data-pl="ry"]').value) - 10) > 1e-6) throw new Error('el campo «Giro X» no enseña 10');
+  setval('input[data-pl="rx"]', '7');
+  if (Math.abs(S().place.rx - 7) > 1e-9) throw new Error('«Giro Y» es rx tal cual');
+  click('[data-a="placereset"]');
+});
+step('ejes del taller: pin y pedestal teclean la X con el signo del taller', () => {
+  click('#tabs [data-t="pins"]');
+  const n0 = S().pins.length;
+  click('[data-a="addpin"]');
+  const p = S().pins[S().pins.length - 1], ix = S().pins.length - 1;
+  const k = `#panes [data-pn="${p.id}"][data-k="y"]`;
+  const antes = p.y;
+  setval(k, '12');
+  if (Math.abs(S().pins[ix].y + 12) > 1e-9) throw new Error('X=12 debía guardar y=−12: ' + S().pins[ix].y);
+  const mostrado = parseFloat(q(k).value);
+  if (Math.abs(mostrado - 12) > 1e-6) throw new Error('la celda no enseña 12: ' + mostrado);
+  setval(k, String(-antes));
+  if (Math.abs(S().pins[ix].y - antes) > 1e-6) throw new Error('no volvió');
+  click(`[data-pnx="${p.id}"]`);
+  if (S().pins.length !== n0) throw new Error('no se quitó el pin de prueba');
+  click('#tabs [data-t="model"]');
+});
 step('el indicador de ejes pinta los tres', () => {
   const g = q('#gizmo svg');
   if (!g) throw new Error('sin svg');
@@ -1140,6 +1187,28 @@ step('el punto quedó en ST', () => { if (!S().marks.length) throw new Error('si
 step('mover el punto de referencia', () => setval('input[data-mk="mk1"][data-k="z"]', '120'));
 step('renombrar el punto', () => setval('input[data-mk="mk1"][data-k="name"]', 'apoyo A'));
 step('el nombre se guardó', () => { if (S().marks[0].name !== 'apoyo A') throw new Error(S().marks[0].name); });
+step('ejes del taller: una cota en «Origen 0» enseña y guarda la X con el signo del taller', () => {
+  const mk = S().marks.find(m => m.id === 'mk1'), y0 = mk.y, x0 = mk.x;
+  /* el selector se vuelve a buscar cada vez: al cambiar se repinta y el nodo viejo muere */
+  const marco = v => { drawer('ref'); setval('select[data-mkf]', v); };
+  const f0 = S().marksFrame;
+  marco('world');
+  setval('input[data-mk="mk1"][data-k="y"]', '5');
+  if (Math.abs(mk.y + 5) > 1e-9) throw new Error('teclear X=5 debía guardar y=−5: ' + mk.y);
+  if (Math.abs(parseFloat(q('input[data-mk="mk1"][data-k="y"]').value) - 5) > 1e-6) throw new Error('la celda no enseña 5');
+  setval('input[data-mk="mk1"][data-k="x"]', '7');
+  if (Math.abs(mk.x - 7) > 1e-9) throw new Error('Y es x tal cual: ' + mk.x);
+  /* en «Pieza» ni el signo ni la letra del taller: el valor es el interno y la columna y se rotula Z */
+  marco('piece');
+  const th = [...q('table.marks').querySelectorAll('thead th')].map(x => x.textContent.trim());
+  if (th.indexOf('Y') > th.indexOf('Z') || th.indexOf('Z') > th.indexOf('X') || th.indexOf('Y') < 0) throw new Error('encabezados: ' + th);
+  if (Math.abs(parseFloat(q('input[data-mk="mk1"][data-k="y"]').value) - mk.y) > 1e-6) throw new Error('en Pieza el valor es el interno');
+  marco('world');
+  const th2 = [...q('table.marks').querySelectorAll('thead th')].map(x => x.textContent.trim());
+  if (th2.indexOf('X') < 0 || th2.indexOf('X') > th2.indexOf('Y') || th2.indexOf('Y') > th2.indexOf('Z')) throw new Error('encabezados del taller: ' + th2);
+  mk.y = y0; mk.x = x0;
+  marco(f0);
+});
 step('la tabla muestra la distancia al PI', () => {
   const t = document.querySelector('table.marks');
   if (!t || !/\d/.test(t.textContent)) throw new Error('sin distancia');
@@ -2115,7 +2184,9 @@ step('subir un pedestal 5 mm lo mete en la barra y lo pinta en rojo', () => {
   setval(`#panes [data-pd="${p.id}"][data-k="h"]`, String(antes));
 });
 step('apartarlo medio metro lo deja sin barra encima, y se dice', () => {
-  const p = S().fixture[2], antes = p.y;
+  const p = S().fixture[2];
+  /* el campo enseña la «X» del taller (−y interno): se teclea y se devuelve eso */
+  const antes = parseFloat(q(`#panes [data-pd="${p.id}"][data-k="y"]`).value);
   setval(`#panes [data-pd="${p.id}"][data-k="y"]`, (antes + 500).toFixed(1));
   const fila = q(`#panes [data-pd="${p.id}"][data-k="y"]`).closest('tr');
   if (!/no le pasa|not pass|nicht dar/i.test(fila.textContent)) {

@@ -5,7 +5,8 @@
    ========================================================================= */
 import * as E from '../engine.ts';
 import { T } from '../i18n.ts';
-import type { Place, Variant } from '../types.ts';
+import type { Variant } from '../types.ts';
+import { shopShow, SHOP_ORDER } from '../i18n/axes.ts';
 import { piName, pivotName } from '../pivotlabel.ts';
 import { ST, pivotK, LAYER_DEF, refModel, heldOfVariant, heldOn, pivotWorld, plAtText } from '../state.ts';
 import { $, fx, esc, cls, nfield, srcTag, fold } from './fmt.ts';
@@ -220,12 +221,12 @@ const DRAWERS: Record<string, () => string> = {
      <div class="fgrid" style="grid-template-columns:1fr 96px">
        <label title="${esc(T('pivotNote'))}">${T('pivot')}</label>
        <select data-plp title="${esc(T('pivotNote'))}">${pivotOptions()}</select>
-       ${[['x', 'plX'], ['y', 'plY'], ['z', 'plZ']].map(([k, lab]) =>
-         `<label>${T(lab as I18nKey)} (mm)</label>
-          ${nfield('10', `data-pl="${k}"`, pivotWorld()[k as 'x' | 'y' | 'z'])}`).join('')}
-       ${[['rx', 'plRX'], ['ry', 'plRY'], ['rz', 'plRZ']].map(([k, lab]) =>
-         `<label>${T(lab as I18nKey)} (°)</label>
-          ${nfield('5', `data-pl="${k}"`, ST.place[k as keyof Place])}`).join('')}
+       ${SHOP_ORDER.map(i => [['x', 'plX'], ['y', 'plY'], ['z', 'plZ']][i]).map(([k, lab], j) => { const i = SHOP_ORDER[j];
+         return `<label>${T(lab as I18nKey)} (mm)</label>
+          ${nfield('10', `data-pl="${k}"`, shopShow(i, pivotWorld()[k as 'x' | 'y' | 'z']))}`; }).join('')}
+       ${SHOP_ORDER.map(i => [['rx', 'plRX'], ['ry', 'plRY'], ['rz', 'plRZ']][i]).map(([k, lab], j) => { const i = SHOP_ORDER[j];
+         return `<label>${T(lab as I18nKey)} (°)</label>
+          ${nfield('5', `data-pl="${k}"`, shopShow(i, ST.place[k as 'rx' | 'ry' | 'rz']))}`; }).join('')}
      </div>
      <div class="row mt6"><button class="btn sm grow" data-a="placereset">${T('plReset')}</button></div>
      <div class="hintline" id="plAt">${esc(T('plAt'))}: ${esc(plAtText())}</div>

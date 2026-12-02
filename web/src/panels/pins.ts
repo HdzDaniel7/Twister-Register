@@ -13,14 +13,17 @@
    ========================================================================= */
 import * as E from '../engine.ts';
 import { T } from '../i18n.ts';
+import { shopAxisLabel, shopShow } from '../i18n/axes.ts';
 import type { Model } from '../types.ts';
 import { ST, shownPath, heldResult, heldOn, refHeldOn } from '../state.ts';
 import { fx, esc, cls, nfield, reacCell, th } from './fmt.ts';
 
 /** El rótulo de cada campo tecleable, que es también el de su columna. */
 const PIN_LBL = {
-  x: 'x', y: 'y', h: 'pinLen', z: 'pinZ', dia: 'pinDia', tilt: 'pinTilt', yaw: 'pinYaw',
+  h: 'pinLen', z: 'pinZ', dia: 'pinDia', tilt: 'pinTilt', yaw: 'pinYaw',
 } as const;
+/** Posición de la base del pin: coordenadas del TALLER (rótulo y signo del taller). */
+const PIN_POS = { x: 0, y: 1 } as const;
 
 /** Un campo de formulario con su nombre accesible. El `<label>` de al lado no
  *  lo nombra: es hermano del campo, no lo envuelve ni lleva `for`. */
@@ -35,7 +38,9 @@ function pinRow(M: Model, i: number, f: E.PinFit | null, sujeta: boolean,
      la columna se oyen igual. */
   const nombre = (col: string) => named(`${p.name} · ${col}`);
   const num = (k: 'x' | 'y' | 'h' | 'z' | 'dia' | 'tilt' | 'yaw', fmt = '1') =>
-    `<td>${nfield(fmt, `data-pn="${p.id}" data-k="${k}" ${nombre(T(PIN_LBL[k]))}`, p[k])}</td>`;
+    k === 'x' || k === 'y'
+      ? `<td>${nfield(fmt, `data-pn="${p.id}" data-k="${k}" ${nombre(shopAxisLabel(PIN_POS[k]))}`, shopShow(PIN_POS[k], p[k]))}</td>`
+      : `<td>${nfield(fmt, `data-pn="${p.id}" data-k="${k}" ${nombre(T(PIN_LBL[k]))}`, p[k])}</td>`;
   /* Sin barra que mirar, las columnas derivadas dicen «—» y no «0»: un cero se
      lee como «tocando justo», que es lo contrario de «no se sabe». */
   const der = !f
@@ -52,7 +57,7 @@ function pinRow(M: Model, i: number, f: E.PinFit | null, sujeta: boolean,
       title="${esc(T('pinHoldTip'))}" ${nombre(T('pinHold'))}></td>
     <td><input type="text" data-pn="${p.id}" data-k="name" value="${esc(p.name)}"
       style="min-width:64px" ${named(`${T('pins')} ${i + 1} · ${T('name')}`)}></td>
-    ${num('x')}${num('y')}${num('h')}${num('z')}${num('dia', '1')}${num('tilt', '5')}${num('yaw', '15')}
+    ${num('y')}${num('x')}${num('h')}${num('z')}${num('dia', '1')}${num('tilt', '5')}${num('yaw', '15')}
     <td><select data-pns="${p.id}" title="${esc(T('pinSideTip'))}" ${nombre(T('pinSide'))}>
       <option value="0" ${!p.side ? 'selected' : ''}>${T('pinSideAuto')}</option>
       <option value="1" ${p.side > 0 ? 'selected' : ''}>+</option>
@@ -69,7 +74,7 @@ function pinRow(M: Model, i: number, f: E.PinFit | null, sujeta: boolean,
  *  milímetros, grados y newton, y la unidad solo estaba en dos. */
 const pinHead = (): string => `<tr>
   ${th('', '', T('colVis'))}${th(T('pinHold'), '', T('pinHoldTip'))}${th(T('name'))}
-  ${th(T('x'), 'mm', T('xyTip'))}${th(T('y'), 'mm', T('xyTip'))}
+  ${th(shopAxisLabel(1), 'mm', T('xyTip'))}${th(shopAxisLabel(0), 'mm', T('xyTip'))}
   ${th(T('pinLen'), 'mm', T('pinLenTip'))}${th(T('pinZ'), 'mm', T('pinZTip'))}
   ${th(T('pinDia'), 'mm', T('pinDiaTip'))}${th(T('pinTilt'), '°', T('pinTiltTip'))}
   ${th(T('pinYaw'), '°', T('pinYawTip'))}${th(T('pinSide'), '', T('pinSideTip'))}
@@ -141,10 +146,13 @@ function carga(M: Model): string {
   const R = heldResult();
   const rot = {
     g: T('loadG'), tip: `${T('loadTipF')} (N)`,
-    dx: `${T('loadDir')} X`, dy: `${T('loadDir')} Y`, dz: `${T('loadDir')} Z`,
+    dx: `${T('loadDir')} ${shopAxisLabel(0)}`, dy: `${T('loadDir')} ${shopAxisLabel(1)}`,
+    dz: `${T('loadDir')} ${shopAxisLabel(2)}`,
   };
   const num = (k: 'g' | 'tip' | 'dx' | 'dy' | 'dz', step: string) =>
-    nfield(step, `data-ld="${k}" ${named(rot[k])}`, ST.load[k]);
+    nfield(step, `data-ld="${k}" ${named(rot[k])}`,
+      k === 'dx' ? shopShow(0, ST.load[k]) : k === 'dy' ? shopShow(1, ST.load[k])
+      : k === 'dz' ? shopShow(2, ST.load[k]) : ST.load[k]);
   /* ¿Llegó a correr el solver de la carga? Son exactamente las cuatro salidas
      tempranas de `settle()`: sin carga, sin material, sin peso ni empuje, y sin
      estaciones que ceder. Importa distinguirlo porque en esos cuatro casos `ok`
@@ -194,8 +202,8 @@ function carga(M: Model): string {
     ${on ? `<div class="fgrid pair mt6">
       <label title="${esc(T('loadGTip'))}">${rot.g}</label>${num('g', '.25')}
       <label title="${esc(T('loadTipTip'))}">${rot.tip}</label>${num('tip', '5')}
-      <label title="${esc(T('loadDirTip'))}">${rot.dx}</label>${num('dx', '.25')}
       <label title="${esc(T('loadDirTip'))}">${rot.dy}</label>${num('dy', '.25')}
+      <label title="${esc(T('loadDirTip'))}">${rot.dx}</label>${num('dx', '.25')}
       <label title="${esc(T('loadDirTip'))}">${rot.dz}</label>${num('dz', '.25')}
       <label title="${esc(T('loadHoldTip'))}">${T('loadHold')}</label>
       <select data-ld="hold" title="${esc(T('loadHoldTip'))}" ${named(T('loadHold'))}>

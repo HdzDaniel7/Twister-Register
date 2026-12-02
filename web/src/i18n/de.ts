@@ -363,12 +363,12 @@ export const de: Record<I18nKey, string> = {
  bakeAsk: 'Dieses Modell hat noch nicht eingerechnete Δ.\n\nDie Punktbearbeitung arbeitet auf der wirksamen Geometrie, deshalb werden die Δ in die Basis eingerechnet und auf null gesetzt.\n\nFortfahren?',
  dTip: 'Δ Ende ggü. Ref.', dTipTip: 'Verschiebung des vom Bezugspunkt am weitesten entfernten Endes gegenüber der Referenz', pivSufP0: '(Einspannung)', pivSufPE: '(Spitze)', coinTip: 'Bezugspunkt', coinSet: 'Als Bezugspunkt setzen', dblz: 'Bg.',
 
- place: 'Platzierung', pivot: 'Bezugspunkt', plX: 'Absolut Y', plY: 'Absolut Z',
- plZ: 'Absolut X',
- plRX: 'Drehung Y', plRY: 'Drehung Z', plRZ: 'Drehung X',
+ place: 'Platzierung', pivot: 'Bezugspunkt', plX: 'Absolut Y', plY: 'Absolut X',
+ plZ: 'Absolut Z',
+ plRX: 'Drehung Y', plRY: 'Drehung X', plRZ: 'Drehung Z',
  plReset: 'Platzierung zurücksetzen',
- plNote: 'Y/Z/X ist die Position des Bezugspunkts, vom Werkstatt-Nullpunkt aus gemessen; die Drehungen erfolgen um ihn. Bei allem auf 0 liegt das Teil mit horizontaler Breite und nach oben zeigender Dicke. Den Bezugspunkt zu ändern bewegt das Teil nicht.',
- plAt: 'In der Werkstatt (ab 0; Reihenfolge Y, Z, X)', markFrame: 'Maße', frWorld: 'Nullpunkt 0', frPiece: 'Teil (wie bisher)',
+ plNote: 'Y/X/Z ist die Position des Bezugspunkts, vom Werkstatt-Nullpunkt aus gemessen; die Drehungen erfolgen um ihn. Bei allem auf 0 liegt das Teil mit horizontaler Breite und nach oben zeigender Dicke. Den Bezugspunkt zu ändern bewegt das Teil nicht.',
+ plAt: 'In der Werkstatt (ab 0)', markFrame: 'Maße', frWorld: 'Nullpunkt 0', frPiece: 'Teil (wie bisher)',
  markFrameNote: 'Nullpunkt 0: die Maße sind Werkstattkoordinaten. Teil: sie bewegen sich mit der Platzierung, wie bisher. Das Umschalten rechnet die Zahlen nicht um, nur ihre Lesart.',
  ptsFrame: 'Messpunkte',
  ptsFrameNote: 'Messpunkte »Nach Punkten«: bei Nullpunkt 0 werden sie in Werkstattkoordinaten eingegeben und bleiben fest; die Abweichung ändert sich, wenn das Teil bewegt wird.',
@@ -395,9 +395,9 @@ export const de: Record<I18nKey, string> = {
  pedWorst: 'Größte Stützweite',
  pedOff: 'die Stange verläuft nicht darüber',
  pedOffN: '{n} ohne Auflage',
- pedOffTip: 'Der Fuß liegt weiter von der Stangenachse entfernt als die halbe Auflage plus die halbe Querschnittsbreite: dieser Bock trägt nichts. Y und Z verschieben, bis die Stange darüber verläuft.',
+ pedOffTip: 'Der Fuß liegt weiter von der Stangenachse entfernt als die halbe Auflage plus die halbe Querschnittsbreite: dieser Bock trägt nichts. Y und X verschieben, bis die Stange darüber verläuft.',
  pedLiftTip: 'Bei dieser Neigung hebt die Stange am Ende der Auflage um {v} mm ab. Verglichen wird mit der Punkttoleranz.',
- pedYawTip: 'Wohin die Längsachse der Auflage zeigt, im Grundriss ab +y, in Grad.'
+ pedYawTip: 'Wohin die Längsachse der Auflage zeigt, im Grundriss ab +Y, in Grad.'
    + ' Eine Angabe des Fixtures, keine Ablesung: die Auflage sitzt dort, wo sie jemand'
    + ' verschraubt hat, und richtet sich NICHT selbst nach dem Teil aus. Eine halbe'
    + ' Drehung ist dieselbe Platte, 30 und 210 sagen also dasselbe.',
@@ -410,7 +410,7 @@ export const de: Record<I18nKey, string> = {
  seedPed: '{n} setzen',
  clearPed: 'Leeren',
  fixEmpty: 'Keine Böcke. "Setzen" verteilt einige unter dem Teil mit der Höhe und Neigung, die es an der jeweiligen Stelle verlangt; danach werden sie mit den Maßen der echten Vorrichtung korrigiert.',
- fixNote: 'Die Vorrichtung ist auf dem Tisch verschraubt: Y, Z, Höhe und Auflage gehören der Werkstatt und wandern nicht mit, wenn das Teil neu gesetzt wird. "Verlangt" ist die Neigung, die die Stange direkt darüber hat; Δ ist der Überschuss des Bocks und wird rot, wenn er die Stange stärker anhebt als die Punkttoleranz. "Spalt" ist die Luft zwischen Auflage und Unterseite: positiv schwebt die Stange, negativ steht der Bock im Weg. "Stützweite" ist der Abstand zum vorherigen Bock entlang der Stange und bestimmt die Durchbiegung.',
+ fixNote: 'Die Vorrichtung ist auf dem Tisch verschraubt: Y, X, Höhe und Auflage gehören der Werkstatt und wandern nicht mit, wenn das Teil neu gesetzt wird. "Verlangt" ist die Neigung, die die Stange direkt darüber hat; Δ ist der Überschuss des Bocks und wird rot, wenn er die Stange stärker anhebt als die Punkttoleranz. "Spalt" ist die Luft zwischen Auflage und Unterseite: positiv schwebt die Stange, negativ steht der Bock im Weg. "Stützweite" ist der Abstand zum vorherigen Bock entlang der Stange und bestimmt die Durchbiegung.',
 
  /* --- el resorte: cuándo se puede creer la tendencia (M4) --- */
  sbFew: 'Trend: zu wenige Teile',
@@ -546,8 +546,8 @@ export const de: Record<I18nKey, string> = {
  prxActive: 'Aktives Modell',
  prxMag: 'Betrag',
  prxAxX: 'Y-Achse',
- prxAxY: 'Z-Achse',
- prxAxZ: 'X-Achse (oben)',
+ prxAxY: 'X-Achse',
+ prxAxZ: 'Z-Achse (oben)',
  prxAxThick: 'Dicke (z des Querschnitts)',
  prxAxWidth: 'Breite (x des Querschnitts)',
  prxHint: 'Färbt Teil A danach, wie weit es im Raum von B entfernt verläuft. Nur die Querabweichung zählt: eine Verschiebung von A entlang der eigenen Achse wird nicht gemessen. Bei einer Achse zeigt das Vorzeichen, wo B liegt (+ = in Achsrichtung).',

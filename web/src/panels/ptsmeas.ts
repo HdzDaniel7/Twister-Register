@@ -6,7 +6,7 @@
    lo tecleado vive en ptstate.ts (borrador de interfaz, sin pasos de deshacer).
    ========================================================================= */
 import { T } from '../i18n.ts';
-import { AXIS_LABEL } from '../i18n/axes.ts';
+import { axisLabelFor, frameShow, axisOrder } from '../i18n/axes.ts';
 import type { Model } from '../types.ts';
 import { ST } from '../state.ts';
 import { ptUI, ptSync, ptResult, ptVariant, ptAllMeasured, ptFrameToTyped } from '../ptstate.ts';
@@ -15,7 +15,12 @@ import { fx, esc, cls, sgn } from './fmt.ts';
 import type { I18nKey } from './fmt.ts';
 import { safeColor } from '../safe.ts';
 
-const AX = AXIS_LABEL;
+/* Nominal, objetivo y medida van en el marco de los puntos (en «Origen 0», los ejes
+   mostrados del taller); la edición Δ va siempre en el de la pieza. */
+const axL = (a: number, world = true): string => axisLabelFor(world && ST.ptsFrame === 'world' ? 'world' : 'piece', a);
+/** índices internos en el orden en que se muestran (taller: X, Y, Z; pieza: el interno) */
+const ord = (world = true): readonly number[] => axisOrder(world ? ST.ptsFrame : 'piece');
+const axV = (a: number, v: number): number => frameShow(ST.ptsFrame, a, v);
 
 /** Valor de un campo: vacío si no hay, 3 decimales como mucho. */
 const val = (x: number | null | undefined): string =>
@@ -33,7 +38,7 @@ export function ptPane(M: Model): string {
     `<input type="text" inputmode="decimal" class="ptin ${c2}" data-neg ${attr} data-po="${esc(value)}"
       value="${esc(value)}" placeholder="${esc(ph)}" aria-label="${esc(label)}">`;
   const lab = (nm: string, k: I18nKey, a: number): string =>
-    T('ptAxisOf').replace('{p}', nm).replace('{a}', T(k) + ' ' + AX[a]);
+    T('ptAxisOf').replace('{p}', nm).replace('{a}', T(k) + ' ' + axL(a));
 
   const frame = ST.anchor !== 'pivot'          // 'best' y 'datums' ajustan, no fijan un PI
     ? T('ptFrameBest')
@@ -48,11 +53,11 @@ export function ptPane(M: Model): string {
     const mraw = ptUI.meas[r.i];
     return `<tr class="${isCoin(r.i, n) ? 'coin' : ''}">
       <td class="${r.i === 0 || r.i === n - 1 ? 'v-dim' : ''}">${nm}</td>
-      ${ptFrameToTyped(r.nom).map(x => `<td class="v-dim ptnom">${fx(x, 2)}</td>`).join('')}
-      ${[0, 1, 2].map(a => `<td>${inp(`data-pe="${r.i}:${a}"`, r.edit[a] ? val(r.edit[a]) : '', '0',
-        T('ptAxisOf').replace('{p}', nm).replace('{a}', 'Δ' + AX[a]), 'ed')}</td>`).join('')}
-      ${[0, 1, 2].map(a => `<td>${inp(`data-pt="${r.i}:${a}"`, val(ptFrameToTyped(r.target)[a]), '', lab(nm, 'ptTarget', a), 'tg')}</td>`).join('')}
-      ${[0, 1, 2].map(a => `<td>${inp(`data-pm="${r.i}:${a}"`, mraw ? val(mraw[a]) : '', fx(ptFrameToTyped(r.nom)[a], 2),
+      ${ptFrameToTyped(r.nom).map((x, a) => `<td class="v-dim ptnom">${fx(axV(a, x), 2)}</td>`).join('')}
+      ${ord(false).map(a => `<td>${inp(`data-pe="${r.i}:${a}"`, r.edit[a] ? val(r.edit[a]) : '', '0',
+        T('ptAxisOf').replace('{p}', nm).replace('{a}', 'Δ' + axL(a, false)), 'ed')}</td>`).join('')}
+      ${ord().map(a => `<td>${inp(`data-pt="${r.i}:${a}"`, val(axV(a, ptFrameToTyped(r.target)[a])), '', lab(nm, 'ptTarget', a), 'tg')}</td>`).join('')}
+      ${ord().map(a => `<td>${inp(`data-pm="${r.i}:${a}"`, mraw ? val(axV(a, mraw[a])) : '', fx(axV(a, ptFrameToTyped(r.nom)[a]), 2),
         lab(nm, 'ptMeasured', a), 'ms')}</td>`).join('')}
       <td class="${r.errN === null ? 'v-dim' : cls(r.errN, tol)}">${r.errN === null ? '—' : fx(r.errN, 2)}</td>
       <td class="${cls(r.resid, tol)}">${fx(r.resid, 2)}</td></tr>`;
@@ -72,6 +77,7 @@ export function ptPane(M: Model): string {
   const tail = `<tr class="${Math.abs(R.dTail) >= 5e-4 ? 'ptchg' : ''}"><td>${T('ptTail')}</td>${dcell(R.model.tail, R.dTail)}<td></td><td></td></tr>`;
 
   const name = ptUI.name || `${T('ptDefName')} ${ST.datasets.length + 1}`;
+  const axHead = (world: boolean): string => ord(world).map(a => `<th scope="col">${axL(a, world)}</th>`).join('');
   const hdr = (k: I18nKey, c: string): string => `<th scope="colgroup" colspan="3" class="ptg ${c}">${T(k)}</th>`;
   return `<div class="grp"><div class="eyebrow">${T('ptTitle')}</div><div class="body">
     <div class="hintline">${T('ptFlow')}</div>
@@ -96,7 +102,7 @@ export function ptPane(M: Model): string {
     <label class="row"><input type="checkbox" data-psh="1" ${ptUI.show ? 'checked' : ''}> ${T('ptShow')}</label>
     <div class="tw mt6"><table class="pttab"><thead>
       <tr><th></th>${hdr('ptNominal', 'nom')}${hdr('ptEdit', 'ed')}${hdr('ptTarget', 'tg')}${hdr('ptMeasured', 'ms')}<th colspan="2"></th></tr>
-      <tr><th scope="col">PI</th>${[0, 1, 2, 3].map(() => AX.map(a => `<th scope="col">${a}</th>`).join('')).join('')}
+      <tr><th scope="col">PI</th>${axHead(true)}${axHead(false)}${axHead(true)}${axHead(true)}
       <th scope="col" title="${esc(T('ptErrTip'))}">${T('ptErr')}</th>
       <th scope="col" title="${esc(T('ptResidTip'))}">${T('ptResid')}</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="eyebrow" style="padding-left:0">${T('ptResBar')}</div>

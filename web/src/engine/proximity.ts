@@ -28,9 +28,11 @@
    ========================================================================= */
 import { Vector3 } from 'three';
 import type { PathSample } from '../types.ts';
+import { SHOP_AXIS_SIGN } from '../i18n/axes.ts';
 
-/** Qué se mide: la magnitud, un eje global del taller (+z arriba) o un eje de la
- *  sección de A (espesor = su y local, ancho = su z local). */
+/** Qué se mide: la magnitud, un eje global del taller (+z arriba; con el signo con
+ *  que se MUESTRA, ver SHOP_AXIS_SIGN: el «X» mostrado es −y interno) o un eje de
+ *  la sección de A (espesor = su y local, ancho = su z local). */
 export type ProxAxis = 'mag' | 'x' | 'y' | 'z' | 'thick' | 'width';
 export const PROX_AXES: readonly ProxAxis[] = ['mag', 'x', 'y', 'z', 'thick', 'width'];
 
@@ -99,7 +101,7 @@ export function proximity(A: PathSample[], B: PathSample[], axis: ProxAxis, tol:
     d.addScaledVector(t, -along);
     const mag = d.length();
     const v = axis === 'mag' ? mag
-      : axis === 'x' ? d.x : axis === 'y' ? d.y : axis === 'z' ? d.z
+      : axis === 'x' ? d.x * SHOP_AXIS_SIGN[0] : axis === 'y' ? d.y * SHOP_AXIS_SIGN[1] : axis === 'z' ? d.z * SHOP_AXIS_SIGN[2]
       : axis === 'thick' ? d.dot(a.y) : d.dot(a.z);
     rows.push({ s: a.s, d: [d.x, d.y, d.z], v, paired: true });
     stats.nPaired++;

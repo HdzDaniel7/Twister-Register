@@ -14,6 +14,7 @@ import type {
 import { Matrix4 } from 'three';
 import type { Vector3 } from 'three';
 import type { Settled } from './engine/load.ts';
+import { shopShow, SHOP_AXIS_LABEL } from './i18n/axes.ts';
 
 export const LAYER_DEF = [
   ['nom', 'lNom', '#3FA9F5'], ['var', 'lVar', '#8CD65A'], ['diff', 'lDiff', '#E15FA0'],
@@ -277,10 +278,13 @@ export function repivot(i: number): void {
   trackPivot();
 }
 
-/** «En el taller (desde el 0): P0 (x, y, z) · PE (x, y, z)» — solo lectura. */
+/** «En el taller (desde el 0): P0 (X a, Y b, Z c) · PE (…)» — solo lectura, con
+ *  los rótulos y el signo del taller, siempre en orden X, Y, Z. */
 export function plAtText(): string {
   const P = shownPis();
-  const f = (v: Vector3): string => `(${v.x.toFixed(1)}, ${v.y.toFixed(1)}, ${v.z.toFixed(1)})`;
+  const ORDER = [0, 1, 2].sort((a, b) => SHOP_AXIS_LABEL[a].localeCompare(SHOP_AXIS_LABEL[b]));   // X, Y, Z
+  const f = (v: Vector3): string => `(${ORDER.map(i =>
+    `${SHOP_AXIS_LABEL[i]} ${shopShow(i, [v.x, v.y, v.z][i]).toFixed(1)}`).join(', ')})`;
   if (!P.length) return '';
   return `P0 ${f(P[0])} · PE ${f(P[P.length - 1])}`;
 }

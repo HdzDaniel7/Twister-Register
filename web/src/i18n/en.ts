@@ -353,10 +353,10 @@ export const en: Record<I18nKey, string> = {
  bakeAsk: 'This model has unbaked deltas.\n\nPoint editing works on the effective geometry, so the deltas get baked into the base and reset to zero.\n\nContinue?',
  dTip: 'Δ end vs ref', dTipTip: 'Shift of the end farthest from the coincidence point against the reference', pivSufP0: '(clamp)', pivSufPE: '(tip)', coinTip: 'Coincidence point', coinSet: 'Set as coincidence point', dblz: 'bends',
 
- place: 'Placement', pivot: 'Coincidence point', plX: 'Absolute Y', plY: 'Absolute Z', plZ: 'Absolute X',
- plRX: 'Rot Y', plRY: 'Rot Z', plRZ: 'Rot X', plReset: 'Reset placement',
- plNote: 'Y/Z/X is the position of the pivot point measured from the shop 0; the rotations are about it. With everything at 0 the part sits with its width horizontal and its thickness pointing up. Changing the pivot does not move the part.',
- plAt: 'In the shop (from 0; order Y, Z, X)', markFrame: 'Dimensions', frWorld: 'Origin 0', frPiece: 'Part (as before)',
+ place: 'Placement', pivot: 'Coincidence point', plX: 'Absolute Y', plY: 'Absolute X', plZ: 'Absolute Z',
+ plRX: 'Rot Y', plRY: 'Rot X', plRZ: 'Rot Z', plReset: 'Reset placement',
+ plNote: 'Y/X/Z is the position of the pivot point measured from the shop 0; the rotations are about it. With everything at 0 the part sits with its width horizontal and its thickness pointing up. Changing the pivot does not move the part.',
+ plAt: 'In the shop (from 0)', markFrame: 'Dimensions', frWorld: 'Origin 0', frPiece: 'Part (as before)',
  markFrameNote: 'Origin 0: dimensions are shop coordinates. Part: they move with the placement, as before. Switching does not convert the numbers, only how they are read.',
  ptsFrame: 'Measurement points',
  ptsFrameNote: '"By points" measurement points: in Origin 0 they are typed in shop coordinates and stay fixed; the deviation changes if you move the part.',
@@ -383,9 +383,9 @@ export const en: Record<I18nKey, string> = {
  pedWorst: 'Longest span',
  pedOff: 'the bar does not pass over it',
  pedOffN: '{n} unsupported',
- pedOffTip: 'The foot sits farther from the bar axis than half the saddle plus half the section width: this pedestal holds nothing. Move Y and Z until the bar passes over it.',
+ pedOffTip: 'The foot sits farther from the bar axis than half the saddle plus half the section width: this pedestal holds nothing. Move Y and X until the bar passes over it.',
  pedLiftTip: 'At this tilt the bar lifts {v} mm off the end of the saddle. Compared against the point tolerance.',
- pedYawTip: 'Where the long axis of the saddle points, in plan and from +y, in degrees.'
+ pedYawTip: 'Where the long axis of the saddle points, in plan and from +Y, in degrees.'
    + ' Fixture data, not a reading: the saddle sits where someone bolted it and does NOT'
    + ' aim itself at the part. Half a turn is the same plate, so 30 and 210 say the same.',
  pedDYawTip: 'How much heading the saddle has too much or too little: its own minus the one'
@@ -397,7 +397,7 @@ export const en: Record<I18nKey, string> = {
  seedPed: 'Seed {n}',
  clearPed: 'Clear',
  fixEmpty: 'No pedestals. "Seed" spreads a few under the part with the height and tilt it asks for at each place; from there they are corrected with the real fixture measurements.',
- fixNote: 'The fixture is bolted to the table: Y, Z, height and saddle belong to the shop and do not move when the part is repositioned. "Wants" is the tilt the bar has right above; Δ is the pedestal\'s excess, shown red when it lifts the bar more than the point tolerance. "Gap" is the air between saddle and underside: positive the bar floats, negative the pedestal is in the way. "Span" is the distance to the previous pedestal along the bar, which is what drives the gravity sag.',
+ fixNote: 'The fixture is bolted to the table: Y, X, height and saddle belong to the shop and do not move when the part is repositioned. "Wants" is the tilt the bar has right above; Δ is the pedestal\'s excess, shown red when it lifts the bar more than the point tolerance. "Gap" is the air between saddle and underside: positive the bar floats, negative the pedestal is in the way. "Span" is the distance to the previous pedestal along the bar, which is what drives the gravity sag.',
 
  /* --- el resorte: cuándo se puede creer la tendencia (M4) --- */
  sbFew: 'trend: not enough parts',
@@ -533,8 +533,8 @@ export const en: Record<I18nKey, string> = {
  prxActive: 'Active model',
  prxMag: 'Magnitude',
  prxAxX: 'Y axis',
- prxAxY: 'Z axis',
- prxAxZ: 'X axis (up)',
+ prxAxY: 'X axis',
+ prxAxZ: 'Z axis (up)',
  prxAxThick: 'Thickness (section z)',
  prxAxWidth: 'Width (section x)',
  prxHint: 'Paints piece A by how far it passes from B in space. Only the transverse deviation counts: any shift of A along its own axis is not measured. With an axis, the sign says where B lies (+ = along the axis direction).',

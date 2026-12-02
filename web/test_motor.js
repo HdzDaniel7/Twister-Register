@@ -28,6 +28,9 @@ import { ST, loadModel, syncModel, syncTweak, addMark, addPedestal,
          pivotWorld, setPlaceAbs, repivot, trackPivot, shownPis, marksPis } from './src/state.ts';
 import { ptUI, ptResult, ptSceneMatrix, setPtMeas } from './src/ptstate.ts';
 import * as H from './src/app/history.ts';
+import { shopShow, shopRead, shopShowXyz, shopAxisLabel, axisLabel, axisLabelFor, frameShow, frameRead,
+         SHOP_AXIS_LABEL, SHOP_AXIS_SIGN } from './src/i18n/axes.ts';
+import { plAtText } from './src/state.ts';
 
 let fails = 0;
 function ok(name, cond, detail = '') {
@@ -1382,6 +1385,37 @@ console.log('\n— los ejes que se enseñan en la esquina —');
   ok('en el cero el espesor apunta arriba (0,0,1) y la barra a +x',
      grados(a[1], Z) < 1e-9 && grados(a[0], X) < 1e-9 && grados(a[2], new Vector3(0, -1, 0)) < 1e-9,
      `espesor ${a[1].toArray().map(v => v.toFixed(3))}`);
+  /* --- los ejes del TALLER se muestran como los de la pieza (i18n/axes.ts) --- */
+  {
+    ok('rótulos del taller: interno x→Y, y→X, z→Z; los de la pieza no cambian',
+       SHOP_AXIS_LABEL.join('') === 'YXZ' && [0, 1, 2].map(i => axisLabel(i)).join('') === 'YZX');
+    let rt = true;
+    for (const i of [0, 1, 2]) for (const v of [-3.5, 0, 12.25]) rt = rt && shopRead(i, shopShow(i, v)) === v;
+    ok('shopShow y shopRead son inversas exactas (y no dejan −0)', rt && Object.is(shopShow(1, 0), 0));
+    ok('frameShow/frameRead solo cambian en el taller',
+       frameShow('piece', 1, 5) === 5 && frameRead('piece', 1, 5) === 5
+       && frameShow('world', 1, 5) === -5 && frameRead('world', 1, 5) === -5
+       && axisLabelFor('world', 1) === 'X' && axisLabelFor('piece', 1) === 'Z');
+    /* con la colocación en cero, un movimiento tecleado +X/+Y/+Z en el taller va al
+       ancho, a la barra y al espesor de la pieza (mismo sentido) */
+    const from = (X_, Y_, Z_) => new Vector3(shopRead(0, Y_), shopRead(1, X_), shopRead(2, Z_));
+    ok('en el cero: +X del taller = hacia el ancho de la pieza', a[2].dot(from(1, 0, 0)) > 0.999);
+    ok('en el cero: +Y del taller = hacia la barra', a[0].dot(from(0, 1, 0)) > 0.999);
+    ok('en el cero: +Z del taller = hacia arriba, el espesor', a[1].dot(from(0, 0, 1)) > 0.999);
+    ok('el sistema mostrado es diestro: X × Y = Z', (() => {
+      const m = new Vector3().crossVectors(from(1, 0, 0), from(0, 1, 0));
+      return m.distanceTo(from(0, 0, 1)) < 1e-9; })());
+    /* «X absoluta» = −y interno del pivote; «Giro X» = −ry */
+    setPlaceAbs('y', -40);
+    ok('el campo «X absoluta» muestra −pivotWorld().y', Math.abs(shopShow(1, pivotWorld().y) - 40) < 1e-9);
+    ST.place.ry = -10;
+    ok('«Giro X» = 10 es ry = −10', shopShow(1, ST.place.ry) === 10);
+    ok('#plAt va en orden X, Y, Z con los valores mostrados',
+       /^P0 \(X [-\d.]+, Y [-\d.]+, Z [-\d.]+\) · PE \(X /.test(plAtText()), plAtText());
+    const p3 = shopShowXyz([1, 2, 3]);
+    ok('shopShowXyz da (Y, −X…) por componentes', p3[0] === 1 && p3[1] === -2 && p3[2] === 3 && SHOP_AXIS_SIGN[1] === -1);
+    ST.place = { ...E.PLACE_DEFAULT };
+  }
   ST.sel = ST.model.bends.length - 1;
   const b = shownBasis();
   ok('elegir un doblez cambia el marco: es la mitad del arreglo',
