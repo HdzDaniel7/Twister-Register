@@ -845,9 +845,12 @@ step('la cuadricula y los pedestales NO cuelgan de la colocacion', () => {
   for (const k of ['grid', 'fix']) {
     if (G(k) !== 'world') throw new Error(k + ' cuelga de ' + G(k));
   }
-  for (const k of ['nom', 'var', 'meas', 'pred', 'diff', 'dev', 'marks', 'pts']) {
+  for (const k of ['nom', 'var', 'meas', 'pred', 'diff', 'dev', 'pts']) {
     if (G(k) !== 'root') throw new Error(k + ' cuelga de ' + G(k));
   }
+  /* las cotas cuelgan segun su marco: del taller con «world», de la pieza con «piece» */
+  const esperado = window.BARCOMP.ST.marksFrame === 'world' ? 'world' : 'root';
+  if (G('marks') !== esperado) throw new Error('marks cuelga de ' + G('marks') + ' y el marco pide ' + esperado);
 });
 step('mover la colocacion mueve la pieza, no la cuadricula', () => {
   drawer('ref');
@@ -863,6 +866,42 @@ step('mover la colocacion mueve la pieza, no la cuadricula', () => {
   setval('input[data-pl="z"]', '120');
   if (pos() === antes) throw new Error('la pieza no se movio');
   click('[data-a="placereset"]');
+});
+
+step('colocacion absoluta: el campo X muestra el pivote en el taller y teclear 0 lo lleva a x=0', () => {
+  drawer('ref');
+  click('[data-a="pivE"]');
+  drawer('ref');
+  const at = () => q('#plAt').textContent;
+  if (!/PE \(/.test(at()) || !/P0 \(/.test(at())) throw new Error('#plAt no dice P0 y PE: ' + at());
+  setval('input[data-pl="x"]', '250');
+  const a = at();
+  if (!/PE \(250\.0,/.test(a)) throw new Error('el PE no quedo en x=250: ' + a);
+  if (Math.abs(parseFloat(q('input[data-pl="x"]').value) - 250) > 1e-6) throw new Error('el campo no enseña 250');
+  setval('input[data-pl="x"]', '0');
+  if (at() === a) throw new Error('#plAt no cambio');
+  if (!/PE \(-?0\.0,/.test(at())) throw new Error('el PE no quedo en x=0: ' + at());
+  /* cambiar el pivote no mueve la pieza */
+  setval('input[data-pl="rz"]', '30');
+  const antes = at();
+  const sel = q('select[data-plp]');
+  sel.value = '0'; sel.dispatchEvent(new Event('change', { bubbles: true }));
+  if (at() !== q('#plAt').textContent) throw new Error('inconsistente');
+  const despues = q('#plAt').textContent;
+  if (antes !== despues) throw new Error('repivotar movio la pieza: ' + antes + ' -> ' + despues);
+  click('[data-a="placereset"]');
+});
+step('marcos: los selectores de cotas y de puntos existen, conmutan y se deshacen', () => {
+  drawer('ref');
+  const m = q('select[data-mkf]'), p = q('select[data-ptf]');
+  if (!m || !p) throw new Error('faltan los selectores');
+  const m0 = S().marksFrame, p0 = S().ptsFrame;
+  m.value = m0 === 'world' ? 'piece' : 'world'; m.dispatchEvent(new Event('change', { bubbles: true }));
+  p.value = p0 === 'world' ? 'piece' : 'world'; p.dispatchEvent(new Event('change', { bubbles: true }));
+  if (S().marksFrame === m0 || S().ptsFrame === p0) throw new Error('no conmutaron');
+  hotkey('z', { ctrlKey: true });
+  hotkey('z', { ctrlKey: true });
+  if (S().marksFrame !== m0 || S().ptsFrame !== p0) throw new Error('deshacer no devolvio los marcos');
 });
 
 step('el indicador de ejes pinta los tres', () => {
@@ -1515,7 +1554,8 @@ function deshacerAMedias(sel, leer, confirmado) {
 }
 step('Ctrl+Z con un campo del cajón a medio escribir deshace lo confirmado y no vacía el rehacer', () => {
   drawer('ref');
-  deshacerAMedias('#lf input[data-pl="x"]', () => S().place.x, S().place.x + 77);
+  /* con un giro, que es directo; X/Y/Z son ahora la posicion absoluta del pivote */
+  deshacerAMedias('#lf input[data-pl="rx"]', () => S().place.rx, S().place.rx + 77);
 });
 step('Ctrl+Z con una celda de la tabla a medio escribir hace lo mismo', () => {
   click('[data-md="model"]');

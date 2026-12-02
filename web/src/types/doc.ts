@@ -384,6 +384,9 @@ export type Doc = {
   anchor: AnchorMode;
   variants: Variant[];
   place: Place;
+  /** marcos de lectura de las cotas y de los puntos de medición; opcionales: ausente = 'piece' */
+  marksFrame?: 'world' | 'piece';
+  ptsFrame?: 'world' | 'piece';
   /** sin `id`: se reasigna al abrir, ver fromDoc() */
   marks: { name: string; color: string; visible: boolean; x: number; y: number; z: number }[];
   /** el fixture. Sin `id`: se reasigna al abrir, igual que en `marks` */
@@ -443,6 +446,8 @@ export type LoadedDoc = {
   variants: Variant[];
   ref: string | null;
   place: Place;
+  marksFrame: 'world' | 'piece';
+  ptsFrame: 'world' | 'piece';
   marks: Mark[];
   /** El fixture. El RUMBO puede faltar: un archivo anterior a `barcomp/2.5` no
    *  lo trae, y la diferencia entre «no venía» y «venía a cero» son dos

@@ -15,7 +15,7 @@ import { T } from '../i18n.ts';
 import { pivotName } from '../pivotlabel.ts';
 import * as E from '../engine.ts';
 import {
-  ST, pivotK, shownPath, anchoredShownPis, refModelFree, heldResult, heldOn, heldOfVariant, placeMatrix,
+  ST, pivotK, shownPath, marksPis, refModelFree, heldResult, heldOn, heldOfVariant, placeMatrix,
   refHeldOn, pedCarrying, datumResult, settleLocal,
 } from '../state.ts';
 import { groups, cssVar, devThreeColor, ghost, solidMat, extraLabels, sharedGeometry } from './stage.ts';
@@ -383,7 +383,8 @@ export function layerMarks(ctx: SceneCtx): void {
      distancia a la pieza que está en la mesa, y con el amarre puesto esa pieza
      no es la que dibuja la tabla. La misma lista que usa `paneMarks()`, para que
      la cifra escrita y la línea pintada no puedan discrepar. */
-  const nomPis = anchoredShownPis();
+  const nomPis = marksPis();
+  const inWorld = ST.marksFrame === 'world';
   if (L.marks.on && ST.marks.length) {
     const oct = sharedGeometry('oct9', () => new OctahedronGeometry(9));
     const pos = [], col = [];
@@ -399,11 +400,11 @@ export function layerMarks(ctx: SceneCtx): void {
         pos.push(a.x, a.y, a.z, q.x, q.y, q.z);
         col.push(c.r, c.g, c.b, c.r, c.g, c.b);
         extraLabels.push({
-          p: q.clone(), color: mk.color,
+          p: q.clone(), color: mk.color, world: inWorld,
           txt: `${mk.name} · ${near.d.toFixed(1)} mm`,
         });
       } else {
-        extraLabels.push({ p: q.clone(), color: mk.color, txt: mk.name });
+        extraLabels.push({ p: q.clone(), color: mk.color, txt: mk.name, world: inWorld });
       }
     }
     if (pos.length) {

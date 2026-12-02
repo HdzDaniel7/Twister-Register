@@ -13,7 +13,7 @@
    Las listas blancas salen de los objetos *_DEFAULT congelados: asi no pueden
    quedarse atras cuando alguien agregue un campo.                          */
 import * as E from '../../engine.ts';
-import { ST, V, syncModel, recomputeAll, seedDatums321, setDatum } from '../../state.ts';
+import { ST, V, syncModel, recomputeAll, seedDatums321, setDatum, setPlaceAbs, plAtText } from '../../state.ts';
 import { rebuildScene } from '../../scene.ts';
 import { renderShell, renderLeft, renderRight, renderStatus, renderPanels } from '../../panels.ts';
 import type { AnchorMode, DeltaKey } from '../../types.ts';
@@ -517,7 +517,30 @@ function onCell(t: HTMLInputElement, d: DOMStringMap): boolean {
 /* --- colocación: solo presentación, no toca ningún dato del modelo ------- */
 function onPlacement(t: HTMLInputElement, d: DOMStringMap): boolean {
   if (d.pl !== undefined) {
-    if (setNum(ST.place, PLACE_KEYS, d.pl, t.value)) { renderStatus(); rebuildScene(); }
+    const abs = d.pl === 'x' || d.pl === 'y' || d.pl === 'z';
+    const n = abs ? num(t.value) : null;
+    /* X/Y/Z son la posición ABSOLUTA del pivote en el taller; los giros, directos.
+       No se repinta el panel izquierdo: se perdería el foco con Tab. */
+    if (abs ? n !== null : setNum(ST.place, PLACE_KEYS, d.pl, t.value)) {
+      if (abs) setPlaceAbs(d.pl as 'x' | 'y' | 'z', n as number);
+      const at = document.getElementById('plAt');
+      if (at) at.textContent = `${T('plAt')}: ${plAtText()}`;
+      renderStatus(); rebuildScene();
+      /* la tabla «Por puntos» y las distancias de las cotas dependen de la colocación */
+      if (ST.ptsFrame === 'world' || ST.marksFrame === 'world') renderRight();
+    }
+    return true;
+  }
+  /* en qué marco se leen las cotas y los puntos de medición: no convierte
+     coordenadas, solo cambia cómo se interpretan */
+  if (d.mkf !== undefined) {
+    ST.marksFrame = t.value === 'piece' ? 'piece' : 'world';
+    rebuildScene(); renderRight();
+    return true;
+  }
+  if (d.ptf !== undefined) {
+    ST.ptsFrame = t.value === 'world' ? 'world' : 'piece';
+    rebuildScene(); renderRight();
     return true;
   }
   if (d.plp !== undefined) {

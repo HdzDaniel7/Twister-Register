@@ -14,7 +14,7 @@ export type DevFn = (q: PathSample, i: number) => number[];
 /** Una variante ya anclada y con su trayectoria calculada, lista de dibujar. */
 export type ShownEntry = { v: Variant; m: Model; A: Matrix4; path: Path; pis: Vector3[] };
 /** Etiqueta HTML flotante anclada a un punto 3D (cifras de desviación). */
-export type ExtraLabel = { p: Vector3; txt: string; color: string };
+export type ExtraLabel = { p: Vector3; txt: string; color: string; /** p ya está en coordenadas del taller: no se le aplica la colocación */ world?: boolean };
 /** Callback de picking: índice de PI clicado (o -1). */
 export type PickHandler = (pi: number) => void;
 /** Vista mínima de un Mesh/LineSegments para poder liberar su GPU al vaciar un grupo. */

@@ -102,7 +102,7 @@ export type I18nKey =
   | 'pedDYaw' | 'pedDYawTip' | 'pedSlipTip' | 'variants' | 'addVar' | 'dupVar' | 'setRef' | 'isRef'
   | 'anchor' | 'aPivot' | 'aP0' | 'aPE' | 'pivotNote' | 'aBest' | 'insPt' | 'delPt' | 'ptNote' | 'bake'
   | 'zeroD' | 'bakeAsk' | 'dTip' | 'dTipTip' | 'coinTip' | 'pivSufP0' | 'pivSufPE' | 'coinSet' | 'dblz' | 'place' | 'pivot' | 'plX' | 'plY'
-  | 'plZ' | 'plRX' | 'plRY' | 'plRZ' | 'plReset' | 'plNote' | 'lMarks' | 'marks'
+  | 'plZ' | 'plRX' | 'plRY' | 'plRZ' | 'plReset' | 'plNote' | 'plAt' | 'markFrame' | 'markFrameNote' | 'ptsFrame' | 'ptsFrameNote' | 'frWorld' | 'frPiece' | 'lMarks' | 'marks'
   | 'addMark' | 'nearPi' | 'distPi' | 'markNote' | 'cCalc' | 'cAdj' | 'zeroTw' | 'cellNote'
   | 'tweakOn'
   | 'fixLoadOn' | 'fixLoadOff' | 'stHold' | 'stLoad' | 'stHoldLoad' | 'stHoldGo'

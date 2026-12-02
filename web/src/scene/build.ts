@@ -7,7 +7,7 @@
 import { Matrix4 } from 'three';
 import * as E from '../engine.ts';
 import { ST, pivotK, refModel, refModelFree, placeMatrix, heldOfVariant, heldOn, refHeldOn, settleLocal } from '../state.ts';
-import { groups, root, clearGroup, clearLabels, markDirty, fault } from './stage.ts';
+import { groups, root, hostMarks, clearGroup, clearLabels, markDirty, fault } from './stage.ts';
 import {
   layerGrid, layerFixtures, layerPins, layerActive, layerVariants, layerMeasured,
   layerPredicted, layerHeld, layerDiff, layerMarks, layerPoints, layerDev, layerCoin, layerDatums, layerPts, layerProx,
@@ -21,6 +21,7 @@ export function rebuildScene(): void {
   const L = ST.layers;
   for (const k in groups) clearGroup(groups[k]);
   clearLabels();
+  hostMarks(ST.marksFrame === 'world');
   root.matrix.copy(placeMatrix());
   root.updateMatrixWorld(true);
 

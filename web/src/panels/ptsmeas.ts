@@ -8,7 +8,7 @@
 import { T } from '../i18n.ts';
 import type { Model } from '../types.ts';
 import { ST } from '../state.ts';
-import { ptUI, ptSync, ptResult, ptVariant, ptAllMeasured } from '../ptstate.ts';
+import { ptUI, ptSync, ptResult, ptVariant, ptAllMeasured, ptFrameToTyped } from '../ptstate.ts';
 import { pivotName, piName, isCoin } from '../pivotlabel.ts';
 import { fx, esc, cls, sgn } from './fmt.ts';
 import type { I18nKey } from './fmt.ts';
@@ -47,11 +47,11 @@ export function ptPane(M: Model): string {
     const mraw = ptUI.meas[r.i];
     return `<tr class="${isCoin(r.i, n) ? 'coin' : ''}">
       <td class="${r.i === 0 || r.i === n - 1 ? 'v-dim' : ''}">${nm}</td>
-      ${r.nom.map(x => `<td class="v-dim ptnom">${fx(x, 2)}</td>`).join('')}
+      ${ptFrameToTyped(r.nom).map(x => `<td class="v-dim ptnom">${fx(x, 2)}</td>`).join('')}
       ${[0, 1, 2].map(a => `<td>${inp(`data-pe="${r.i}:${a}"`, r.edit[a] ? val(r.edit[a]) : '', '0',
         T('ptAxisOf').replace('{p}', nm).replace('{a}', 'Δ' + AX[a]), 'ed')}</td>`).join('')}
-      ${[0, 1, 2].map(a => `<td>${inp(`data-pt="${r.i}:${a}"`, val(r.target[a]), '', lab(nm, 'ptTarget', a), 'tg')}</td>`).join('')}
-      ${[0, 1, 2].map(a => `<td>${inp(`data-pm="${r.i}:${a}"`, mraw ? val(mraw[a]) : '', fx(r.nom[a], 2),
+      ${[0, 1, 2].map(a => `<td>${inp(`data-pt="${r.i}:${a}"`, val(ptFrameToTyped(r.target)[a]), '', lab(nm, 'ptTarget', a), 'tg')}</td>`).join('')}
+      ${[0, 1, 2].map(a => `<td>${inp(`data-pm="${r.i}:${a}"`, mraw ? val(mraw[a]) : '', fx(ptFrameToTyped(r.nom)[a], 2),
         lab(nm, 'ptMeasured', a), 'ms')}</td>`).join('')}
       <td class="${r.errN === null ? 'v-dim' : cls(r.errN, tol)}">${r.errN === null ? '—' : fx(r.errN, 2)}</td>
       <td class="${cls(r.resid, tol)}">${fx(r.resid, 2)}</td></tr>`;

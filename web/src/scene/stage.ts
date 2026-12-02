@@ -104,6 +104,14 @@ export const devCssColor = (d: number, tol: number): string => '#' + devThreeCol
 export const groupHost = (k: string): 'world' | 'root' =>
   (groups[k] && groups[k].parent === world) ? 'world' : 'root';
 
+/** Las cotas cuelgan del taller (`world`) con el marco 'world' y de la pieza
+ *  (`root`) con el marco 'piece'. Se llama en cada reconstrucción. */
+export function hostMarks(inWorld: boolean): void {
+  const g = groups.marks;
+  const to = inWorld ? world : root;
+  if (g && g.parent !== to) to.add(g);
+}
+
 /** Vuelve a leer del CSS lo que no cuelga de un material: fondo y niebla. La
  *  rejilla y los pedestales se recogen solos en el siguiente rebuildScene(),
  *  que es lo que hace el cambio de tema. */
@@ -375,8 +383,8 @@ export function drawLabels() {
   let n = 0;
   const w = host.clientWidth, h = host.clientHeight;
   const W = placeMatrix();
-  const put = (p: Vector3, html: string, cls = '') => {
-    const v = p.clone().applyMatrix4(W).project(camera);
+  const put = (p: Vector3, html: string, cls = '', world = false) => {
+    const v = (world ? p.clone() : p.clone().applyMatrix4(W)).project(camera);
     if (v.z > 1) return;
     const x = (v.x * .5 + .5) * w, y = (-v.y * .5 + .5) * h;
     if (x < -60 || y < -20 || x > w + 60 || y > h + 20) return;
@@ -409,7 +417,7 @@ export function drawLabels() {
      `<img onerror>` colado por el nombre de una cota corre con acceso al disco
      del taller, y el .json va y viene por USB. */
   for (const l of extraLabels) {
-    put(l.p, `<span class="swatch" style="background:${safeColor(l.color)}"></span>${esc(l.txt)}`);
+    put(l.p, `<span class="swatch" style="background:${safeColor(l.color)}"></span>${esc(l.txt)}`, '', !!l.world);
   }
   while (lblPool.length > n) { lblPool.pop()!.remove(); lblHtml.pop(); }
 }

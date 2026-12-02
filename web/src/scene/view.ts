@@ -26,7 +26,9 @@ function modelBox() {
   }
   if (!any) E.fk(ST.model!).pis.forEach(p => box.expandByPoint(p.clone().applyMatrix4(W)));
   for (const mk of ST.marks) {
-    if (mk.visible) box.expandByPoint(new Vector3(mk.x, mk.y, mk.z).applyMatrix4(W));
+    if (!mk.visible) continue;
+    const q = new Vector3(mk.x, mk.y, mk.z);
+    box.expandByPoint(ST.marksFrame === 'world' ? q : q.applyMatrix4(W));
   }
   return box;
 }

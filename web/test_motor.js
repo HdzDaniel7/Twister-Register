@@ -24,7 +24,9 @@ import { ST, loadModel, syncModel, syncTweak, addMark, addPedestal,
          addAngleDataset, renameDataset, angleSummary, applyAngleRec,
          recomputeAll, setPlanNominal, setPlanName, reportsOf, addReport, setReportVals,
          setReportUse, renameReport, removeReport, reportSummary,
-         syncPlan, addDatum, setDatum, seedDatums321 } from './src/state.ts';
+         syncPlan, addDatum, setDatum, seedDatums321,
+         pivotWorld, setPlaceAbs, repivot, trackPivot, shownPis, marksPis } from './src/state.ts';
+import { ptUI, ptResult, ptSceneMatrix, setPtMeas } from './src/ptstate.ts';
 import * as H from './src/app/history.ts';
 
 let fails = 0;
@@ -2440,6 +2442,108 @@ console.log('\n— el fixture: pedestales, apoyo y vanos —');
     ok('un archivo sin fixture abre con la lista vacía',
        E.fromDoc(JSON.parse(JSON.stringify({ ...doc, fixture: undefined }))).fixture.length === 0);
   }
+}
+
+/* ======================================================================== */
+console.log('\n— colocación absoluta, marcos de cotas y de puntos —');
+{
+  const M4eq = (a, b) => a.elements.every((x, i) => Math.abs(x - b.elements[i]) < 1e-9);
+  loadModel(E.demoModel());
+  const nPi = E.fk(ST.model).pis.length;
+  ST.place.pivot = nPi - 1;
+  setPlaceAbs('x', 0); setPlaceAbs('y', 0); setPlaceAbs('z', 0);
+  ok('setPlaceAbs con pivote PE a (0,0,0) deja el pivote en el 0 del taller',
+     pivotWorld().length() < 1e-9, pivotWorld().toArray().join(','));
+  setPlaceAbs('x', 123.5);
+  ok('y teclear X=123.5 lo lleva ahí', Math.abs(pivotWorld().x - 123.5) < 1e-9);
+  /* repivot: la matriz no cambia */
+  ST.place = { ...E.PLACE_DEFAULT, pivot: 0, rz: 30, rx: -10, x: 100 };
+  const W0 = placeMatrix();
+  repivot(3);
+  ok('repivot con giro no cambia la matriz de colocación', M4eq(W0, placeMatrix()) && ST.place.pivot === 3);
+  repivot(99);
+  ok('repivot topa el índice y sigue sin mover la pieza', ST.place.pivot === nPi - 1 && M4eq(W0, placeMatrix()));
+  ST.place = { ...E.PLACE_DEFAULT, pivot: 0, x: 40, y: 5, z: -2 };
+  repivot(2);
+  ok('sin giro repivot deja x/y/z exactamente iguales',
+     ST.place.x === 40 && ST.place.y === 5 && ST.place.z === -2 && ST.place.pivot === 2);
+
+  /* formato del documento */
+  loadModel(E.demoModel());
+  ok('documento nuevo: cotas en «world» y puntos en «piece»', ST.marksFrame === 'world' && ST.ptsFrame === 'piece');
+  H.initHistory();
+  const d = H.currentDoc();
+  ok('toDoc siempre escribe marksFrame y ptsFrame (y el esquema sigue en 2.6)',
+     d.marksFrame === 'world' && d.ptsFrame === 'piece' && d.schema === 'barcomp/2.6', d.schema);
+  const viejo = JSON.parse(JSON.stringify(d)); delete viejo.marksFrame; delete viejo.ptsFrame;
+  viejo.marks = [{ name: 'a', color: '#ff0000', visible: true, x: 1, y: 2, z: 3 }];
+  const ld = E.fromDoc(viejo);
+  ok('un JSON sin marksFrame abre en «piece» y sin ptsFrame en «piece»', ld.marksFrame === 'piece' && ld.ptsFrame === 'piece');
+  H.applyDoc(ld);
+  ok('applyDoc deja ST en «piece» con las cotas intactas',
+     ST.marksFrame === 'piece' && ST.marks.length === 1 && ST.marks[0].x === 1 && ST.marks[0].z === 3);
+  H.initHistory();
+  ST.marksFrame = 'world'; ST.ptsFrame = 'world';
+  ok('el cambio de marco apila un paso y deshacer lo devuelve',
+     H.commit() === true && H.undo() && ST.marksFrame === 'piece' && ST.ptsFrame === 'piece');
+
+  /* cotas: en world no siguen la colocación, en piece sí */
+  loadModel(E.demoModel());
+  ST.sel = 1;
+  const distTo = (P, mk) => Math.min(...P.map(q => q.distanceTo(new Vector3(mk.x, mk.y, mk.z))));
+  ST.marksFrame = 'world';
+  const q = shownPis()[2].clone();
+  const mw = addMark(q.x, q.y, q.z);
+  ok('world: la cota nace sobre shownPis()[k] a distancia 0', distTo(marksPis(), mw) < 1e-9);
+  ST.place.rz = 25; ST.place.x = 80;
+  ok('world: al mover la colocación la cota no se mueve y su distancia es > 0',
+     mw.x === q.x && distTo(marksPis(), mw) > 1);
+  ST.marks = []; ST.place = { ...E.PLACE_DEFAULT };
+  ST.marksFrame = 'piece';
+  const q2 = marksPis()[2].clone();
+  const mp = addMark(q2.x, q2.y, q2.z);
+  ST.place.rz = 25; ST.place.x = 80;
+  ok('piece: la cota se mueve con la pieza (la distancia sigue en 0)', distTo(marksPis(), mp) < 1e-9);
+  ST.place = { ...E.PLACE_DEFAULT }; ST.marks = [];
+
+  /* puntos de medición */
+  ptUI.vid = ''; ptUI.sig = ''; ptUI.edits = []; ptUI.meas = []; ptUI.align = 'pivot'; ptUI.dof = 'all';
+  const run = () => {
+    ptUI.sig = ''; ptUI.meas = [];
+    const nom = ptResult().rows[3].nom;
+    setPtMeas(3, 0, nom[0] + 4); setPtMeas(3, 1, nom[1]); setPtMeas(3, 2, nom[2]);
+    return ptResult();
+  };
+  ST.ptsFrame = 'world';
+  const T = [120, -35, 60];
+  const poner = () => { ptUI.sig = ''; ptUI.meas = []; ptResult(); ptUI.meas[3] = T.slice(); return ptResult(); };
+  /* la escena dibuja el punto en W · Ms · marco: tiene que ser lo tecleado, como una cota */
+  const enEscena = (R) => new Vector3(...R.rows[3].meas).applyMatrix4(ptSceneMatrix()).applyMatrix4(placeMatrix());
+  const dT = (R) => enEscena(R).distanceTo(new Vector3(...T));
+  ok('ptsFrame «world»: con colocación identidad el punto en escena es lo tecleado', dT(poner()) < 1e-6, dT(poner()));
+  ST.place.rz = 30; ST.place.x = 50;
+  ok('y sigue fijo tras cambiar la colocación', dT(poner()) < 1e-6, dT(poner()));
+  repivot(2);
+  ok('y tras cambiar el pivote', dT(poner()) < 1e-6, dT(poner()));
+  const Rw = poner();
+  ST.ptsFrame = 'piece';
+  const Rp = poner();
+  ok('en «piece» el mismo número NO queda fijo con la colocación (se mueve con la pieza)',
+     Rp.rows[3].meas.every((x, i) => Math.abs(x - T[i]) < 1e-9) && dT(Rp) > 1);
+  void Rw;
+  ST.ptsFrame = 'piece'; ST.place = { ...E.PLACE_DEFAULT };
+  ptUI.sig = ''; ptUI.meas = []; ptUI.edits = [];
+
+  /* la posición absoluta del pivote sobrevive a editar el diseño */
+  loadModel(E.demoModel());
+  ST.place.pivot = E.fk(ST.model).pis.length - 1;
+  trackPivot();
+  setPlaceAbs('x', 500);
+  ST.variants[0].base.bends[1].feed += 25; syncModel();
+  ok('pivote en PE, X absoluta 500: editar un avance deja el pivote en 500',
+     Math.abs(pivotWorld().x - 500) < 1e-9, pivotWorld().x);
+  ST.variants[0].base.bends[0].angle += 4; syncModel();
+  ok('y un ángulo también', Math.abs(pivotWorld().x - 500) < 1e-9, pivotWorld().x);
 }
 
 /* ======================================================================== */

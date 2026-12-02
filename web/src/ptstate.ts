@@ -18,7 +18,7 @@ import * as E from './engine.ts';
 import type { Model, Variant, Dataset } from './types.ts';
 import type { PtAlign, PtDof, PtResult, Xyz } from './engine/ptfit.ts';
 import { ST, V, VAR_COLORS, newVid, pivotK, refModelFree, syncModel, syncCommand, baseModelOf,
-         recomputeAll, addDataset } from './state.ts';
+         recomputeAll, addDataset, placeMatrix } from './state.ts';
 
 export type PtUI = {
   /** id de la variante elegida como barra; '' = la activa */
@@ -82,15 +82,47 @@ export function ptSync(): number {
 let memoKey = '';
 let memo: PtResult | null = null;
 
+/** Del marco en que se TECLEAN las medidas al marco de coincidencia con que
+ *  trabaja el motor. Con 'piece' son el mismo. Con 'world' el punto está en
+ *  coordenadas del taller (el 0 real, como las cotas): se dibuja fijo y la pieza
+ *  colocada se mide contra él. `frame = Ms⁻¹ · W⁻¹ · typed`, con W = placeMatrix
+ *  y Ms = ptSceneMatrix; la escena lo dibuja en `W · Ms · frame` = lo tecleado.
+ *  Único sitio donde está la fórmula (y su inversa, `W · Ms`). */
+function ptTypedToFrame(): Matrix4 | null {
+  if (ST.ptsFrame !== 'world') return null;
+  const Ms = ptSceneMatrix();
+  return Ms.clone().invert().multiply(placeMatrix().invert());
+}
+const mapXyz = (m: Matrix4 | null, p: Xyz | null): Xyz | null => {
+  if (!p || !m) return p;
+  const v = new Vector3(p[0], p[1], p[2]).applyMatrix4(m);
+  return [v.x, v.y, v.z];
+};
+/** Las medidas tecleadas, ya en el marco de coincidencia. */
+const ptMeasFrame = (): (Xyz | null)[] => {
+  const m = ptTypedToFrame();
+  return ptUI.meas.map(p => mapXyz(m, p));
+};
+/** Un punto del marco de coincidencia, como se lee en el marco de tecleo
+ *  (para el nominal que se enseña de ayuda). */
+export function ptFrameToTyped(p: Xyz): Xyz {
+  const m = ptTypedToFrame();
+  return m ? mapXyz(m.invert(), p)! : p;
+}
+/** Y al revés: un punto tecleado, al marco de coincidencia. */
+export function ptTypedToFrameXyz(p: Xyz): Xyz {
+  return mapXyz(ptTypedToFrame(), p)!;
+}
+
 /** El resultado de lo tecleado sobre la barra elegida, con el anclaje y el
  *  punto de coincidencia de Vista. Cacheado por sus entradas. */
 export function ptResult(): PtResult {
   ptSync();
   const B = ptBoard();
   const ref = baseModelOf(ptVariant());
-  const key = JSON.stringify([B.bends, B.tail, ref.bends, ref.tail, ST.anchor, pivotK(), ST.datums, ptUI.edits, ptUI.meas, ptUI.gain, ptUI.align, ptUI.dof]);
+  const key = JSON.stringify([B.bends, B.tail, ref.bends, ref.tail, ST.anchor, pivotK(), ST.datums, ST.ptsFrame, ST.ptsFrame === 'world' ? placeMatrix().elements : 0, ptUI.edits, ptUI.meas, ptUI.gain, ptUI.align, ptUI.dof]);
   if (memo && key === memoKey) return memo;
-  memo = E.pointsSolve(B, { edits: ptUI.edits, meas: ptUI.meas, gain: ptUI.gain, align: ptUI.align, dof: ptUI.dof, ref },
+  memo = E.pointsSolve(B, { edits: ptUI.edits, meas: ptMeasFrame(), gain: ptUI.gain, align: ptUI.align, dof: ptUI.dof, ref },
                        ST.anchor, pivotK());
   memoKey = key;
   return memo;
@@ -135,6 +167,15 @@ export function setPtTarget(i: number, ax: number, v: number | null): void {
   const R = ptResult();
   const row = R.rows[i];
   if (!row) return;
+  if (ST.ptsFrame === 'world') {
+    /* el objetivo se teclea en el taller, como lo medido: se cambia ese eje del
+       punto en el taller y se lleva el punto entero al marco de coincidencia */
+    const t = ptFrameToTyped(row.target).slice() as Xyz;
+    t[ax] = ok(v) ? v : ptFrameToTyped(row.nom)[ax];
+    const f = ptTypedToFrameXyz(t);
+    for (let a = 0; a < 3; a++) setPtEdit(i, a, f[a] - row.nom[a]);
+    return;
+  }
   setPtEdit(i, ax, ok(v) ? v - row.nom[ax] : 0);
 }
 /** Medida del PI `i` en el eje `ax`. Al teclear el primer eje de un PI sin
@@ -145,7 +186,8 @@ export function setPtMeas(i: number, ax: number, v: number | null): void {
   ptSync();
   if (i < 0 || i >= ptUI.meas.length || !(ax >= 0 && ax < 3)) return;
   if (!ok(v)) { ptUI.meas[i] = null; return; }
-  const cur = ptUI.meas[i] || (ptResult().rows[i]?.nom.slice() as Xyz | undefined);
+  const nomRow = ptResult().rows[i]?.nom;
+  const cur = ptUI.meas[i] || (nomRow ? ptFrameToTyped(nomRow).slice() as Xyz : undefined);
   if (!cur) return;
   const m = cur.slice() as Xyz;
   m[ax] = v;
@@ -219,7 +261,7 @@ export function applyPointsTarget(): string {
  *  falta algún PI. */
 export function addPointsDataset(name: string): Dataset | null {
   ptSync();
-  const m = E.measuredFromPoints(ptBoard(), ptUI.meas, ptUI.align, ST.anchor, pivotK(), ptUI.dof);
+  const m = E.measuredFromPoints(ptBoard(), ptMeasFrame(), ptUI.align, ST.anchor, pivotK(), ptUI.dof);
   if (!m) return null;
   return addDataset(m, name, 'points', ptBoard().bends);
 }

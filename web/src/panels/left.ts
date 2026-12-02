@@ -7,7 +7,7 @@ import * as E from '../engine.ts';
 import { T } from '../i18n.ts';
 import type { Place, Variant } from '../types.ts';
 import { piName, pivotName } from '../pivotlabel.ts';
-import { ST, pivotK, LAYER_DEF, refModel, heldOfVariant, heldOn } from '../state.ts';
+import { ST, pivotK, LAYER_DEF, refModel, heldOfVariant, heldOn, pivotWorld, plAtText } from '../state.ts';
 import { $, fx, esc, cls, nfield, srcTag, fold } from './fmt.ts';
 import { saveFocus, restoreFocus, commitFocusIn } from './focus.ts';
 import { proxPane } from './prox.ts';
@@ -222,14 +222,28 @@ const DRAWERS: Record<string, () => string> = {
        <select data-plp title="${esc(T('pivotNote'))}">${pivotOptions()}</select>
        ${[['x', 'plX'], ['y', 'plY'], ['z', 'plZ']].map(([k, lab]) =>
          `<label>${T(lab as I18nKey)} (mm)</label>
-          ${nfield('10', `data-pl="${k}"`, ST.place[k as keyof Place])}`).join('')}
+          ${nfield('10', `data-pl="${k}"`, pivotWorld()[k as 'x' | 'y' | 'z'])}`).join('')}
        ${[['rx', 'plRX'], ['ry', 'plRY'], ['rz', 'plRZ']].map(([k, lab]) =>
          `<label>${T(lab as I18nKey)} (°)</label>
           ${nfield('5', `data-pl="${k}"`, ST.place[k as keyof Place])}`).join('')}
      </div>
      <div class="row mt6"><button class="btn sm grow" data-a="placereset">${T('plReset')}</button></div>
+     <div class="hintline" id="plAt">${esc(T('plAt'))}: ${esc(plAtText())}</div>
      <div class="hintline">${T('pivotNote')}</div>
      <div class="hintline">${T('plNote')}</div>
+     <div class="fgrid" style="grid-template-columns:1fr 130px">
+       <label title="${esc(T('markFrameNote'))}">${T('markFrame')}</label>
+       <select data-mkf title="${esc(T('markFrameNote'))}">
+         <option value="world" ${ST.marksFrame === 'world' ? 'selected' : ''}>${T('frWorld')}</option>
+         <option value="piece" ${ST.marksFrame === 'piece' ? 'selected' : ''}>${T('frPiece')}</option>
+       </select>
+       <label title="${esc(T('ptsFrameNote'))}">${T('ptsFrame')}</label>
+       <select data-ptf title="${esc(T('ptsFrameNote'))}">
+         <option value="piece" ${ST.ptsFrame === 'piece' ? 'selected' : ''}>${T('frPiece')}</option>
+         <option value="world" ${ST.ptsFrame === 'world' ? 'selected' : ''}>${T('frWorld')}</option>
+       </select>
+     </div>
+     <div class="hintline">${T('ptsFrameNote')}</div>
    </div></div>`,
 
   view: () => `

@@ -7,7 +7,7 @@ import { Vector3 } from 'three';
 import * as E from '../engine.ts';
 import { T } from '../i18n.ts';
 import type { Model } from '../types.ts';
-import { ST, pivotK, refModel, anchoredShownPis, shownModel } from '../state.ts';
+import { ST, pivotK, refModel, marksPis, shownModel } from '../state.ts';
 import { piName, coinBtn, isCoin } from '../pivotlabel.ts';
 import { fx, esc, cls, nfield } from './fmt.ts';
 
@@ -52,8 +52,8 @@ export function paneMarks(M: Model): string {
      que está en la mesa, así que con el amarre puesto tiene que medirse contra
      la forma sujeta: mientras miró siempre la libre, poner los pines dejaba las
      cotas contestando sobre una pieza que ya no estaba ahí. La lista sale de
-     `anchoredShownPis()`, la misma que dibuja la capa de cotas en el 3D. */
-  const P = anchoredShownPis();
+     `marksPis()`, la misma que dibuja la capa de cotas en el 3D. */
+  const P = marksPis();
   const rows = ST.marks.map(mk => {
     const q = new Vector3(mk.x, mk.y, mk.z);
     const near = E.nearestPoint(P, q);

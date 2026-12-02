@@ -134,6 +134,8 @@ type ToDocDataset = {
  *  lleven. */
 export type ToDocExtra = {
   place?: Partial<Place>;
+  marksFrame?: 'world' | 'piece';
+  ptsFrame?: 'world' | 'piece';
   marks?: Mark[];
   fixture?: Pedestal[];
   /** los puntos de coincidencia del anclaje 'datums'. Ver engine/datums.ts */
@@ -207,6 +209,8 @@ export function toDoc(
       base: v.base, deltas: v.deltas || [], tailDelta: +(v.tailDelta || 0),
     })),
     place: { ...PLACE_DEFAULT, ...(extra.place || {}) },
+    marksFrame: extra.marksFrame === 'piece' ? 'piece' : 'world',
+    ptsFrame: extra.ptsFrame === 'world' ? 'world' : 'piece',
     marks: (extra.marks || []).map(m => ({
       name: m.name, color: m.color, visible: m.visible !== false,
       x: +m.x || 0, y: +m.y || 0, z: +m.z || 0,
@@ -497,6 +501,9 @@ export function fromDoc(d: DocIn): LoadedDoc {
     ref: d.ref || (variants.length ? variants[0].id : null),
     // claves opcionales: un archivo sin ellas abre igual que siempre
     place: { ...PLACE_DEFAULT, ...(d.place || {}) },
+    /* sin la clave (archivo viejo) = 'piece': las cotas se ven como siempre */
+    marksFrame: d.marksFrame === 'world' ? 'world' : 'piece',
+    ptsFrame: d.ptsFrame === 'world' ? 'world' : 'piece',
     marks: (d.marks || []).map((m, i) => ({
       id: `mk${i + 1}`,
       name: m.name || `P${i + 1}`,

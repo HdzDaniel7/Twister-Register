@@ -167,7 +167,10 @@ export const farShift = (sh: number[]): number =>
    Es puramente de presentación: no toca `feed`, `rot`, `angle` ni ningún PI
    relativo. Sirve para acomodar la barra en el ángulo que uno quiere verla,
    girándola alrededor del PI que se elija como origen. Como se aplica a TODA
-   la escena por igual, la comparación entre modelos no cambia.               */
+   la escena por igual, la comparación entre modelos no cambia.
+   `x/y/z` es el desplazamiento desde donde cae el pivote en el diseño; lo que se
+   enseña y se teclea es la posición ABSOLUTA del pivote en el taller (ver
+   `pivotWorld()` y `setPlaceAbs()` en state.ts).                               */
 export const PLACE_DEFAULT: Place = Object.freeze({
   pivot: 0, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0,
 });

@@ -10,7 +10,7 @@ import {
   ST, V, VAR_COLORS, syncModel, newVid, loadModel,
   activeDataset, addDataset, syncCommand, resetCommand,
   addMark, addPedestal, setPedestals, seedFixture, shownPath, shownPis,
-  anchoredShownPis,
+  marksPis, repivot,
   addPin, setPins, seedPinsFor,
   syncTweak, zeroTweak, compensatedCommand, loopMeasured, loopPieces,
   measuredSpringback, addAngleDataset, setBoard, angleSummary, applyAngleRec, applyAngleRecRows, angMode, splitReports, applyAngleRecEach, reportsOf, addNominalVariant, addRealVariant, designOf, nominalModel,
@@ -396,7 +396,7 @@ function showFixture(): void {
  *  piezas, vista y reportes, así que cambia las cifras y se recalcula todo. */
 export function setPivot(i: number): void {
   const n = E.fk(refModel()).pis.length;
-  ST.place.pivot = Math.min(Math.max(i | 0, 0), n - 1);
+  repivot(Math.min(Math.max(i | 0, 0), n - 1));
   ST.anchor = 'pivot';
   refresh(); renderLeft(); renderStatus();
 }
@@ -668,14 +668,16 @@ export function action(a: string): void {
       /* devuelve la pieza a su sitio pero NO toca el punto de coincidencia:
          ese decide contra qué se compara, no dónde se ve */
       ST.place = { ...E.PLACE_DEFAULT, pivot: ST.place.pivot };
-      renderLeft(); rebuildScene(); fitView(); return;
+      renderLeft(); rebuildScene(); fitView();
+      if (ST.ptsFrame === 'world' || ST.marksFrame === 'world') renderRight();
+      return;
 
     case 'addmark': {
       /* Nace sobre el doblez seleccionado: es donde uno quiere acotar. Y sobre
          la barra contra la que luego se va a medir, que es la misma lista que
          lee la tabla de cotas: naciendo en la libre y midiéndose contra la
          sujeta, una cota recién puesta ya salía con distancia. */
-      const P = anchoredShownPis();
+      const P = marksPis();
       const q = P[E.clamp(ST.sel + 1, 0, P.length - 1)];
       addMark(q ? q.x : 0, q ? q.y : 0, q ? q.z : 0);
       renderLeft(); renderRight(); rebuildScene(); return;

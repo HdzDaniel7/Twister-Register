@@ -100,6 +100,10 @@ export type State = {
   theme: 'system' | 'light' | 'dark';
   /** colocación: dónde y en qué ángulo se para la pieza. Solo presentación */
   place: Place;
+  /** en qué marco se leen las cotas (`marks`): 'world' = coordenadas del taller (no siguen la colocación), 'piece' = como antes */
+  marksFrame: 'world' | 'piece';
+  /** en qué marco se leen los puntos de medición «Por puntos» */
+  ptsFrame: 'world' | 'piece';
   /** puntos de referencia sueltos: cotas contra el fixture o un datum */
   marks: Mark[];
   /** los pedestales sobre los que se apoya la barra. Ver engine/fixture.ts */
