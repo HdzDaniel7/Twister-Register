@@ -135,7 +135,7 @@ let pivotTrack: { k: number; p: Vector3 } | null = null;
 let loadingDoc = false;
 export function trackPivot(adjust = false): void {
   if (!ST.variants.length) return;
-  const p = pivotPoint().clone(), k = ST.place.pivot | 0;
+  const p = E.pivotBase(pivotPoint()), k = ST.place.pivot | 0;   // p' = ZERO_ROT·p
   if (adjust && pivotTrack && pivotTrack.k === k) {
     const t = pivotTrack.p;
     if (t.x !== p.x) ST.place.x += t.x - p.x;
@@ -246,7 +246,8 @@ export function pivotPoint(): Vector3 {
   const P = E.fk(refModelFree()).pis;
   return P[E.clamp(ST.place.pivot | 0, 0, P.length - 1)];
 }
-/** Matriz que acomoda TODA la escena. Identidad si no se ha tocado nada. */
+/** Matriz que acomoda TODA la escena. Sin tocar nada es ZERO_ROT (el cero:
+ *  ancho horizontal, espesor arriba). */
 export const placeMatrix = (): Matrix4 => E.placeTransform(ST.place, pivotPoint());
 
 /** Dónde está el punto de pivote en el TALLER (desde el 0 global): el pivote
@@ -256,7 +257,7 @@ export const pivotWorld = (): Vector3 => pivotPoint().clone().applyMatrix4(place
 /** Pone la coordenada ABSOLUTA `k` del pivote: `place.k` guarda el
  *  desplazamiento desde donde cae el pivote en el diseño. */
 export function setPlaceAbs(k: 'x' | 'y' | 'z', v: number): void {
-  ST.place[k] = v - pivotPoint()[k];
+  ST.place[k] = v - E.pivotBase(pivotPoint())[k];
 }
 
 /** Cambia el pivote SIN mover la pieza: la matriz de colocación queda igual.
@@ -268,8 +269,8 @@ export function repivot(i: number): void {
   ST.place.pivot = Math.min(Math.max(i | 0, 0), n - 1);
   const q = ST.place;
   if (!(q.rx || q.ry || q.rz)) { trackPivot(); return; }
-  const p = pivotPoint();
-  const wp = p.clone().applyMatrix4(W);
+  const p = E.pivotBase(pivotPoint());   // p' = ZERO_ROT·p
+  const wp = pivotPoint().clone().applyMatrix4(W);
   q.x = +(wp.x - p.x).toFixed(9);
   q.y = +(wp.y - p.y).toFixed(9);
   q.z = +(wp.z - p.z).toFixed(9);

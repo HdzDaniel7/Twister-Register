@@ -1299,16 +1299,17 @@ console.log('\n— colocación en el espacio —');
   const P = E.fk(M).pis;
   const pivot = P[3];
   const I = E.placeTransform(E.PLACE_DEFAULT, pivot);
-  ok('sin colocación la matriz es la identidad',
-     maxAbs(I.elements.map((v, i) => v - new Matrix4().elements[i])) < 1e-12);
+  ok('sin colocación la matriz es ZERO_ROT (el cero: ancho horizontal, espesor arriba)',
+     maxAbs(I.elements.map((v, i) => v - E.ZERO_ROT.elements[i])) < 1e-12);
   ok('isPlaced distingue una colocación puesta', !E.isPlaced(E.PLACE_DEFAULT) &&
      E.isPlaced({ ...E.PLACE_DEFAULT, rz: 30 }));
 
   const W = E.placeTransform({ ...E.PLACE_DEFAULT, rz: 37, rx: -12, x: 500 }, pivot);
   const Q = E.applyMat(W, P);
+  const pivote0 = pivot.clone().applyMatrix4(E.ZERO_ROT);   // donde cae sin desplazar
   ok('el pivote solo se desplaza lo que se le pidió',
-     Math.abs(Q[3].distanceTo(pivot) - 500) < 1e-9,
-     `${Q[3].distanceTo(pivot).toFixed(3)} mm`);
+     Math.abs(Q[3].distanceTo(pivote0) - 500) < 1e-9,
+     `${Q[3].distanceTo(pivote0).toFixed(3)} mm`);
   ok('la colocación es rígida: no deforma la pieza',
      P.every((p, i) => i === 0 ||
        Math.abs(Q[i].distanceTo(Q[i - 1]) - p.distanceTo(P[i - 1])) < 1e-9));
@@ -1316,7 +1317,7 @@ console.log('\n— colocación en el espacio —');
      Math.abs(W.determinant() - 1) < 1e-9);
   ok('girar 0° alrededor de otro PI tampoco mueve nada',
      E.applyMat(E.placeTransform(E.PLACE_DEFAULT, P[7]), P)
-      .every((q, i) => q.distanceTo(P[i]) < 1e-12));
+      .every((q, i) => q.distanceTo(P[i].clone().applyMatrix4(E.ZERO_ROT)) < 1e-12));
 }
 
 /* ---------------------------------------------------------------------- */
@@ -1373,14 +1374,20 @@ console.log('\n— los ejes que se enseñan en la esquina —');
   loadModel(E.demoModel());
   ST.sel = -1;
   const a = shownBasis();
-  ok('sin doblez elegido, shownBasis da el marco del amarre',
-     grados(a[0], S[0].x) < 1e-9 && grados(a[2], S[0].z) < 1e-9);
+  /* El cero: la barra por +x, el ESPESOR hacia arriba (+z del taller) y el ancho
+     horizontal (−y). Los ejes del modelo salen girados por ZERO_ROT. */
+  const Zr = v => v.clone().transformDirection(E.ZERO_ROT);
+  ok('sin doblez elegido, shownBasis da el marco del amarre (girado por ZERO_ROT)',
+     grados(a[0], Zr(S[0].x)) < 1e-9 && grados(a[2], Zr(S[0].z)) < 1e-9);
+  ok('en el cero el espesor apunta arriba (0,0,1) y la barra a +x',
+     grados(a[1], Z) < 1e-9 && grados(a[0], X) < 1e-9 && grados(a[2], new Vector3(0, -1, 0)) < 1e-9,
+     `espesor ${a[1].toArray().map(v => v.toFixed(3))}`);
   ST.sel = ST.model.bends.length - 1;
   const b = shownBasis();
   ok('elegir un doblez cambia el marco: es la mitad del arreglo',
      grados(b[0], a[0]) > 1, `${grados(b[0], a[0]).toFixed(1)}° de diferencia`);
   ok('  y el del último doblez es el de la punta de la barra',
-     grados(b[0], S[S.length - 1].x) < 1e-6,
+     grados(b[0], Zr(S[S.length - 1].x)) < 1e-6,
      `${grados(b[0], S[S.length - 1].x).toExponential(1)}°`);
   ST.sel = 999;
   ok('un índice fuera de rango se topa y no revienta',
@@ -1597,8 +1604,10 @@ ok('un modelo de 1 doblez funciona',
     const comoUn24 = ST.fixture.map(q => ({ ...q, yaw: undefined }));
     setPedestals(comoUn24);
     const dif = Math.max(...ST.fixture.map((q, i) => Math.abs(q.yaw - rumbos[i])));
+    /* Con el cero nuevo (bobina vertical) el rumbo sale de una cuerda casi vertical y
+       un ruido de float en el borde del redondeo a 0.01° vale un escalón. */
     ok('abrir un archivo sin rumbos apunta cada cuna UNA vez, contra la pieza',
-       dif < 1e-9, `peor diferencia ${dif.toExponential(1)}°`);
+       dif < 0.0101, `peor diferencia ${dif.toExponential(1)}°`);
     const path = shownPath();
     ok('  así que el fixture sigue apoyando igual que cuando se guardó',
        ST.fixture.every(q => {
@@ -2486,6 +2495,26 @@ console.log('\n— colocación absoluta, marcos de cotas y de puntos —');
   ST.marksFrame = 'world'; ST.ptsFrame = 'world';
   ok('el cambio de marco apila un paso y deshacer lo devuelve',
      H.commit() === true && H.undo() && ST.marksFrame === 'piece' && ST.ptsFrame === 'piece');
+
+  /* EL CERO: colocación por defecto = ZERO_ROT, con el ancho horizontal y el
+     espesor arriba. Todo lo demás cuelga de esa matriz. */
+  loadModel(E.demoModel());
+  ST.place = { ...E.PLACE_DEFAULT };
+  ok('place por defecto: la matriz es ZERO_ROT', M4eq(placeMatrix(), E.ZERO_ROT));
+  ok('  y P0 sigue en el 0 del taller', shownPis()[0].length() < 1e-9);
+  ST.place = { ...E.PLACE_DEFAULT, pivot: 3 };
+  ok('  con otro pivote y sin giro la matriz sigue siendo ZERO_ROT', M4eq(placeMatrix(), E.ZERO_ROT));
+  ST.place = { ...E.PLACE_DEFAULT, pivot: 0, rz: 30, rx: -10, x: 100 };
+  repivot(3);
+  setPlaceAbs('x', 77); setPlaceAbs('y', -12); setPlaceAbs('z', 40);
+  ok('con giro y pivote en un PI, setPlaceAbs + pivotWorld son exactos',
+     pivotWorld().distanceTo(new Vector3(77, -12, 40)) < 1e-9, pivotWorld().toArray().join(','));
+  const Wg = placeMatrix();
+  repivot(5);
+  ok('  y repivot con giro deja la matriz idéntica', M4eq(Wg, placeMatrix()) && ST.place.pivot === 5);
+  ST.place = { ...E.PLACE_DEFAULT, pivot: 5 };
+  ok('placereset (todo a cero, mismo pivote) vuelve a ZERO_ROT', M4eq(placeMatrix(), E.ZERO_ROT));
+  ST.place = { ...E.PLACE_DEFAULT };
 
   /* cotas: en world no siguen la colocación, en piece sí */
   loadModel(E.demoModel());
@@ -4386,6 +4415,13 @@ console.log('\n— el fixture sujeta a todos los modelos —');
      PEDESTAL, que es el que estaba ciego: `gap` se topa cuando la barra se mete
      más que el radio de su sección —21 mm en esta— y con 16° la barra entra 90.
      Sin `PedFit.deep` esto salía como «no choca con nada». */
+  /* Este caso se escribió con la pieza de canto (la de antes del cero nuevo):
+     rx -90° sobre el pivote 0 deshace ZERO_ROT y la deja como entonces. Se
+     resiembra el fixture para esa colocación. */
+  const colocaOrig = ST.place;
+  ST.place = { ...E.PLACE_DEFAULT, rx: -90 };
+  ST.restraint.on = on0.r; ST.load.on = on0.l;
+  seedFixture(); seedPinsFor(4);
   ST.restraint.on = true; ST.load.on = false;
   const C = E.cloneVariant(ST.variants[0], 'C', '#F0A02E', 'vC');
   C.deltas[6].angle = 16;
@@ -4401,6 +4437,7 @@ console.log('\n— el fixture sujeta a todos los modelos —');
      (() => { ST.restraint.on = false; return heldOfVariant(C).clash.length === 0; })());
 
   ST.variants = ST.variants.filter(v => v.id !== 'vB' && v.id !== 'vC');
+  ST.place = colocaOrig;
   ST.restraint.on = on0.r; ST.load.on = on0.l;
 }
 

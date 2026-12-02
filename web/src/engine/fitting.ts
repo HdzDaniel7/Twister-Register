@@ -175,20 +175,40 @@ export const PLACE_DEFAULT: Place = Object.freeze({
   pivot: 0, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0,
 });
 
-/** Transformación de colocación alrededor de `pivotPoint` (Vector3).
+/** GIRO BASE de la colocación: la posición CERO.
  *
- *      Trans(d) · Trans(p) · Rz·Ry·Rx · Trans(-p)
+ *  El motor arranca la barra por +x con el espesor en +y y el ancho en +z, y
+ *  +z es el «arriba» del taller: la pieza nacía de canto. El cero de la
+ *  colocación es con el ANCHO horizontal y el ESPESOR hacia arriba: Rx(+90°)
+ *  lleva +y (espesor) a +z (arriba) y +z (ancho) a −y. Es solo presentación:
+ *  el motor, los PI, el JSON y la medición contra el CAD no cambian.
  *
- *  Con todo en cero devuelve la identidad, así que un archivo sin `place` se ve
- *  exactamente igual que antes.
+ *  Archivos viejos: abren con el mismo `place` guardado, ahora sumado a este
+ *  giro. Es la nueva definición del cero; no se migra nada. */
+export const ZERO_ROT: Matrix4 = rotX(90 * D2R);
+
+/** El pivote `p` (marco de la pieza) llevado por el giro base: p' = ZERO_ROT·p.
+ *  Es donde cae el pivote sin desplazar; `x/y/z` se cuentan desde ahí. */
+export const pivotBase = (p: Vector3 | null | undefined): Vector3 =>
+  (p || new Vector3()).clone().applyMatrix4(ZERO_ROT);
+
+/** Transformación de colocación alrededor de `pivotPoint` (Vector3, marco de
+ *  la pieza). ÚNICA fórmula:
+ *
+ *      W = Trans(d + p') · Rz·Ry·Rx · Trans(-p') · ZERO_ROT,   p' = ZERO_ROT·p
+ *
+ *  Con todo en cero devuelve ZERO_ROT (P0 queda en el 0 porque P0 = (0,0,0)).
+ *  Los giros son alrededor del pivote y en ejes del taller; el pivote cae en
+ *  `p' + d` (ver `pivotWorld()` en state.ts).
  */
 export function placeTransform(place: Partial<Place> | null | undefined, pivotPoint: Vector3 | null | undefined): Matrix4 {
   const q: Place = { ...PLACE_DEFAULT, ...(place || {}) };
-  const p = pivotPoint || new Vector3();
+  const p = pivotBase(pivotPoint);
   const R = rotZ(q.rz * D2R).multiply(rotY(q.ry * D2R)).multiply(rotX(q.rx * D2R));
   return trans(q.x + p.x, q.y + p.y, q.z + p.z)
     .multiply(R)
-    .multiply(trans(-p.x, -p.y, -p.z));
+    .multiply(trans(-p.x, -p.y, -p.z))
+    .multiply(ZERO_ROT);
 }
 /** Los tres ejes de la SECCIÓN en una estación, en coordenadas del taller.
  *

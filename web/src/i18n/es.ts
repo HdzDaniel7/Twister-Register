@@ -369,7 +369,7 @@ export const es: Record<I18nKey, string> = {
 
  place: 'Colocación', pivot: 'Punto de coincidencia', plX: 'Y absoluta', plY: 'Z absoluta', plZ: 'X absoluta',
  plRX: 'Giro Y', plRY: 'Giro Z', plRZ: 'Giro X', plReset: 'Restablecer colocación',
- plNote: 'Y/Z/X es la posición del punto de pivote medida desde el 0 del taller; los giros, alrededor de él. Cambiar el pivote no mueve la pieza.',
+ plNote: 'Y/Z/X es la posición del punto de pivote medida desde el 0 del taller; los giros, alrededor de él. Con todo en 0 la pieza queda con el ancho horizontal y el espesor hacia arriba. Cambiar el pivote no mueve la pieza.',
  plAt: 'En el taller (desde el 0; orden Y, Z, X)', markFrame: 'Cotas', frWorld: 'Origen 0', frPiece: 'Pieza (como antes)',
  markFrameNote: 'Origen 0: las cotas son coordenadas del taller. Pieza: se mueven con la colocación, como antes. Cambiarlo no convierte los números, solo cómo se leen.',
  ptsFrame: 'Puntos de medición',

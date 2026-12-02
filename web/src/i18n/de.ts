@@ -367,7 +367,7 @@ export const de: Record<I18nKey, string> = {
  plZ: 'Absolut X',
  plRX: 'Drehung Y', plRY: 'Drehung Z', plRZ: 'Drehung X',
  plReset: 'Platzierung zurücksetzen',
- plNote: 'Y/Z/X ist die Position des Bezugspunkts, vom Werkstatt-Nullpunkt aus gemessen; die Drehungen erfolgen um ihn. Den Bezugspunkt zu ändern bewegt das Teil nicht.',
+ plNote: 'Y/Z/X ist die Position des Bezugspunkts, vom Werkstatt-Nullpunkt aus gemessen; die Drehungen erfolgen um ihn. Bei allem auf 0 liegt das Teil mit horizontaler Breite und nach oben zeigender Dicke. Den Bezugspunkt zu ändern bewegt das Teil nicht.',
  plAt: 'In der Werkstatt (ab 0; Reihenfolge Y, Z, X)', markFrame: 'Maße', frWorld: 'Nullpunkt 0', frPiece: 'Teil (wie bisher)',
  markFrameNote: 'Nullpunkt 0: die Maße sind Werkstattkoordinaten. Teil: sie bewegen sich mit der Platzierung, wie bisher. Das Umschalten rechnet die Zahlen nicht um, nur ihre Lesart.',
  ptsFrame: 'Messpunkte',

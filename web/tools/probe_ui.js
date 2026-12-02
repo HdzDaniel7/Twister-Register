@@ -1097,6 +1097,11 @@ step('la colocación mueve lo que se dibuja', () => {
   if (Math.abs(M.determinant() - 1) > 1e-9) throw new Error('no es rígida');
 });
 step('colocación: restablecer', () => { drawer('ref'); click('[data-a="placereset"]'); });
+step('colocación: restablecer deja la matriz en ZERO_ROT y el espesor arriba', () => {
+  const B = window.BARCOMP;
+  const W = B.placeMatrix ? B.placeMatrix() : B.E.placeTransform(S().place, B.E.fk(B.refModelFree()).pis[S().place.pivot]);
+  if (W.elements.some((v, i) => Math.abs(v - B.E.ZERO_ROT.elements[i]) > 1e-9)) throw new Error('no volvió a ZERO_ROT');
+});
 
 /* ------------------------------------------------- puntos de referencia -- */
 step('pestaña Puntos', () => {
@@ -2037,6 +2042,12 @@ step('guardar JSON conserva colocación y cotas', () => {
   const rt = window.BARCOMP.E.fromDoc(JSON.parse(JSON.stringify(doc)));
   if (rt.marks[0].name !== 'apoyo A') throw new Error('la cota no volvió');
 });
+/* Los casos de fixture, pines y mordaza se escribieron con la pieza de canto (la de
+   antes del cero nuevo, ZERO_ROT): rx −90° sobre el pivote 0 la devuelve ahí. */
+step('(fixture y pines: la pieza se coloca como antes del cero nuevo)', () => {
+  S().place.rx = -90;
+  window.BARCOMP.refresh();
+});
 /* --- el fixture: pedestales -------------------------------------------- */
 /* Es la única pestaña donde lo que se teclea son medidas del TALLER y no de la
    pieza, así que lo que hay que comprobar es que la pieza no las mueve y que
@@ -2869,6 +2880,7 @@ step('sembrar y encender el peso no inventa reacciones', () => {
    pedestales con la chapa hasta CINCUENTA grados cruzada respecto de la barra.
    La columna Δ lo enseñaba —hacía su trabajo— pero quien lo había puesto ahí
    era el botón de sembrar, y no había nada que corregir a mano. */
+step('(cunas y pines: la demo recargada, de canto como antes del cero nuevo)', () => { S().place.rx = -90; window.BARCOMP.refresh(); });
 /* LA CHAPA QUE SE VE ES LA QUE SE MIDE. El 3D dibuja la cuna con un Euler y la
    física la mide con `cradleBox()`: dos escrituras de la misma rotación que
    pueden separarse sin que salte nada. Se separaron —el 3D la inclinaba con el
@@ -3734,6 +3746,7 @@ step('la guía se lee, y el estado vacío no va en letra de nota', () => {
 
 step('modelo nuevo y demo', () => {
   drawer('file'); click('[data-a="new"]'); click('[data-a="demo"]'); });
+step('(mordaza: otra vez la pieza como antes del cero nuevo)', () => { S().place.rx = -90; window.BARCOMP.refresh(); });
 step('demo limpia las cotas', () => { if (S().marks.length) throw new Error('quedaron cotas'); });
 
 /* --- la mordaza y un solo «apoya», 2026-09-15 ------------------------------

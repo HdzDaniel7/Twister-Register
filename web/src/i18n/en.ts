@@ -355,7 +355,7 @@ export const en: Record<I18nKey, string> = {
 
  place: 'Placement', pivot: 'Coincidence point', plX: 'Absolute Y', plY: 'Absolute Z', plZ: 'Absolute X',
  plRX: 'Rot Y', plRY: 'Rot Z', plRZ: 'Rot X', plReset: 'Reset placement',
- plNote: 'Y/Z/X is the position of the pivot point measured from the shop 0; the rotations are about it. Changing the pivot does not move the part.',
+ plNote: 'Y/Z/X is the position of the pivot point measured from the shop 0; the rotations are about it. With everything at 0 the part sits with its width horizontal and its thickness pointing up. Changing the pivot does not move the part.',
  plAt: 'In the shop (from 0; order Y, Z, X)', markFrame: 'Dimensions', frWorld: 'Origin 0', frPiece: 'Part (as before)',
  markFrameNote: 'Origin 0: dimensions are shop coordinates. Part: they move with the placement, as before. Switching does not convert the numbers, only how they are read.',
  ptsFrame: 'Measurement points',
