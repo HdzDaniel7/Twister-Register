@@ -22,7 +22,7 @@ export type I18nKey =
   | 'chamfer' | 'endlen' | 'tol' | 'tolA' | 'tolR' | 'tolF' | 'tolP'
   | 'bends' | 'addBend' | 'nBend' | 'feed' | 'rot' | 'ang' | 'rad' | 'twist'
   | 'twlen' | 'ori' | 'dcol' | 'dStraightTip' | 'straight' | 'arcL' | 'cumL'
-  | 'tailRow' | 'tailFootTip' | 'lenNote'
+  | 'tailRow' | 'tailFootTip' | 'tailDeltaTip' | 'lenNote'
   | 'kbdNote' | 'twnote' | 'proc' | 'sbW' | 'sbT' | 'slip' | 'biasR' | 'noise'
   | 'seed' | 'simulate' | 'dNone' | 'deltas' | 'dA' | 'dR' | 'dF' | 'dP'
   | 'srcSim' | 'srcVerify' | 'srcMeas' | 'srcUnk' | 'impCsv' | 'impTip' | 'csvBad'

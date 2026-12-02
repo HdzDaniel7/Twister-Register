@@ -129,6 +129,16 @@ export function editStraightDelta(i: number, val: number): void {
   v.deltas[i].feed = E.feedDeltaForStraightDelta(v.base, eff, i, val);
   syncModel(); syncCommand(); refreshTable();
 }
+/** Δ de la recta de SALIDA (compensación de la cola post doblado). Se teclea
+ *  en la unidad de la recta y se guarda como `tailDelta` (PI a PI). */
+export function editTailDelta(val: number): void {
+  const v = V();
+  if (!isFinite(val)) return;
+  const eff = E.effectiveModel(v);
+  /* eff lleva el tailDelta viejo, pero da igual: los trims no dependen de la cola */
+  v.tailDelta = E.tailDeltaForStraightDelta(v.base, eff, val);
+  syncModel(); syncCommand(); refreshTable();
+}
 /** La cola, tecleada de TANGENCIA A TANGENCIA como el resto de longitudes.
  *  Guarda el PI a PI, que es lo que sigue yendo al JSON y a la máquina. */
 export function editTail(val: number): void {

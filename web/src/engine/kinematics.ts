@@ -442,11 +442,17 @@ export const feedDeltaForStraightDelta = (
   dStraight + (trimAt(eff.bends, i) - trimAt(base.bends, i))
             + (trimAt(eff.bends, i - 1) - trimAt(base.bends, i - 1));
 
-/** Δ de la recta de SALIDA. La cola no tiene Δ que teclear —el lazo no la
- *  corrige— pero un Δ de ángulo en el último doblez se la come igual, y el pie
- *  tiene que decirlo o la resta de la longitud desarrollada no cierra. */
+/** Δ de la recta de SALIDA. El lazo no la corrige, pero se teclea a mano en el
+ *  pie (compensación post doblado de la cola), y un Δ de ángulo en el último
+ *  doblez se la come igual: el pie tiene que decirlo o la resta de la longitud
+ *  desarrollada no cierra. */
 export const tailStraightDelta = (base: Model, eff: Model): number =>
   tailStraight(eff) - tailStraight(base);
+
+/** `tailDelta` (PI a PI) que produce un Δ de recta de salida dado. Inversa
+ *  exacta de tailStraightDelta(), igual que feedDeltaForStraightDelta(). */
+export const tailDeltaForStraightDelta = (base: Model, eff: Model, dStraight: number): number =>
+  dStraight + trimAt(eff.bends, eff.bends.length - 1) - trimAt(base.bends, base.bends.length - 1);
 
 /** Por doblez: la recta que lo precede, el arco que genera y el acumulado. */
 export function rowLengths(model: Model): RowLength[] {

@@ -29,7 +29,7 @@ import { proxUI } from '../../proxstate.ts';
 import type { ProxAxis } from '../../engine/proximity.ts';
 import { ptUI, setPtEdit, setPtTarget, setPtMeas, setPtBoard } from '../../ptstate.ts';
 import {
-  setPivot, variantById, editBend, editStraight, editStraightDelta, editTail, editDelta, editPoint, editTweak,
+  setPivot, variantById, editBend, editStraight, editStraightDelta, editTail, editTailDelta, editDelta, editPoint, editTweak,
 } from '../actions.ts';
 
 /* --- listas blancas ------------------------------------------------------
@@ -503,7 +503,8 @@ function onCell(t: HTMLInputElement, d: DOMStringMap): boolean {
   if (d.bd !== undefined) {
     /* `straight` no es un DeltaKey: es la LECTURA del Δ de avance en la misma
        unidad que la columna de al lado. Se teclea aquí y se guarda como avance. */
-    if (n !== null && d.k === 'straight') editStraightDelta(+d.bd, n);
+    if (n !== null && d.k === 'straight' && d.bd === 'tail') editTailDelta(n);
+    else if (n !== null && d.k === 'straight') editStraightDelta(+d.bd, n);
     else if (n !== null && d.k && DELTA_SET.has(d.k)) editDelta(+d.bd, d.k as DeltaKey, n);
     return true;
   }

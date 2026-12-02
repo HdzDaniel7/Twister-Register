@@ -563,7 +563,7 @@ step('la cola se teclea en el pie, bajo la columna Recta', () => {
   if (campo.dataset.m !== 'tail') throw new Error('el campo del pie no es la cola');
   near(+campo.value, Eg().tailStraight(v.base), 0.006, 'cola de la base');
   /* y la celda de al lado es su Δ, que es lo unico que la separa de la pieza */
-  near(+q('[data-cell="tdlt"]').textContent, Eg().tailStraightDelta(v.base, S().model),
+  near(+q('[data-cell="tdlt"] input').value, Eg().tailStraightDelta(v.base, S().model),
        0.006, 'Δ de la cola');
   near(+q('[data-cell="dev"]').textContent, Eg().developedLength(S().model), 0.006, 'desarrollada');
 });
@@ -571,7 +571,7 @@ step('la cola se teclea en el pie, bajo la columna Recta', () => {
 step('  Sigma L del ultimo + la cola tecleada = la desarrollada', () => {
   const M = S().model, L = Eg().rowLengths(M);
   const cola = +q('input[data-m="tail"]').value;
-  const dt = +q('[data-cell="tdlt"]').textContent;
+  const dt = +q('[data-cell="tdlt"] input').value;
   const suma = L[L.length - 1].cum + cola + dt;
   near(suma, Eg().developedLength(M), 0.02, 'la columna Sigma L no cierra');
 });
@@ -582,6 +582,20 @@ step('  y teclear la cola deja la RECTA pedida, no el PI a PI', () => {
   near(Eg().tailStraight(v.base), 150, 1e-6, 'recta de salida');
   if (Math.abs(v.base.tail - 150) < 1e-6) throw new Error('guardo la recta como PI a PI');
   setval('input[data-m="tail"]', String(antes));
+});
+
+/* COMPENSACION DE LA COLA POST DOBLADO: el Δ del pie se teclea y va a tailDelta,
+   sin tocar la base. Se teclea en la unidad de la recta, como el Δ de cada doblez. */
+step('el Δ de la cola se teclea en el pie y deja la recta pedida', () => {
+  const v = S().variants[0], base = v.base.tail;
+  const campo = q('input[data-bd="tail"][data-k="straight"]');
+  if (!campo) throw new Error('no hay campo de Δ de cola');
+  setval('input[data-bd="tail"][data-k="straight"]', '2.5');
+  near(Eg().tailStraightDelta(v.base, S().model), 2.5, 1e-6, 'Δ de la recta de salida');
+  near(Eg().tailStraight(S().model) - Eg().tailStraight(v.base), 2.5, 1e-6, 'recta efectiva');
+  if (v.base.tail !== base) throw new Error('el Δ de cola toco la base');
+  setval('input[data-bd="tail"][data-k="straight"]', '0');
+  near(v.tailDelta, Eg().tailDeltaForStraightDelta(v.base, S().model, 0), 1e-9, 'vuelta a cero');
 });
 
 step('teclear Recta deja la recta pedida y mueve Sigma L', () => {

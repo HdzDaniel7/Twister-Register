@@ -183,8 +183,11 @@ export function paneModel(M: Model): string {
            class="${E.tailStraight(M) < ST.lims.straightMin ? 'v-bad' : ''}"`,
           E.tailStraight(v.base))}</td>
         <td class="dcol" data-cell="tdlt">${(() => {
+          /* Se TECLEA: compensación de la cola post doblado, en la unidad de
+             la recta, igual que el Δ de recta de cada doblez. */
           const dt = +E.tailStraightDelta(v.base, M).toFixed(3);
-          return `<span class="${dt ? '' : 'z'}">${fx(dt, 2)}</span>`;
+          return nfield('.1', `class="${dt ? '' : 'z'}" data-bd="tail" data-k="straight"
+            title="${esc(T('tailDeltaTip'))}"`, dt);
         })()}</td>
         <td colspan="7"></td><td class="v-dim"></td>
         <td data-cell="dev" title="${esc(T('cutLenTip'))}">${fx(E.cutLength(M), 2)}</td></tr></tfoot>

@@ -209,8 +209,8 @@ export function updateModelDerived(): boolean {
       tf.classList.toggle('v-bad', E.tailStraight(M) < ST.lims.straightMin);
     }
     const dt = +E.tailStraightDelta(v.base, M).toFixed(3);
-    const dtc = foot.querySelector('[data-cell="tdlt"] span');
-    if (dtc) { dtc.textContent = fx(dt, 2); dtc.className = dt ? '' : 'z'; }
+    const dtc = foot.querySelector<HTMLInputElement>('[data-cell="tdlt"] input');
+    if (dtc) { if (dtc !== act) dtc.value = nx(dt); dtc.classList.toggle('z', !dt); }
     put(foot, 'dev', fx(E.cutLength(M), 2));
   }
   /* El aviso de fabricabilidad se recalcula aquí y no solo al reconstruir el
