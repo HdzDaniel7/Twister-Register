@@ -13,12 +13,12 @@
    nube). Cambiar de barra, o que cambie su número de PI, vacía el borrador:
    unas ediciones por índice no significan nada en otra pieza.
    ========================================================================= */
-import { Matrix4, Vector3 } from 'three';
+import { Matrix3, Matrix4, Vector3 } from 'three';
 import * as E from './engine.ts';
 import type { Model, Variant, Dataset } from './types.ts';
 import type { PtAlign, PtDof, PtResult, Xyz } from './engine/ptfit.ts';
 import { ST, V, VAR_COLORS, newVid, pivotK, refModelFree, syncModel, syncCommand, baseModelOf,
-         recomputeAll, addDataset, placeMatrix } from './state.ts';
+         recomputeAll, addDataset, placeMatrix, frameMatrix } from './state.ts';
 
 export type PtUI = {
   /** id de la variante elegida como barra; '' = la activa */
@@ -83,15 +83,14 @@ let memoKey = '';
 let memo: PtResult | null = null;
 
 /** Del marco en que se TECLEAN las medidas al marco de coincidencia con que
- *  trabaja el motor. Con 'piece' son el mismo. Con 'world' el punto está en
- *  coordenadas del taller (el 0 real, como las cotas): se dibuja fijo y la pieza
- *  colocada se mide contra él. `frame = Ms⁻¹ · W⁻¹ · typed`, con W = placeMatrix
- *  y Ms = ptSceneMatrix; la escena lo dibuja en `W · Ms · frame` = lo tecleado.
- *  Único sitio donde está la fórmula (y su inversa, `W · Ms`). */
-function ptTypedToFrame(): Matrix4 | null {
-  if (ST.ptsFrame !== 'world') return null;
+ *  trabaja el motor. Lo tecleado está en el taller ('world') o en la base
+ *  girada ('base', F = el giro de la colocación): siempre con el 0 real, como
+ *  las cotas. `frame = Ms⁻¹ · W⁻¹ · F · typed`, con W = placeMatrix y
+ *  Ms = ptSceneMatrix; la escena lo dibuja en `W · Ms · frame` = F · typed.
+ *  Único sitio donde está la fórmula (y su inversa). */
+function ptTypedToFrame(): Matrix4 {
   const Ms = ptSceneMatrix();
-  return Ms.clone().invert().multiply(placeMatrix().invert());
+  return Ms.clone().invert().multiply(placeMatrix().invert()).multiply(frameMatrix(ST.ptsFrame));
 }
 const mapXyz = (m: Matrix4 | null, p: Xyz | null): Xyz | null => {
   if (!p || !m) return p;
@@ -106,8 +105,19 @@ const ptMeasFrame = (): (Xyz | null)[] => {
 /** Un punto del marco de coincidencia, como se lee en el marco de tecleo
  *  (para el nominal que se enseña de ayuda). */
 export function ptFrameToTyped(p: Xyz): Xyz {
-  const m = ptTypedToFrame();
-  return m ? mapXyz(m.invert(), p)! : p;
+  return mapXyz(ptTypedToFrame().invert(), p)!;
+}
+/** Un DESPLAZAMIENTO (la edición Δ de un PI) del marco de coincidencia al de
+ *  tecleo, o al revés: solo el giro, sin traslación. Así subir «X» en la tabla
+ *  mueve el punto a lo largo del X del taller o de la base girada. */
+const linOf = (m: Matrix4): Matrix3 => new Matrix3().setFromMatrix4(m);
+const mapVec = (m: Matrix4, v: Xyz): Xyz => {
+  const r = new Vector3(v[0], v[1], v[2]).applyMatrix3(linOf(m));
+  return [r.x, r.y, r.z];
+};
+/** La edición Δ del PI `i`, en el marco de tecleo. */
+export function ptEditTyped(edit: Xyz): Xyz {
+  return mapVec(ptTypedToFrame().invert(), edit);
 }
 /** Y al revés: un punto tecleado, al marco de coincidencia. */
 export function ptTypedToFrameXyz(p: Xyz): Xyz {
@@ -120,7 +130,7 @@ export function ptResult(): PtResult {
   ptSync();
   const B = ptBoard();
   const ref = baseModelOf(ptVariant());
-  const key = JSON.stringify([B.bends, B.tail, ref.bends, ref.tail, ST.anchor, pivotK(), ST.datums, ST.ptsFrame, ST.ptsFrame === 'world' ? placeMatrix().elements : 0, ptUI.edits, ptUI.meas, ptUI.gain, ptUI.align, ptUI.dof]);
+  const key = JSON.stringify([B.bends, B.tail, ref.bends, ref.tail, ST.anchor, pivotK(), ST.datums, ST.ptsFrame, placeMatrix().elements, ptUI.edits, ptUI.meas, ptUI.gain, ptUI.align, ptUI.dof]);
   if (memo && key === memoKey) return memo;
   memo = E.pointsSolve(B, { edits: ptUI.edits, meas: ptMeasFrame(), gain: ptUI.gain, align: ptUI.align, dof: ptUI.dof, ref },
                        ST.anchor, pivotK());
@@ -167,16 +177,22 @@ export function setPtTarget(i: number, ax: number, v: number | null): void {
   const R = ptResult();
   const row = R.rows[i];
   if (!row) return;
-  if (ST.ptsFrame === 'world') {
-    /* el objetivo se teclea en el taller, como lo medido: se cambia ese eje del
-       punto en el taller y se lleva el punto entero al marco de coincidencia */
-    const t = ptFrameToTyped(row.target).slice() as Xyz;
-    t[ax] = ok(v) ? v : ptFrameToTyped(row.nom)[ax];
-    const f = ptTypedToFrameXyz(t);
-    for (let a = 0; a < 3; a++) setPtEdit(i, a, f[a] - row.nom[a]);
-    return;
-  }
-  setPtEdit(i, ax, ok(v) ? v - row.nom[ax] : 0);
+  /* el objetivo se teclea en el marco de los puntos, como lo medido: se cambia
+     ese eje del punto y se lleva el punto entero al marco de coincidencia */
+  const t = ptFrameToTyped(row.target).slice() as Xyz;
+  t[ax] = ok(v) ? v : ptFrameToTyped(row.nom)[ax];
+  const f = ptTypedToFrameXyz(t);
+  for (let a = 0; a < 3; a++) setPtEdit(i, a, f[a] - row.nom[a]);
+}
+/** La edición Δ del PI `i` en el eje `ax` DEL MARCO DE TECLEO (taller o base
+ *  girada). null = 0. Se guarda, como siempre, en el marco de coincidencia. */
+export function setPtEditTyped(i: number, ax: number, v: number | null): void {
+  ptSync();
+  if (!ptUI.edits[i] || !(ax >= 0 && ax < 3)) return;
+  const e = ptEditTyped(ptUI.edits[i]);
+  e[ax] = ok(v) ? v : 0;
+  const f = mapVec(ptTypedToFrame(), e);
+  ptUI.edits[i] = f.map(x => Math.abs(x) < 1e-9 ? 0 : +x.toFixed(9)) as Xyz;
 }
 /** Medida del PI `i` en el eje `ax`. Al teclear el primer eje de un PI sin
  *  medida, los otros dos arrancan en el nominal: medir uno y dejar los otros

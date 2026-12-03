@@ -8,8 +8,8 @@
      interno y (espesor) se ve Z e interno z (ancho) se ve X. Es diestro
      (Y × Z = X).
 
-   · TALLER (colocación, cotas y puntos «Origen 0», pines, pedestales, carga,
-     cercanía): con la colocación en cero (ZERO_ROT) la barra va a +x del taller,
+   · TALLER (colocación, cotas y puntos —en el taller o en la base girada, que
+     usa las mismas letras y signos—, pines, pedestales, carga, cercanía): con la colocación en cero (ZERO_ROT) la barra va a +x del taller,
      el espesor a +z (arriba) y el ancho a −y. Para que ahí los ejes del taller
      coincidan con los de la pieza (X = ancho, Y = barra, Z = espesor, mismo
      sentido) y siga siendo diestro, el eje interno y se muestra como X con el
@@ -30,11 +30,6 @@ export const SHOP_AXIS_SIGN = [1, -1, 1] as const;
 /** Orden de PRESENTACIÓN del taller: índices internos en el orden X, Y, Z mostrado
  *  (X = −y interno, Y = x interno, Z = z interno). Los paneles iteran por él. */
 export const SHOP_ORDER = [1, 0, 2] as const;
-export const PIECE_ORDER = [0, 1, 2] as const;
-/** Índices internos en el orden en que se muestran en ese marco. */
-export function axisOrder(frame: 'world' | 'piece'): readonly number[] {
-  return frame === 'world' ? SHOP_ORDER : PIECE_ORDER;
-}
 
 const idx = (a: number | AxisKey): number => (typeof a === 'number' ? a : a === 'x' ? 0 : a === 'y' ? 1 : 2);
 
@@ -60,18 +55,3 @@ export function shopShowXyz<T extends readonly number[]>(p: T): [number, number,
   return [shopShow(0, p[0]), shopShow(1, p[1]), shopShow(2, p[2])];
 }
 export const shopReadXyz = shopShowXyz;
-
-/** Marco de unas coordenadas: 'world' = taller, 'piece' = pieza (como ST.marksFrame). */
-export type AxisFrame = 'world' | 'piece';
-/** Letra del eje interno `a` en el marco dado. */
-export function axisLabelFor(frame: AxisFrame, a: number | AxisKey): string {
-  return frame === 'world' ? shopAxisLabel(a) : axisLabel(a);
-}
-/** Interno → mostrado, solo cambia en el taller. */
-export function frameShow(frame: AxisFrame, a: number | AxisKey, v: number): number {
-  return frame === 'world' ? shopShow(a, v) : v;
-}
-/** Tecleado → interno, solo cambia en el taller. */
-export function frameRead(frame: AxisFrame, a: number | AxisKey, v: number): number {
-  return frame === 'world' ? shopRead(a, v) : v;
-}

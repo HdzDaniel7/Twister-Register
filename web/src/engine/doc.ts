@@ -14,7 +14,7 @@
    ========================================================================= */
 import { Vector3 } from 'three';
 import type {
-  Bend, Model, Variant, AnchorMode, Place, Mark, Pedestal, Tweak, UiPrefs, Doc, DocIn, LoadedDoc,
+  Bend, Model, Variant, AnchorMode, Place, Frame, Mark, Pedestal, Tweak, UiPrefs, Doc, DocIn, LoadedDoc,
   Lims, Pin, Mat, Restraint, Load,
   Proc, Comp, MeasMethod, Plan, Board, MeasReport,
 } from '../types.ts';
@@ -134,8 +134,9 @@ type ToDocDataset = {
  *  lleven. */
 export type ToDocExtra = {
   place?: Partial<Place>;
-  marksFrame?: 'world' | 'piece';
-  ptsFrame?: 'world' | 'piece';
+  placeFrame?: Frame;
+  marksFrame?: Frame;
+  ptsFrame?: Frame;
   marks?: Mark[];
   fixture?: Pedestal[];
   /** los puntos de coincidencia del anclaje 'datums'. Ver engine/datums.ts */
@@ -209,8 +210,9 @@ export function toDoc(
       base: v.base, deltas: v.deltas || [], tailDelta: +(v.tailDelta || 0),
     })),
     place: { ...PLACE_DEFAULT, ...(extra.place || {}) },
-    marksFrame: extra.marksFrame === 'piece' ? 'piece' : 'world',
-    ptsFrame: extra.ptsFrame === 'world' ? 'world' : 'piece',
+    placeFrame: extra.placeFrame === 'base' ? 'base' : 'world',
+    marksFrame: extra.marksFrame === 'base' ? 'base' : 'world',
+    ptsFrame: extra.ptsFrame === 'base' ? 'base' : 'world',
     marks: (extra.marks || []).map(m => ({
       name: m.name, color: m.color, visible: m.visible !== false,
       x: +m.x || 0, y: +m.y || 0, z: +m.z || 0,
@@ -501,9 +503,12 @@ export function fromDoc(d: DocIn): LoadedDoc {
     ref: d.ref || (variants.length ? variants[0].id : null),
     // claves opcionales: un archivo sin ellas abre igual que siempre
     place: { ...PLACE_DEFAULT, ...(d.place || {}) },
-    /* sin la clave (archivo viejo) = 'piece': las cotas se ven como siempre */
-    marksFrame: d.marksFrame === 'world' ? 'world' : 'piece',
-    ptsFrame: d.ptsFrame === 'world' ? 'world' : 'piece',
+    placeFrame: d.placeFrame === 'base' ? 'base' : 'world',
+    /* sin la clave (archivo viejo) las cotas eran 'piece': se devuelve así y
+       applyDoc() las pasa al taller. Los puntos de medición no se guardan
+       (son borrador), así que su 'piece' viejo es simplemente el taller. */
+    marksFrame: d.marksFrame === 'world' || d.marksFrame === 'base' ? d.marksFrame : 'piece',
+    ptsFrame: d.ptsFrame === 'base' ? 'base' : 'world',
     marks: (d.marks || []).map((m, i) => ({
       id: `mk${i + 1}`,
       name: m.name || `P${i + 1}`,

@@ -862,9 +862,8 @@ step('la cuadricula y los pedestales NO cuelgan de la colocacion', () => {
   for (const k of ['nom', 'var', 'meas', 'pred', 'diff', 'dev', 'pts']) {
     if (G(k) !== 'root') throw new Error(k + ' cuelga de ' + G(k));
   }
-  /* las cotas cuelgan segun su marco: del taller con «world», de la pieza con «piece» */
-  const esperado = window.BARCOMP.ST.marksFrame === 'world' ? 'world' : 'root';
-  if (G('marks') !== esperado) throw new Error('marks cuelga de ' + G('marks') + ' y el marco pide ' + esperado);
+  /* las cotas cuelgan siempre del taller (en la base girada, con su giro) */
+  if (G('marks') !== 'world') throw new Error('marks cuelga de ' + G('marks'));
 });
 step('mover la colocacion mueve la pieza, no la cuadricula', () => {
   drawer('ref');
@@ -906,17 +905,23 @@ step('colocacion absoluta: el campo X muestra el pivote en el taller y teclear 0
   if (antes !== despues) throw new Error('repivotar movio la pieza: ' + antes + ' -> ' + despues);
   click('[data-a="placereset"]');
 });
-step('marcos: los selectores de cotas y de puntos existen, conmutan y se deshacen', () => {
+step('marcos: los selectores de colocación, cotas y puntos existen, conmutan y se deshacen', () => {
   drawer('ref');
-  const m = q('select[data-mkf]'), p = q('select[data-ptf]');
-  if (!m || !p) throw new Error('faltan los selectores');
-  const m0 = S().marksFrame, p0 = S().ptsFrame;
-  m.value = m0 === 'world' ? 'piece' : 'world'; m.dispatchEvent(new Event('change', { bubbles: true }));
-  p.value = p0 === 'world' ? 'piece' : 'world'; p.dispatchEvent(new Event('change', { bubbles: true }));
-  if (S().marksFrame === m0 || S().ptsFrame === p0) throw new Error('no conmutaron');
+  const otro = v => v === 'world' ? 'base' : 'world';
+  const m0 = S().marksFrame, p0 = S().ptsFrame, l0 = S().placeFrame;
+  for (const s of ['select[data-mkf]', 'select[data-ptf]', 'select[data-plf]']) {
+    drawer('ref');
+    const el = q(s);
+    if (!el) throw new Error('falta ' + s);
+    if (el.options.length !== 2 || [...el.options].some(o => o.value !== 'world' && o.value !== 'base'))
+      throw new Error(s + ' debe ofrecer solo Mundo y Base girada');
+    el.value = otro(el.value); el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  if (S().marksFrame === m0 || S().ptsFrame === p0 || S().placeFrame === l0) throw new Error('no conmutaron');
   hotkey('z', { ctrlKey: true });
   hotkey('z', { ctrlKey: true });
-  if (S().marksFrame !== m0 || S().ptsFrame !== p0) throw new Error('deshacer no devolvio los marcos');
+  hotkey('z', { ctrlKey: true });
+  if (S().marksFrame !== m0 || S().ptsFrame !== p0 || S().placeFrame !== l0) throw new Error('deshacer no devolvio los marcos');
 });
 
 step('ejes del taller: «X absoluta» es −y del taller, «Giro X» es −ry, y las etiquetas son las del taller', () => {
@@ -1198,11 +1203,11 @@ step('ejes del taller: una cota en «Origen 0» enseña y guarda la X con el sig
   if (Math.abs(parseFloat(q('input[data-mk="mk1"][data-k="y"]').value) - 5) > 1e-6) throw new Error('la celda no enseña 5');
   setval('input[data-mk="mk1"][data-k="x"]', '7');
   if (Math.abs(mk.x - 7) > 1e-9) throw new Error('Y es x tal cual: ' + mk.x);
-  /* en «Pieza» ni el signo ni la letra del taller: el valor es el interno y la columna y se rotula Z */
-  marco('piece');
+  /* en la base girada, mismas letras, mismo orden y mismo signo que en el taller */
+  marco('base');
   const th = [...q('table.marks').querySelectorAll('thead th')].map(x => x.textContent.trim());
-  if (th.indexOf('Y') > th.indexOf('Z') || th.indexOf('Z') > th.indexOf('X') || th.indexOf('Y') < 0) throw new Error('encabezados: ' + th);
-  if (Math.abs(parseFloat(q('input[data-mk="mk1"][data-k="y"]').value) - mk.y) > 1e-6) throw new Error('en Pieza el valor es el interno');
+  if (th.indexOf('X') < 0 || th.indexOf('X') > th.indexOf('Y') || th.indexOf('Y') > th.indexOf('Z')) throw new Error('encabezados en base: ' + th);
+  if (Math.abs(parseFloat(q('input[data-mk="mk1"][data-k="y"]').value) + mk.y) > 1e-6) throw new Error('en base la X lleva el signo del taller');
   marco('world');
   const th2 = [...q('table.marks').querySelectorAll('thead th')].map(x => x.textContent.trim());
   if (th2.indexOf('X') < 0 || th2.indexOf('X') > th2.indexOf('Y') || th2.indexOf('Y') > th2.indexOf('Z')) throw new Error('encabezados del taller: ' + th2);
@@ -5451,15 +5456,19 @@ step('por puntos: teclear ΔY=5 en un PI intermedio da un Δ distinto de cero y 
   if (!mov) throw new Error('ningún doblez cambió');
   if (!(R.maxResid < 0.05)) throw new Error('maxResid = ' + R.maxResid);
   if (!document.querySelector('.pttab tr.ptchg')) throw new Error('ninguna fila resaltada');
-  const o = q(`input[data-pt="${i}:1"]`);
-  if (Math.abs(parseFloat(o.value.replace(',', '.')) - (R.rows[i].nom[1] + 5)) > 0.01) throw new Error('objetivo ' + o.value);
+  /* el Δ va en los ejes MOSTRADOS del marco de los puntos: objetivo = nominal + 5
+     en esa misma columna (el nominal es el texto de ayuda de la medida) */
+  const num = s => parseFloat(String(s).replace(',', '.'));
+  const o = q(`input[data-pt="${i}:1"]`), nm = q(`input[data-pm="${i}:1"]`).placeholder;
+  if (Math.abs(num(o.value) - (num(nm) + 5)) > 0.01) throw new Error('objetivo ' + o.value + ' nominal ' + nm);
 });
 step('por puntos: teclear el objetivo absoluto guarda la edición', () => {
   const i = Math.max(1, Math.floor(ptN() / 2));
-  const nom = BC().ptResult().rows[i].nom[1];
-  setval(`input[data-pt="${i}:1"]`, String(nom + 3));
-  const e = BC().ptUI.edits[i][1];
-  if (Math.abs(e - 3) > 1e-6) throw new Error('edición ' + e);
+  const num = s => parseFloat(String(s).replace(',', '.'));
+  const nm = num(q(`input[data-pm="${i}:1"]`).placeholder);
+  setval(`input[data-pt="${i}:1"]`, String(nm + 3));
+  const e = num(q(`input[data-pe="${i}:1"]`).value);
+  if (Math.abs(e - 3) > 0.01) throw new Error('edición ' + e);
   setval(`input[data-pe="${i}:1"]`, '5');
 });
 step('por puntos: «Crear barra objetivo» da de alta una variante nueva y activa, y un deshacer la quita', () => {

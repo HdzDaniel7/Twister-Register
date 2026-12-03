@@ -6,7 +6,7 @@
 import { Vector3 } from 'three';
 import * as E from '../engine.ts';
 import { T } from '../i18n.ts';
-import { axisLabelFor, frameShow, axisOrder } from '../i18n/axes.ts';
+import { axisLabel, shopAxisLabel, shopShow, SHOP_ORDER } from '../i18n/axes.ts';
 import type { Model } from '../types.ts';
 import { ST, pivotK, refModel, marksPis, shownModel } from '../state.ts';
 import { piName, coinBtn, isCoin } from '../pivotlabel.ts';
@@ -37,8 +37,8 @@ export function panePoints(M: Model): string {
   }).join('');
   return `<div class="pane on"><div class="grp">
     <div class="eyebrow">${T('points')}<span class="n">${n}</span></div><div class="body">
-    <div class="tw"><table><thead><tr><th scope="col">PI</th><th scope="col">${axisLabelFor('piece', 0)}</th><th scope="col">${axisLabelFor('piece', 1)}</th>
-      <th scope="col">${axisLabelFor('piece', 2)}</th><th scope="col" title="${esc(T('dTipTip'))}">${T('dTip')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="tw"><table><thead><tr><th scope="col">PI</th><th scope="col">${axisLabel(0)}</th><th scope="col">${axisLabel(1)}</th>
+      <th scope="col">${axisLabel(2)}</th><th scope="col" title="${esc(T('dTipTip'))}">${T('dTip')}</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="row mt6"><button class="btn sm" data-a="insp">${T('insPt')}</button>
       <button class="btn sm" data-a="delp">${T('delPt')}</button>
       <span class="grow"></span><button class="btn sm" data-a="expts">CSV ↓</button></div>
@@ -55,8 +55,8 @@ export function paneMarks(M: Model): string {
      cotas contestando sobre una pieza que ya no estaba ahí. La lista sale de
      `marksPis()`, la misma que dibuja la capa de cotas en el 3D. */
   const P = marksPis();
-  /* las cotas viven en el marco que diga el selector: taller (con su signo) o pieza */
-  const fr = ST.marksFrame;
+  /* las cotas viven en el marco que diga el selector (taller o base girada),
+     siempre con los ejes mostrados del taller */
   const rows = ST.marks.map(mk => {
     const q = new Vector3(mk.x, mk.y, mk.z);
     const near = E.nearestPoint(P, q);
@@ -66,8 +66,9 @@ export function paneMarks(M: Model): string {
       <td><input type="checkbox" data-mv="${mk.id}" ${mk.visible ? 'checked' : ''}>
         <input type="color" class="sw" data-mkc="${mk.id}" value="${mk.color}"></td>
       <td><input type="text" data-mk="${mk.id}" data-k="name" value="${esc(mk.name)}" style="min-width:70px"></td>
-      ${axisOrder(fr).map(i => ['x', 'y', 'z'][i]).map((k, j) => { const i = axisOrder(fr)[j];
-        return `<td>${nfield('1', `data-mk="${mk.id}" data-k="${k}"`, frameShow(fr, i, mk[k as 'x' | 'y' | 'z']))}</td>`; }).join('')}
+      ${SHOP_ORDER.map(i => {
+        const k = (['x', 'y', 'z'] as const)[i];
+        return `<td>${nfield('1', `data-mk="${mk.id}" data-k="${k}"`, shopShow(i, mk[k]))}</td>`; }).join('')}
       <td class="v-dim">${nm}</td>
       <td class="${cls(near.d, M.tol.point)}">${fx(near.d, 2)}</td>
       <td><button class="xbtn" data-mx="${mk.id}" title="${T('del')}">✕</button></td></tr>`;
@@ -75,7 +76,7 @@ export function paneMarks(M: Model): string {
   return `<div class="grp">
     <div class="eyebrow">${T('marks')}<span class="n">${ST.marks.length}</span></div><div class="body">
     ${ST.marks.length ? `<div class="tw"><table class="marks"><thead><tr>
-      <th scope="col"></th><th scope="col">${T('name')}</th>${axisOrder(fr).map(i => `<th scope="col">${axisLabelFor(fr, i)}</th>`).join('')}
+      <th scope="col"></th><th scope="col">${T('name')}</th>${SHOP_ORDER.map(i => `<th scope="col">${shopAxisLabel(i)}</th>`).join('')}
       <th scope="col">${T('nearPi')}</th><th scope="col">${T('distPi')}</th><th scope="col"></th></tr></thead>
       <tbody>${rows}</tbody></table></div>` : ''}
     <div class="row mt6"><button class="btn sm grow" data-a="addmark">${T('addMark')}</button>

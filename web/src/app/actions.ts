@@ -678,8 +678,7 @@ export function action(a: string): void {
       /* devuelve la pieza a su sitio pero NO toca el punto de coincidencia:
          ese decide contra qué se compara, no dónde se ve */
       ST.place = { ...E.PLACE_DEFAULT, pivot: ST.place.pivot };
-      renderLeft(); rebuildScene(); fitView();
-      if (ST.ptsFrame === 'world' || ST.marksFrame === 'world') renderRight();
+      renderLeft(); rebuildScene(); fitView(); renderRight();
       return;
 
     case 'addmark': {

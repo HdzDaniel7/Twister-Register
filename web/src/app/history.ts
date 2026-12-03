@@ -29,9 +29,10 @@
    apila nada — así un clic en una pestaña o un anclaje que no movió nada no
    gasta un paso de deshacer.
    ========================================================================= */
+import { Vector3 } from 'three';
 import * as E from '../engine.ts';
 import type { ToDocExtra } from '../engine/doc.ts';
-import { ST, trackPivot, loadModel, setMarks, setPedestals, setPins, syncTweak, addDataset, setReports, syncPlan, refModelFree, adoptCommand } from '../state.ts';
+import { ST, trackPivot, placeMatrix, loadModel, setMarks, setPedestals, setPins, syncTweak, addDataset, setReports, syncPlan, refModelFree, adoptCommand } from '../state.ts';
 import type { Doc, DocIn, LoadedDoc } from '../types.ts';
 
 /** 50 pasos: con ~20 KB por documento son 1 MB largo, y nadie deshace más de
@@ -62,7 +63,7 @@ let restoring = false;
 export function currentDoc(ui?: ToDocExtra['ui']): Doc {
   const hayAjuste = ST.tweak.some(t => t.angle || t.rot || t.feed);
   const extra: Required<Omit<ToDocExtra, 'ui'>> = {
-    place: ST.place, marksFrame: ST.marksFrame, ptsFrame: ST.ptsFrame, marks: ST.marks, fixture: ST.fixture, datums: ST.datums,
+    place: ST.place, placeFrame: ST.placeFrame, marksFrame: ST.marksFrame, ptsFrame: ST.ptsFrame, marks: ST.marks, fixture: ST.fixture, datums: ST.datums,
     tweak: hayAjuste ? ST.tweak : [], lims: ST.lims, mach: ST.mach,
     pins: ST.pins, restraint: ST.restraint, load: ST.load, mat: ST.mat,
     plan: ST.plan,
@@ -116,9 +117,20 @@ export function applyDoc(d: LoadedDoc): void {
      era lo común, así que el pivote pasa a ser el PE. Ver `normAnchor()`. */
   if (E.normAnchor(d.anchor).end) ST.place.pivot = E.fk(refModelFree()).pis.length - 1;
   trackPivot();
-  ST.marksFrame = d.marksFrame === 'world' ? 'world' : 'piece';
-  ST.ptsFrame = d.ptsFrame === 'world' ? 'world' : 'piece';
+  ST.placeFrame = d.placeFrame === 'base' ? 'base' : 'world';
+  ST.ptsFrame = d.ptsFrame === 'base' ? 'base' : 'world';
   setMarks(d.marks);
+  /* Cotas de un archivo viejo en el marco 'piece' (que ya no existe): colgaban
+     de la pieza colocada, así que en el taller están en placeMatrix·q. Se pasan
+     una vez y quedan en el taller, en el mismo sitio en que se veían. */
+  if (d.marksFrame === 'piece') {
+    const W = placeMatrix();
+    for (const mk of ST.marks) {
+      const w = new Vector3(mk.x, mk.y, mk.z).applyMatrix4(W);
+      mk.x = +w.x.toFixed(6); mk.y = +w.y.toFixed(6); mk.z = +w.z.toFixed(6);
+    }
+  }
+  ST.marksFrame = d.marksFrame === 'base' ? 'base' : 'world';
   setPedestals(d.fixture);
   ST.datums = (d.datums || []).map(x => ({ ...x, ax: [...x.ax] as [boolean, boolean, boolean] }));
   ST.tweak = d.tweak || [];

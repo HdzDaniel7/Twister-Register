@@ -192,6 +192,14 @@ export const ZERO_ROT: Matrix4 = rotX(90 * D2R);
 export const pivotBase = (p: Vector3 | null | undefined): Vector3 =>
   (p || new Vector3()).clone().applyMatrix4(ZERO_ROT);
 
+/** Solo el GIRO de la colocación, Rz·Ry·Rx en ejes del taller, sin ZERO_ROT ni
+ *  traslación. Es la «base girada»: sus ejes son los del taller girados por los
+ *  ángulos de la colocación y su origen sigue en el 0 del taller. */
+export function placeRot(place: Partial<Place> | null | undefined): Matrix4 {
+  const q: Place = { ...PLACE_DEFAULT, ...(place || {}) };
+  return rotZ(q.rz * D2R).multiply(rotY(q.ry * D2R)).multiply(rotX(q.rx * D2R));
+}
+
 /** Transformación de colocación alrededor de `pivotPoint` (Vector3, marco de
  *  la pieza). ÚNICA fórmula:
  *
@@ -204,7 +212,7 @@ export const pivotBase = (p: Vector3 | null | undefined): Vector3 =>
 export function placeTransform(place: Partial<Place> | null | undefined, pivotPoint: Vector3 | null | undefined): Matrix4 {
   const q: Place = { ...PLACE_DEFAULT, ...(place || {}) };
   const p = pivotBase(pivotPoint);
-  const R = rotZ(q.rz * D2R).multiply(rotY(q.ry * D2R)).multiply(rotX(q.rx * D2R));
+  const R = placeRot(q);
   return trans(q.x + p.x, q.y + p.y, q.z + p.z)
     .multiply(R)
     .multiply(trans(-p.x, -p.y, -p.z))

@@ -16,7 +16,7 @@ import { pivotName } from '../pivotlabel.ts';
 import * as E from '../engine.ts';
 import {
   ST, pivotK, shownPath, marksPis, refModelFree, heldResult, heldOn, heldOfVariant, placeMatrix,
-  refHeldOn, pedCarrying, datumResult, settleLocal,
+  refHeldOn, pedCarrying, datumResult, settleLocal, frameMatrix,
 } from '../state.ts';
 import { groups, cssVar, devThreeColor, ghost, solidMat, extraLabels, sharedGeometry } from './stage.ts';
 import { barGeometry } from './geometry.ts';
@@ -384,7 +384,10 @@ export function layerMarks(ctx: SceneCtx): void {
      no es la que dibuja la tabla. La misma lista que usa `paneMarks()`, para que
      la cifra escrita y la línea pintada no puedan discrepar. */
   const nomPis = marksPis();
-  const inWorld = ST.marksFrame === 'world';
+  /* el grupo cuelga del taller con el giro de la base (ver hostMarks): las
+     cotas se dibujan en su marco; las etiquetas, que se proyectan en el
+     taller, se llevan con la misma matriz */
+  const Fm = frameMatrix(ST.marksFrame);
   if (L.marks.on && ST.marks.length) {
     const oct = sharedGeometry('oct9', () => new OctahedronGeometry(9));
     const pos = [], col = [];
@@ -400,11 +403,11 @@ export function layerMarks(ctx: SceneCtx): void {
         pos.push(a.x, a.y, a.z, q.x, q.y, q.z);
         col.push(c.r, c.g, c.b, c.r, c.g, c.b);
         extraLabels.push({
-          p: q.clone(), color: mk.color, world: inWorld,
+          p: q.clone().applyMatrix4(Fm), color: mk.color, world: true,
           txt: `${mk.name} · ${near.d.toFixed(1)} mm`,
         });
       } else {
-        extraLabels.push({ p: q.clone(), color: mk.color, txt: mk.name, world: inWorld });
+        extraLabels.push({ p: q.clone().applyMatrix4(Fm), color: mk.color, txt: mk.name, world: true });
       }
     }
     if (pos.length) {

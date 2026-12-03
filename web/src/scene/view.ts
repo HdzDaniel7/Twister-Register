@@ -4,7 +4,7 @@
    ========================================================================= */
 import { Box3, Vector3 } from 'three';
 import * as E from '../engine.ts';
-import { ST, pivotK, refModelFree, refHeldOn, heldOfVariant, placeMatrix } from '../state.ts';
+import { ST, pivotK, refModelFree, refHeldOn, heldOfVariant, placeMatrix, frameMatrix } from '../state.ts';
 import { renderer, scene, camera, controls, V3, markDirty } from './stage.ts';
 import type { ViewName } from './types.ts';
 
@@ -25,10 +25,10 @@ function modelBox() {
       .forEach(p => { box.expandByPoint(p.applyMatrix4(W)); any = true; });
   }
   if (!any) E.fk(ST.model!).pis.forEach(p => box.expandByPoint(p.clone().applyMatrix4(W)));
+  const Fm = frameMatrix(ST.marksFrame);
   for (const mk of ST.marks) {
     if (!mk.visible) continue;
-    const q = new Vector3(mk.x, mk.y, mk.z);
-    box.expandByPoint(ST.marksFrame === 'world' ? q : q.applyMatrix4(W));
+    box.expandByPoint(new Vector3(mk.x, mk.y, mk.z).applyMatrix4(Fm));
   }
   return box;
 }

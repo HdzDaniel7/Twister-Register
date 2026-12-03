@@ -14,6 +14,11 @@ import type { Datum } from '../engine/datums.ts';
 
 /* -------------------------------------------------------------- documento */
 
+/** Marco en que se teclean coordenadas: 'world' = el taller tal cual (el 0 y
+ *  sus ejes); 'base' = la BASE GIRADA: mismo 0, ejes girados por los ángulos de
+ *  la colocación (como una base de usuario de robot). */
+export type Frame = 'world' | 'base';
+
 /** Colocación en el espacio. SOLO presentación: no toca ningún parámetro. */
 export type Place = {
   /** índice del PI que hace de origen del giro */
@@ -384,9 +389,12 @@ export type Doc = {
   anchor: AnchorMode;
   variants: Variant[];
   place: Place;
-  /** marcos de lectura de las cotas y de los puntos de medición; opcionales: ausente = 'piece' */
-  marksFrame?: 'world' | 'piece';
-  ptsFrame?: 'world' | 'piece';
+  /** marcos de lectura de la colocación, las cotas y los puntos de medición.
+   *  Opcionales. 'piece' solo llega en archivos viejos (y sin la clave, las
+   *  cotas eran 'piece'): al abrir se pasan al taller, ver applyDoc(). */
+  placeFrame?: Frame;
+  marksFrame?: Frame | 'piece';
+  ptsFrame?: Frame | 'piece';
   /** sin `id`: se reasigna al abrir, ver fromDoc() */
   marks: { name: string; color: string; visible: boolean; x: number; y: number; z: number }[];
   /** el fixture. Sin `id`: se reasigna al abrir, igual que en `marks` */
@@ -446,8 +454,10 @@ export type LoadedDoc = {
   variants: Variant[];
   ref: string | null;
   place: Place;
-  marksFrame: 'world' | 'piece';
-  ptsFrame: 'world' | 'piece';
+  placeFrame: Frame;
+  /** 'piece' = cotas de un archivo viejo, aún sin pasar al taller */
+  marksFrame: Frame | 'piece';
+  ptsFrame: Frame;
   marks: Mark[];
   /** El fixture. El RUMBO puede faltar: un archivo anterior a `barcomp/2.5` no
    *  lo trae, y la diferencia entre «no venía» y «venía a cero» son dos

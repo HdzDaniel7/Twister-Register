@@ -25,10 +25,11 @@ import { ST, loadModel, syncModel, syncTweak, addMark, addPedestal,
          recomputeAll, setPlanNominal, setPlanName, reportsOf, addReport, setReportVals,
          setReportUse, renameReport, removeReport, reportSummary,
          syncPlan, addDatum, setDatum, seedDatums321,
-         pivotWorld, setPlaceAbs, repivot, trackPivot, shownPis, marksPis } from './src/state.ts';
-import { ptUI, ptResult, ptSceneMatrix, setPtMeas } from './src/ptstate.ts';
+         pivotWorld, setPlaceAbs, repivot, trackPivot, shownPis, marksPis,
+         setPlaceIn, setPlaceAngle, pivotShown, frameMatrix, placeMatrix as placeMatrixS } from './src/state.ts';
+import { ptUI, ptResult, ptSceneMatrix, setPtMeas, setPtEditTyped, ptEditTyped } from './src/ptstate.ts';
 import * as H from './src/app/history.ts';
-import { shopShow, shopRead, shopShowXyz, shopAxisLabel, axisLabel, axisLabelFor, frameShow, frameRead,
+import { shopShow, shopRead, shopShowXyz, shopAxisLabel, axisLabel,
          SHOP_AXIS_LABEL, SHOP_AXIS_SIGN } from './src/i18n/axes.ts';
 import { plAtText } from './src/state.ts';
 
@@ -1392,10 +1393,6 @@ console.log('\n— los ejes que se enseñan en la esquina —');
     let rt = true;
     for (const i of [0, 1, 2]) for (const v of [-3.5, 0, 12.25]) rt = rt && shopRead(i, shopShow(i, v)) === v;
     ok('shopShow y shopRead son inversas exactas (y no dejan −0)', rt && Object.is(shopShow(1, 0), 0));
-    ok('frameShow/frameRead solo cambian en el taller',
-       frameShow('piece', 1, 5) === 5 && frameRead('piece', 1, 5) === 5
-       && frameShow('world', 1, 5) === -5 && frameRead('world', 1, 5) === -5
-       && axisLabelFor('world', 1) === 'X' && axisLabelFor('piece', 1) === 'Z');
     /* con la colocación en cero, un movimiento tecleado +X/+Y/+Z en el taller va al
        ancho, a la barra y al espesor de la pieza (mismo sentido) */
     const from = (X_, Y_, Z_) => new Vector3(shopRead(0, Y_), shopRead(1, X_), shopRead(2, Z_));
@@ -2513,22 +2510,28 @@ console.log('\n— colocación absoluta, marcos de cotas y de puntos —');
 
   /* formato del documento */
   loadModel(E.demoModel());
-  ok('documento nuevo: cotas en «world» y puntos en «piece»', ST.marksFrame === 'world' && ST.ptsFrame === 'piece');
+  ok('documento nuevo: colocación, cotas y puntos en «world»',
+     ST.marksFrame === 'world' && ST.ptsFrame === 'world' && ST.placeFrame === 'world');
   H.initHistory();
   const d = H.currentDoc();
-  ok('toDoc siempre escribe marksFrame y ptsFrame (y el esquema sigue en 2.6)',
-     d.marksFrame === 'world' && d.ptsFrame === 'piece' && d.schema === 'barcomp/2.6', d.schema);
-  const viejo = JSON.parse(JSON.stringify(d)); delete viejo.marksFrame; delete viejo.ptsFrame;
+  ok('toDoc siempre escribe placeFrame, marksFrame y ptsFrame (y el esquema sigue en 2.6)',
+     d.placeFrame === 'world' && d.marksFrame === 'world' && d.ptsFrame === 'world' && d.schema === 'barcomp/2.6', d.schema);
+  const viejo = JSON.parse(JSON.stringify(d)); delete viejo.marksFrame; delete viejo.ptsFrame; delete viejo.placeFrame;
   viejo.marks = [{ name: 'a', color: '#ff0000', visible: true, x: 1, y: 2, z: 3 }];
+  viejo.place = { ...E.PLACE_DEFAULT, rz: 20, x: 30 };
   const ld = E.fromDoc(viejo);
-  ok('un JSON sin marksFrame abre en «piece» y sin ptsFrame en «piece»', ld.marksFrame === 'piece' && ld.ptsFrame === 'piece');
+  ok('un JSON sin marksFrame trae las cotas en «piece» (viejo) y los puntos en «world»',
+     ld.marksFrame === 'piece' && ld.ptsFrame === 'world' && ld.placeFrame === 'world');
   H.applyDoc(ld);
-  ok('applyDoc deja ST en «piece» con las cotas intactas',
-     ST.marksFrame === 'piece' && ST.marks.length === 1 && ST.marks[0].x === 1 && ST.marks[0].z === 3);
+  const Wv = placeMatrixS(), qv = new Vector3(1, 2, 3).applyMatrix4(Wv);
+  ok('applyDoc pasa las cotas viejas al taller, donde se veían (placeMatrix·q)',
+     ST.marksFrame === 'world' && ST.marks.length === 1
+     && new Vector3(ST.marks[0].x, ST.marks[0].y, ST.marks[0].z).distanceTo(qv) < 1e-5);
   H.initHistory();
-  ST.marksFrame = 'world'; ST.ptsFrame = 'world';
+  ST.marksFrame = 'base'; ST.ptsFrame = 'base'; ST.placeFrame = 'base';
   ok('el cambio de marco apila un paso y deshacer lo devuelve',
-     H.commit() === true && H.undo() && ST.marksFrame === 'piece' && ST.ptsFrame === 'piece');
+     H.commit() === true && H.undo() && ST.marksFrame === 'world' && ST.ptsFrame === 'world' && ST.placeFrame === 'world');
+  ST.place = { ...E.PLACE_DEFAULT };
 
   /* EL CERO: colocación por defecto = ZERO_ROT, con el ancho horizontal y el
      espesor arriba. Todo lo demás cuelga de esa matriz. */
@@ -2562,12 +2565,32 @@ console.log('\n— colocación absoluta, marcos de cotas y de puntos —');
   ok('world: al mover la colocación la cota no se mueve y su distancia es > 0',
      mw.x === q.x && distTo(marksPis(), mw) > 1);
   ST.marks = []; ST.place = { ...E.PLACE_DEFAULT };
-  ST.marksFrame = 'piece';
-  const q2 = marksPis()[2].clone();
-  const mp = addMark(q2.x, q2.y, q2.z);
-  ST.place.rz = 25; ST.place.x = 80;
-  ok('piece: la cota se mueve con la pieza (la distancia sigue en 0)', distTo(marksPis(), mp) < 1e-9);
-  ST.place = { ...E.PLACE_DEFAULT }; ST.marks = [];
+
+  /* LA BASE GIRADA: el mismo 0, ejes girados por los ángulos de la colocación */
+  ST.placeFrame = 'base'; ST.marksFrame = 'base';
+  setPlaceAngle('rz', 30); setPlaceAngle('rx', 10);
+  setPlaceIn('x', 100); setPlaceIn('y', 200); setPlaceIn('z', 0);
+  const Rb = E.placeRot(ST.place);
+  ok('base: X/Y/Z de la colocación se leen en la base y el pivote está en R·b',
+     pivotShown().distanceTo(new Vector3(100, 200, 0)) < 1e-9
+     && pivotWorld().distanceTo(new Vector3(100, 200, 0).applyMatrix4(Rb)) < 1e-9);
+  const qb = marksPis()[2].clone();
+  const mb = addMark(qb.x, qb.y, qb.z);
+  ok('base: la cota nace sobre la barra (distancia 0)', distTo(marksPis(), mb) < 1e-9);
+  setPlaceAngle('ry', 15);
+  ok('base: girar un ángulo conserva la X/Y/Z de base del pivote', pivotShown().distanceTo(new Vector3(100, 200, 0)) < 1e-9);
+  ok('  y la cota gira con la barra (la distancia sigue en 0)', distTo(marksPis(), mb) < 1e-9);
+  const wAntes = pivotWorld().clone();
+  setPlaceIn('x', 150);
+  /* toFixed(9) al guardar el desplazamiento: el error es de redondeo, ~1e-9 */
+  const mov = pivotWorld().sub(wAntes), esperado = new Vector3(50, 0, 0).applyMatrix4(frameMatrix('base'));
+  ok('base: subir X mueve la barra a lo largo del X GIRADO', mov.distanceTo(esperado) < 1e-6, mov.distanceTo(esperado));
+  ok('el origen de la base es el 0 del taller', new Vector3().applyMatrix4(frameMatrix('base')).length() < 1e-12);
+  ST.placeFrame = 'world';
+  const wFijo = pivotWorld().clone();
+  setPlaceAngle('rz', 50);
+  ok('world: girar no mueve el pivote (gira en su sitio)', pivotWorld().distanceTo(wFijo) < 1e-9);
+  ST.place = { ...E.PLACE_DEFAULT }; ST.marks = []; ST.marksFrame = 'world';
 
   /* puntos de medición */
   ptUI.vid = ''; ptUI.sig = ''; ptUI.edits = []; ptUI.meas = []; ptUI.align = 'pivot'; ptUI.dof = 'all';
@@ -2588,13 +2611,19 @@ console.log('\n— colocación absoluta, marcos de cotas y de puntos —');
   ok('y sigue fijo tras cambiar la colocación', dT(poner()) < 1e-6, dT(poner()));
   repivot(2);
   ok('y tras cambiar el pivote', dT(poner()) < 1e-6, dT(poner()));
-  const Rw = poner();
-  ST.ptsFrame = 'piece';
-  const Rp = poner();
-  ok('en «piece» el mismo número NO queda fijo con la colocación (se mueve con la pieza)',
-     Rp.rows[3].meas.every((x, i) => Math.abs(x - T[i]) < 1e-9) && dT(Rp) > 1);
-  void Rw;
-  ST.ptsFrame = 'piece'; ST.place = { ...E.PLACE_DEFAULT };
+  ST.ptsFrame = 'base';
+  const Fb = frameMatrix('base');
+  const enBase = (R) => enEscena(R).distanceTo(new Vector3(...T).applyMatrix4(Fb));
+  ok('ptsFrame «base»: el punto tecleado está en el taller en R·t (mismo 0, ejes girados)', enBase(poner()) < 1e-6, enBase(poner()));
+  /* la edición Δ se teclea en los ejes de la base: +X de base mueve el PI por el X girado */
+  ptUI.sig = ''; ptUI.meas = []; ptResult();
+  const n0 = new Vector3(...ptResult().rows[3].target).applyMatrix4(ptSceneMatrix()).applyMatrix4(placeMatrixS());
+  setPtEditTyped(3, 0, 7);
+  const n1 = new Vector3(...ptResult().rows[3].target).applyMatrix4(ptSceneMatrix()).applyMatrix4(placeMatrixS());
+  ok('Δ en base: +7 en el eje x interno de la base mueve el objetivo 7 mm por ese eje girado',
+     n1.sub(n0).distanceTo(new Vector3(7, 0, 0).applyMatrix4(Fb)) < 1e-6);
+  ok('  y se relee igual', Math.abs(ptEditTyped(ptUI.edits[3])[0] - 7) < 1e-9 && Math.abs(ptEditTyped(ptUI.edits[3])[1]) < 1e-9);
+  ST.ptsFrame = 'world'; ST.place = { ...E.PLACE_DEFAULT };
   ptUI.sig = ''; ptUI.meas = []; ptUI.edits = [];
 
   /* la posición absoluta del pivote sobrevive a editar el diseño */

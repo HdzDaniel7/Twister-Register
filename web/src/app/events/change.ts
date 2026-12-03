@@ -13,7 +13,7 @@
    Las listas blancas salen de los objetos *_DEFAULT congelados: asi no pueden
    quedarse atras cuando alguien agregue un campo.                          */
 import * as E from '../../engine.ts';
-import { ST, V, syncModel, recomputeAll, seedDatums321, setDatum, setPlaceAbs, plAtText } from '../../state.ts';
+import { ST, V, syncModel, recomputeAll, seedDatums321, setDatum, setPlaceIn, setPlaceAngle, plAtText } from '../../state.ts';
 import { rebuildScene } from '../../scene.ts';
 import { renderShell, renderLeft, renderRight, renderStatus, renderPanels } from '../../panels.ts';
 import type { AnchorMode, DeltaKey } from '../../types.ts';
@@ -22,13 +22,13 @@ import { $ } from '../../dom.ts';
 import { refresh } from '../render.ts';
 import { commit } from '../history.ts';
 import { T } from '../../i18n.ts';
-import { shopRead, frameRead } from '../../i18n/axes.ts';
+import { shopRead } from '../../i18n/axes.ts';
 import { angUI, angleDs, angVals, angRepIdx, parseDec, angSummary, angDispToAbs } from '../../panels/angles.ts';
 import { setBoard, setReportVals, setReportUse, renameReport, reportsOf, renameDataset, syncPlan, setPlanName, setPlanNominal } from '../../state.ts';
 import { drawRibbon } from '../../ribbon.ts';
 import { proxUI } from '../../proxstate.ts';
 import type { ProxAxis } from '../../engine/proximity.ts';
-import { ptUI, setPtEdit, setPtTarget, setPtMeas, setPtBoard } from '../../ptstate.ts';
+import { ptUI, setPtEditTyped, setPtTarget, setPtMeas, setPtBoard } from '../../ptstate.ts';
 import {
   setPivot, variantById, editBend, editStraight, editStraightDelta, editTail, editTailDelta, editDelta, editPoint, editTweak,
 } from '../actions.ts';
@@ -175,10 +175,10 @@ function onPoints(t: HTMLInputElement, d: DOMStringMap): boolean {
     if (!Number.isInteger(i) || !Number.isInteger(ax) || i < 0 || ax < 0 || ax > 2) return true;
     const v = parseDec(t.value);
     if (v === null && t.value.trim()) { t.value = d.po ?? ''; return true; }
-    /* objetivo y medida se teclean en el marco de los puntos (en «Origen 0», los
-       ejes mostrados del taller); la edición va siempre en el de la pieza */
-    const vi = v === null ? null : frameRead(ST.ptsFrame, ax, v);
-    if (d.pe !== undefined) setPtEdit(i, ax, v);
+    /* edición, objetivo y medida se teclean en el marco de los puntos (taller o
+       base girada), con los ejes MOSTRADOS: shopRead pone el signo interno */
+    const vi = v === null ? null : shopRead(ax, v);
+    if (d.pe !== undefined) setPtEditTyped(i, ax, vi);
     else if (d.pt !== undefined) setPtTarget(i, ax, vi);
     else setPtMeas(i, ax, vi);
     renderPanels(); rebuildScene();
@@ -540,30 +540,36 @@ function onPlacement(t: HTMLInputElement, d: DOMStringMap): boolean {
     const abs = d.pl === 'x' || d.pl === 'y' || d.pl === 'z';
     const ri = ['rx', 'ry', 'rz'].indexOf(d.pl);
     const n = abs || ri >= 0 ? num(t.value) : null;
-    /* X/Y/Z son la posición ABSOLUTA del pivote en el taller; los giros, alrededor
-       de sus ejes. Ambos se teclean en los ejes MOSTRADOS del taller (shopRead):
-       el signo de «X» y de «Giro X» está en una sola parte, i18n/axes.ts.
-       No se repinta el panel izquierdo: se perdería el foco con Tab. */
+    /* X/Y/Z son la posición ABSOLUTA del pivote, en el taller o en la base
+       girada (setPlaceIn); los giros, en ejes del taller. Ambos se teclean en
+       los ejes MOSTRADOS (shopRead): el signo de «X» y de «Giro X» está en una
+       sola parte, i18n/axes.ts. No se repinta el panel izquierdo: se perdería
+       el foco con Tab. */
     if (n !== null && (abs || (ri >= 0 && PLACE_KEYS.has(d.pl)))) {
-      if (abs) setPlaceAbs(d.pl as 'x' | 'y' | 'z', shopRead(d.pl as 'x' | 'y' | 'z', n));
-      else ST.place[d.pl as 'rx' | 'ry' | 'rz'] = shopRead(ri, n);
+      if (abs) setPlaceIn(d.pl as 'x' | 'y' | 'z', shopRead(d.pl as 'x' | 'y' | 'z', n));
+      else setPlaceAngle(d.pl as 'rx' | 'ry' | 'rz', shopRead(ri, n));
       const at = document.getElementById('plAt');
       if (at) at.textContent = `${T('plAt')}: ${plAtText()}`;
       renderStatus(); rebuildScene();
       /* la tabla «Por puntos» y las distancias de las cotas dependen de la colocación */
-      if (ST.ptsFrame === 'world' || ST.marksFrame === 'world') renderRight();
+      renderRight();
     }
     return true;
   }
-  /* en qué marco se leen las cotas y los puntos de medición: no convierte
-     coordenadas, solo cambia cómo se interpretan */
+  /* en qué marco se teclean la colocación, las cotas y los puntos de medición:
+     no convierte coordenadas, solo cambia cómo se interpretan */
+  if (d.plf !== undefined) {
+    ST.placeFrame = t.value === 'base' ? 'base' : 'world';
+    renderLeft();
+    return true;
+  }
   if (d.mkf !== undefined) {
-    ST.marksFrame = t.value === 'piece' ? 'piece' : 'world';
+    ST.marksFrame = t.value === 'base' ? 'base' : 'world';
     rebuildScene(); renderRight();
     return true;
   }
   if (d.ptf !== undefined) {
-    ST.ptsFrame = t.value === 'world' ? 'world' : 'piece';
+    ST.ptsFrame = t.value === 'base' ? 'base' : 'world';
     rebuildScene(); renderRight();
     return true;
   }
@@ -585,7 +591,7 @@ function onMark(t: HTMLInputElement, d: DOMStringMap): boolean {
     const mk = ST.marks.find(x => x.id === d.mk);
     if (!mk || !d.k || !MARK_KEYS.has(d.k)) return true;
     if (d.k === 'name') mk.name = t.value;
-    else if (!setShopNum(mk, POINT_KEYS, d.k, t.value, ST.marksFrame === 'world' ? SHOP_AX : {})) return true;
+    else if (!setShopNum(mk, POINT_KEYS, d.k, t.value, SHOP_AX)) return true;
     renderRight(); rebuildScene();
     return true;
   }

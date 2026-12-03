@@ -7,8 +7,9 @@ import * as E from '../engine.ts';
 import { T } from '../i18n.ts';
 import type { Variant } from '../types.ts';
 import { shopShow, SHOP_ORDER } from '../i18n/axes.ts';
+import type { Frame } from '../types.ts';
 import { piName, pivotName } from '../pivotlabel.ts';
-import { ST, pivotK, LAYER_DEF, refModel, heldOfVariant, heldOn, pivotWorld, plAtText } from '../state.ts';
+import { ST, pivotK, LAYER_DEF, refModel, heldOfVariant, heldOn, pivotShown, plAtText } from '../state.ts';
 import { $, fx, esc, cls, nfield, srcTag, fold } from './fmt.ts';
 import { saveFocus, restoreFocus, commitFocusIn } from './focus.ts';
 import { proxPane } from './prox.ts';
@@ -100,6 +101,13 @@ function choque(v: Variant): string {
 }
 
 /** Opciones del pivote de la colocación: un PI del modelo de referencia. */
+/** Opciones del selector de marco: el taller (el 0 y sus ejes) o la base
+ *  girada por los ángulos de la colocación (el mismo 0). */
+function frameOpts(cur: Frame): string {
+  return (['world', 'base'] as const).map(f =>
+    `<option value="${f}" ${cur === f ? 'selected' : ''}>${T(f === 'world' ? 'frWorld' : 'frBase')}</option>`).join('');
+}
+
 function pivotOptions(): string {
   const np = E.fk(refModel()).pis.length;
   return [...Array(np)].map((_, i) => {
@@ -221,9 +229,11 @@ const DRAWERS: Record<string, () => string> = {
      <div class="fgrid" style="grid-template-columns:1fr 96px">
        <label title="${esc(T('pivotNote'))}">${T('pivot')}</label>
        <select data-plp title="${esc(T('pivotNote'))}">${pivotOptions()}</select>
+       <label title="${esc(T('frameNote'))}">${T('placeFrame')}</label>
+       <select data-plf title="${esc(T('frameNote'))}">${frameOpts(ST.placeFrame)}</select>
        ${SHOP_ORDER.map(i => [['x', 'plX'], ['y', 'plY'], ['z', 'plZ']][i]).map(([k, lab], j) => { const i = SHOP_ORDER[j];
          return `<label>${T(lab as I18nKey)} (mm)</label>
-          ${nfield('10', `data-pl="${k}"`, shopShow(i, pivotWorld()[k as 'x' | 'y' | 'z']))}`; }).join('')}
+          ${nfield('10', `data-pl="${k}"`, shopShow(i, pivotShown()[k as 'x' | 'y' | 'z']))}`; }).join('')}
        ${SHOP_ORDER.map(i => [['rx', 'plRX'], ['ry', 'plRY'], ['rz', 'plRZ']][i]).map(([k, lab], j) => { const i = SHOP_ORDER[j];
          return `<label>${T(lab as I18nKey)} (°)</label>
           ${nfield('5', `data-pl="${k}"`, shopShow(i, ST.place[k as 'rx' | 'ry' | 'rz']))}`; }).join('')}
@@ -234,17 +244,11 @@ const DRAWERS: Record<string, () => string> = {
      <div class="hintline">${T('plNote')}</div>
      <div class="fgrid" style="grid-template-columns:1fr 130px">
        <label title="${esc(T('markFrameNote'))}">${T('markFrame')}</label>
-       <select data-mkf title="${esc(T('markFrameNote'))}">
-         <option value="world" ${ST.marksFrame === 'world' ? 'selected' : ''}>${T('frWorld')}</option>
-         <option value="piece" ${ST.marksFrame === 'piece' ? 'selected' : ''}>${T('frPiece')}</option>
-       </select>
+       <select data-mkf title="${esc(T('markFrameNote'))}">${frameOpts(ST.marksFrame)}</select>
        <label title="${esc(T('ptsFrameNote'))}">${T('ptsFrame')}</label>
-       <select data-ptf title="${esc(T('ptsFrameNote'))}">
-         <option value="piece" ${ST.ptsFrame === 'piece' ? 'selected' : ''}>${T('frPiece')}</option>
-         <option value="world" ${ST.ptsFrame === 'world' ? 'selected' : ''}>${T('frWorld')}</option>
-       </select>
+       <select data-ptf title="${esc(T('ptsFrameNote'))}">${frameOpts(ST.ptsFrame)}</select>
      </div>
-     <div class="hintline">${T('ptsFrameNote')}</div>
+     <div class="hintline">${T('frameNote')}</div>
    </div></div>`,
 
   view: () => `

@@ -6,21 +6,20 @@
    lo tecleado vive en ptstate.ts (borrador de interfaz, sin pasos de deshacer).
    ========================================================================= */
 import { T } from '../i18n.ts';
-import { axisLabelFor, frameShow, axisOrder } from '../i18n/axes.ts';
+import { shopAxisLabel, shopShow, SHOP_ORDER } from '../i18n/axes.ts';
 import type { Model } from '../types.ts';
 import { ST } from '../state.ts';
-import { ptUI, ptSync, ptResult, ptVariant, ptAllMeasured, ptFrameToTyped } from '../ptstate.ts';
+import { ptUI, ptSync, ptResult, ptVariant, ptAllMeasured, ptFrameToTyped, ptEditTyped } from '../ptstate.ts';
 import { pivotName, piName, isCoin } from '../pivotlabel.ts';
 import { fx, esc, cls, sgn } from './fmt.ts';
 import type { I18nKey } from './fmt.ts';
 import { safeColor } from '../safe.ts';
 
-/* Nominal, objetivo y medida van en el marco de los puntos (en «Origen 0», los ejes
-   mostrados del taller); la edición Δ va siempre en el de la pieza. */
-const axL = (a: number, world = true): string => axisLabelFor(world && ST.ptsFrame === 'world' ? 'world' : 'piece', a);
-/** índices internos en el orden en que se muestran (taller: X, Y, Z; pieza: el interno) */
-const ord = (world = true): readonly number[] => axisOrder(world ? ST.ptsFrame : 'piece');
-const axV = (a: number, v: number): number => frameShow(ST.ptsFrame, a, v);
+/* Nominal, edición Δ, objetivo y medida van en el marco de los puntos (taller o
+   base girada), siempre con los ejes MOSTRADOS del taller y en orden X, Y, Z. */
+const axL = (a: number): string => shopAxisLabel(a);
+const ord = (): readonly number[] => SHOP_ORDER;
+const axV = (a: number, v: number): number => shopShow(a, v);
 
 /** Valor de un campo: vacío si no hay, 3 decimales como mucho. */
 const val = (x: number | null | undefined): string =>
@@ -51,11 +50,12 @@ export function ptPane(M: Model): string {
   const rows = R.rows.map(r => {
     const nm = piName(r.i, n);
     const mraw = ptUI.meas[r.i];
+    const ed = ptEditTyped(r.edit);
     return `<tr class="${isCoin(r.i, n) ? 'coin' : ''}">
       <td class="${r.i === 0 || r.i === n - 1 ? 'v-dim' : ''}">${nm}</td>
-      ${ptFrameToTyped(r.nom).map((x, a) => `<td class="v-dim ptnom">${fx(axV(a, x), 2)}</td>`).join('')}
-      ${ord(false).map(a => `<td>${inp(`data-pe="${r.i}:${a}"`, r.edit[a] ? val(r.edit[a]) : '', '0',
-        T('ptAxisOf').replace('{p}', nm).replace('{a}', 'Δ' + axL(a, false)), 'ed')}</td>`).join('')}
+      ${ord().map(a => `<td class="v-dim ptnom">${fx(axV(a, ptFrameToTyped(r.nom)[a]), 2)}</td>`).join('')}
+      ${ord().map(a => `<td>${inp(`data-pe="${r.i}:${a}"`, Math.abs(ed[a]) > 5e-7 ? val(axV(a, ed[a])) : '', '0',
+        T('ptAxisOf').replace('{p}', nm).replace('{a}', 'Δ' + axL(a)), 'ed')}</td>`).join('')}
       ${ord().map(a => `<td>${inp(`data-pt="${r.i}:${a}"`, val(axV(a, ptFrameToTyped(r.target)[a])), '', lab(nm, 'ptTarget', a), 'tg')}</td>`).join('')}
       ${ord().map(a => `<td>${inp(`data-pm="${r.i}:${a}"`, mraw ? val(axV(a, mraw[a])) : '', fx(axV(a, ptFrameToTyped(r.nom)[a]), 2),
         lab(nm, 'ptMeasured', a), 'ms')}</td>`).join('')}
@@ -77,7 +77,7 @@ export function ptPane(M: Model): string {
   const tail = `<tr class="${Math.abs(R.dTail) >= 5e-4 ? 'ptchg' : ''}"><td>${T('ptTail')}</td>${dcell(R.model.tail, R.dTail)}<td></td><td></td></tr>`;
 
   const name = ptUI.name || `${T('ptDefName')} ${ST.datasets.length + 1}`;
-  const axHead = (world: boolean): string => ord(world).map(a => `<th scope="col">${axL(a, world)}</th>`).join('');
+  const axHead = (): string => ord().map(a => `<th scope="col">${axL(a)}</th>`).join('');
   const hdr = (k: I18nKey, c: string): string => `<th scope="colgroup" colspan="3" class="ptg ${c}">${T(k)}</th>`;
   return `<div class="grp"><div class="eyebrow">${T('ptTitle')}</div><div class="body">
     <div class="hintline">${T('ptFlow')}</div>
@@ -102,7 +102,7 @@ export function ptPane(M: Model): string {
     <label class="row"><input type="checkbox" data-psh="1" ${ptUI.show ? 'checked' : ''}> ${T('ptShow')}</label>
     <div class="tw mt6"><table class="pttab"><thead>
       <tr><th></th>${hdr('ptNominal', 'nom')}${hdr('ptEdit', 'ed')}${hdr('ptTarget', 'tg')}${hdr('ptMeasured', 'ms')}<th colspan="2"></th></tr>
-      <tr><th scope="col">PI</th>${axHead(true)}${axHead(false)}${axHead(true)}${axHead(true)}
+      <tr><th scope="col">PI</th>${axHead()}${axHead()}${axHead()}${axHead()}
       <th scope="col" title="${esc(T('ptErrTip'))}">${T('ptErr')}</th>
       <th scope="col" title="${esc(T('ptResidTip'))}">${T('ptResid')}</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="eyebrow" style="padding-left:0">${T('ptResBar')}</div>

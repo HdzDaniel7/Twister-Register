@@ -5,7 +5,7 @@
 import type { Bend, Model, Variant, AnchorMode, DatumMode } from './model.ts';
 import type { Comp, Lims, Load, Mat, Proc, Restraint } from './process.ts';
 import type { MachineFmt } from '../engine/machine.ts';
-import type { Dataset, Place, Mark, Pedestal, Pin, Tweak, Mode, Plan } from './doc.ts';
+import type { Dataset, Place, Frame, Mark, Pedestal, Pin, Tweak, Mode, Plan } from './doc.ts';
 import type { Settled } from '../engine/load.ts';
 import type { Datum } from '../engine/datums.ts';
 
@@ -100,10 +100,12 @@ export type State = {
   theme: 'system' | 'light' | 'dark';
   /** colocación: dónde y en qué ángulo se para la pieza. Solo presentación */
   place: Place;
-  /** en qué marco se leen las cotas (`marks`): 'world' = coordenadas del taller (no siguen la colocación), 'piece' = como antes */
-  marksFrame: 'world' | 'piece';
+  /** en qué marco se leen las cotas (`marks`): 'world' = taller, 'base' = base girada por la colocación */
+  marksFrame: Frame;
   /** en qué marco se leen los puntos de medición «Por puntos» */
-  ptsFrame: 'world' | 'piece';
+  ptsFrame: Frame;
+  /** en qué marco se teclea la posición X/Y/Z de la colocación */
+  placeFrame: Frame;
   /** puntos de referencia sueltos: cotas contra el fixture o un datum */
   marks: Mark[];
   /** los pedestales sobre los que se apoya la barra. Ver engine/fixture.ts */

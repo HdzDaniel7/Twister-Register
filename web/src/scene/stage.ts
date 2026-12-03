@@ -105,12 +105,17 @@ export const devCssColor = (d: number, tol: number): string => '#' + devThreeCol
 export const groupHost = (k: string): 'world' | 'root' =>
   (groups[k] && groups[k].parent === world) ? 'world' : 'root';
 
-/** Las cotas cuelgan del taller (`world`) con el marco 'world' y de la pieza
- *  (`root`) con el marco 'piece'. Se llama en cada reconstrucción. */
-export function hostMarks(inWorld: boolean): void {
+/** Las cotas cuelgan siempre del taller (`world`), con el giro de su marco:
+ *  la identidad en 'world' y el de la base girada en 'base' (el mismo 0). Se
+ *  llama en cada reconstrucción. */
+export function hostMarks(F: Matrix4): void {
   const g = groups.marks;
-  const to = inWorld ? world : root;
-  if (g && g.parent !== to) to.add(g);
+  if (!g) return;
+  if (g.parent !== world) world.add(g);
+  g.position.set(0, 0, 0);
+  g.quaternion.setFromRotationMatrix(F);
+  g.scale.set(1, 1, 1);
+  g.updateMatrixWorld(true);
 }
 
 /** Vuelve a leer del CSS lo que no cuelga de un material: fondo y niebla. La

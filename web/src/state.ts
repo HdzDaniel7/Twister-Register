@@ -8,7 +8,7 @@
    llamar syncModel() o la caché miente.                                     */
 import * as E from './engine.ts';
 import type {
-  AnchorMode, Bend, Comp, Dataset, DatumMode, Mark, Model, PathSample, Pedestal, Pin, Place, Proc,
+  AnchorMode, Bend, Comp, Dataset, DatumMode, Frame, Mark, Model, PathSample, Pedestal, Pin, Place, Proc,
   Lims, Mat, Restraint, State, Tweak, Variant, Springback, AngleSummary, Plan, MeasReport, Board,
 } from './types.ts';
 import { Matrix4 } from 'three';
@@ -55,10 +55,11 @@ export const ST: State = {
   theme: 'system',
   /* colocación: dónde y en qué ángulo se para la pieza. Solo presentación. */
   place: { ...E.PLACE_DEFAULT },
-  /* en qué marco se leen las cotas y los puntos de medición. Un documento
-     nuevo trae las cotas en coordenadas del taller; ver applyDoc() para los viejos */
+  /* en qué marco se teclean la colocación, las cotas y los puntos de medición:
+     el taller ('world') o la base girada por la colocación ('base') */
   marksFrame: 'world',
-  ptsFrame: 'piece',
+  ptsFrame: 'world',
+  placeFrame: 'world',
   /* puntos de referencia sueltos: cotas contra el fixture o un datum */
   marks: [],
   /* los pedestales sobre los que se apoya la barra. Ver engine/fixture.ts */
@@ -214,7 +215,7 @@ export function loadModel(
      de ESTA pieza */
   ST.datums = [];
   ST.place = { ...E.PLACE_DEFAULT };
-  ST.marksFrame = 'world'; ST.ptsFrame = 'piece';
+  ST.marksFrame = 'world'; ST.ptsFrame = 'world'; ST.placeFrame = 'world';
   /* el plano es del DOCUMENTO: otra pieza, otro dibujo. Quien abre un archivo
      pone el suyo después (ver applyDoc() en app/history.ts) */
   ST.plan = { names: [], nominal: [] };
@@ -259,6 +260,48 @@ export const pivotWorld = (): Vector3 => pivotPoint().clone().applyMatrix4(place
  *  desplazamiento desde donde cae el pivote en el diseño. */
 export function setPlaceAbs(k: 'x' | 'y' | 'z', v: number): void {
   ST.place[k] = v - E.pivotBase(pivotPoint())[k];
+}
+
+/* ------------------------------------------------------ la base girada --
+   Como la base de usuario de un robot: el MISMO 0 del taller, con los ejes
+   girados por los ángulos de la colocación. Una coordenada `b` tecleada en la
+   base está en el taller en `R·b`, R = placeRot(ST.place). Con los ángulos en
+   cero es el taller tal cual. Única fórmula: `frameMatrix()`. */
+
+/** De un marco al taller: la identidad en 'world', el giro de la colocación en 'base'. */
+export const frameMatrix = (fr: Frame): Matrix4 =>
+  fr === 'base' ? E.placeRot(ST.place) : new Matrix4();
+
+/** El pivote como se TECLEA: en el taller o en la base girada, según `placeFrame`. */
+export const pivotShown = (): Vector3 =>
+  pivotWorld().applyMatrix4(frameMatrix(ST.placeFrame).invert());
+
+/** Pone el pivote en `t` (taller), corrigiendo solo el desplazamiento. */
+function putPivotWorld(t: Vector3): void {
+  const p = E.pivotBase(pivotPoint());
+  ST.place.x = +(t.x - p.x).toFixed(9);
+  ST.place.y = +(t.y - p.y).toFixed(9);
+  ST.place.z = +(t.z - p.z).toFixed(9);
+}
+
+/** Coordenada `k` del pivote tecleada en el marco de la colocación. En la base
+ *  girada mueve la pieza a lo largo del eje girado. */
+export function setPlaceIn(k: 'x' | 'y' | 'z', v: number): void {
+  if (ST.placeFrame !== 'base') { setPlaceAbs(k, v); return; }
+  const b = pivotShown();
+  b[k] = v;
+  putPivotWorld(b.applyMatrix4(frameMatrix('base')));
+}
+
+/** Un ángulo de la colocación. En el taller la pieza gira en su sitio (el
+ *  pivote no se mueve). En la base girada lo que gira es la BASE, alrededor del
+ *  0: la pieza conserva su X/Y/Z de base y va con ella, como las cotas y los
+ *  puntos tecleados en la base. */
+export function setPlaceAngle(k: 'rx' | 'ry' | 'rz', v: number): void {
+  if (ST.placeFrame !== 'base') { ST.place[k] = v; return; }
+  const b = pivotShown();
+  ST.place[k] = v;
+  putPivotWorld(b.applyMatrix4(frameMatrix('base')));
 }
 
 /** Cambia el pivote SIN mover la pieza: la matriz de colocación queda igual.
@@ -409,10 +452,10 @@ export const anchoredShownPis = (): Vector3[] =>
 export const shownPis = (): Vector3[] =>
   E.applyMat(placeMatrix(), anchoredShownPis());
 
-/** Los PI contra los que se miden las cotas, según su marco: en coordenadas del
- *  taller ('world') o sin colocar ('piece', como antes). */
+/** Los PI contra los que se miden las cotas, en el marco de las cotas: el
+ *  taller o la base girada. */
 export const marksPis = (): Vector3[] =>
-  ST.marksFrame === 'world' ? shownPis() : anchoredShownPis();
+  ST.marksFrame === 'world' ? shownPis() : E.applyMat(frameMatrix('base').invert(), shownPis());
 
 /** Los tres ejes de la sección DE LA PIEZA QUE SE VE, en coordenadas del
  *  taller: del doblez seleccionado si hay uno, y del amarre si no.
