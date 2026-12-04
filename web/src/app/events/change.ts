@@ -121,7 +121,7 @@ function onChange(e: Event): void {
     return;
   }
   void (onDatum(t, d) || onProx(t, d) || onPoints(t, d) || onAngles(t, d) || onScene(t, d) || onModelField(t, d) || onCell(t, d)
-        || onPlacement(t, d) || onMark(t, d) || onPedestal(t, d) || onTweak(t, d));
+        || onPlacement(t, d) || onPtStyle(t, d) || onMark(t, d) || onPedestal(t, d) || onTweak(t, d));
 }
 
 /* --- varios puntos de coincidencia (anclaje 'datums') --------------------
@@ -586,6 +586,19 @@ function onPlacement(t: HTMLInputElement, d: DOMStringMap): boolean {
 }
 
 /* --- puntos de referencia ------------------------------------------------ */
+/* --- estilo de los puntos en el 3D (ST.ptStyle) -------------------------
+   Es de pantalla: no entra en el deshacer, así que commit() no apila nada. */
+function onPtStyle(t: HTMLInputElement, d: DOMStringMap): boolean {
+  if (d.ps === undefined) return false;
+  const [who, k] = d.ps.split('.');
+  if (who !== 'nat' && who !== 'ref') return true;
+  const raw = { ...ST.ptStyle[who] } as Record<string, unknown>;
+  raw[k] = t.type === 'checkbox' ? t.checked : t.value;
+  ST.ptStyle = E.normPtStyle({ ...ST.ptStyle, [who]: raw });
+  renderRight(); rebuildScene();
+  return true;
+}
+
 function onMark(t: HTMLInputElement, d: DOMStringMap): boolean {
   if (d.mk !== undefined) {
     const mk = ST.marks.find(x => x.id === d.mk);

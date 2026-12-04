@@ -11,6 +11,7 @@ import {
   MeshBasicMaterial, TorusGeometry, Matrix4, Euler,
   Color, Vector3, DoubleSide, SRGBColorSpace, Quaternion,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { T } from '../i18n.ts';
 import { pivotName } from '../pivotlabel.ts';
 import * as E from '../engine.ts';
@@ -23,6 +24,7 @@ import { barGeometry } from './geometry.ts';
 import { ptVisible, ptResult, ptSceneMatrix, ptToScene, ptResultMatrix } from '../ptstate.ts';
 import { proxVisible, proxResult, proxUI } from '../proxstate.ts';
 import type { SceneCtx } from './types.ts';
+import type { PtShape } from '../types.ts';
 
 /* --- rejilla y pedestales: van en `world`, que la colocación no toca ---
    El pedestal está atornillado a la mesa: no se mueve cuando la pieza se
@@ -361,17 +363,45 @@ export function layerDiff(ctx: SceneCtx): void {
     /* `fk()` devuelve siempre n+2 puntos —amarre, los PI y el extremo libre—,
        así que el primero y el último existen y `at()` nunca da undefined. */
     const rq = rp.at(k)!;
-    const dia = sharedGeometry('oct11', () => new OctahedronGeometry(11));
+    /* el extremo libre sigue siendo un octaedro (radio 11 con el tamaño de
+       fábrica, 12 mm) y crece o encoge con el tamaño de los puntos naturales */
+    const NS = ST.ptStyle.nat;
+    const dia = ptMarker('octa', 22 * NS.size / 12);
     for (const e of shown) {
       const q = e.pis.at(k)!;
-      const m = new Mesh(dia, new MeshBasicMaterial({ color: e.v.color }));
-      m.position.copy(q);
-      groups.diff.add(m);
+      if (NS.show) {
+        const m = new Mesh(dia, ptMat(e.v.color, NS.opacity));
+        m.position.copy(q);
+        groups.diff.add(m);
+      }
       const d = q.distanceTo(rq);
       if (d > .01) extraLabels.push({ p: q.clone(), txt: d.toFixed(1) + ' mm', color: e.v.color });
     }
   }
 }
+
+/* --- marcadores de punto: forma y tamaño a elección (ver ST.ptStyle) --------
+   `size` es el diámetro en mm. La geometría se reparte por forma+tamaño. */
+export function ptMarker(shape: PtShape, size: number): BufferGeometry {
+  const r = size / 2;
+  /* la esfera de fábrica es la MISMA que usan las piezas medidas ('sph6') */
+  const key = shape === 'sphere' && size === 12 ? 'sph6' : `pt:${shape}:${size}`;
+  return sharedGeometry(key, () => {
+    switch (shape) {
+      case 'cube': return new BoxGeometry(size, size, size);
+      case 'octa': return new OctahedronGeometry(r);
+      case 'ring': return new TorusGeometry(r, Math.max(.3, r / 5), 8, 20);
+      case 'cross': {
+        const t = Math.max(.4, size / 6);
+        return mergeGeometries([new BoxGeometry(size, t, t), new BoxGeometry(t, size, t),
+                                new BoxGeometry(t, t, size)]);
+      }
+      default: return new SphereGeometry(r, 12, 10);
+    }
+  });
+}
+const ptMat = (color: string | number, opacity: number): MeshBasicMaterial =>
+  new MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
 
 /* --- puntos de referencia -------------------------------------------- */
 /* Cotas sueltas: cada punto se une con el PI más cercano del modelo activo
@@ -389,12 +419,13 @@ export function layerMarks(ctx: SceneCtx): void {
      taller, se llevan con la misma matriz */
   const Fm = frameMatrix(ST.marksFrame);
   if (L.marks.on && ST.marks.length) {
-    const oct = sharedGeometry('oct9', () => new OctahedronGeometry(9));
+    const RS = ST.ptStyle.ref;
+    const oct = ptMarker(RS.shape, RS.size);
     const pos = [], col = [];
     for (const mk of ST.marks) {
       if (!mk.visible) continue;
       const q = new Vector3(mk.x, mk.y, mk.z);
-      const m = new Mesh(oct, new MeshBasicMaterial({ color: mk.color }));
+      const m = new Mesh(oct, ptMat(mk.color, RS.opacity));
       m.position.copy(q);
       groups.marks.add(m);
       const near = E.nearestPoint(nomPis, q);
@@ -402,11 +433,11 @@ export function layerMarks(ctx: SceneCtx): void {
         const a = nomPis[near.i], c = devThreeColor(near.d, M.tol.point);
         pos.push(a.x, a.y, a.z, q.x, q.y, q.z);
         col.push(c.r, c.g, c.b, c.r, c.g, c.b);
-        extraLabels.push({
+        if (RS.label) extraLabels.push({
           p: q.clone().applyMatrix4(Fm), color: mk.color, world: true,
           txt: `${mk.name} · ${near.d.toFixed(1)} mm`,
         });
-      } else {
+      } else if (RS.label) {
         extraLabels.push({ p: q.clone().applyMatrix4(Fm), color: mk.color, txt: mk.name, world: true });
       }
     }
@@ -431,19 +462,24 @@ export function layerPoints(ctx: SceneCtx): void {
   const shown = primary;
   const nomPis = act ? act.pis : ctx.nomPis;
   const sph = sharedGeometry('sph6', () => new SphereGeometry(6, 12, 10));
+  const NS = ST.ptStyle.nat;
+  const nat = ptMarker(NS.shape, NS.size);
   if (L.pts.on) {
-    for (let i = 0; i < nomPis.length; i++) {
-      const m = new Mesh(sph, new MeshBasicMaterial({
-        color: i === ST.sel + 1 ? 0xffffff : (act ? act.v.color : L.nom.color),
-      }));
+    for (let i = 0; NS.show && i < nomPis.length; i++) {
+      const m = new Mesh(nat, ptMat(
+        i === ST.sel + 1 ? 0xffffff : (act ? act.v.color : L.nom.color), NS.opacity));
       m.position.copy(nomPis[i]);
       m.userData.pi = i;
       groups.pts.add(m);
+      if (NS.label) {
+        extraLabels.push({ p: nomPis[i].clone(), txt: i === 0 ? 'P0' : (i === nomPis.length - 1 ? 'PE' : 'PI' + i),
+                           color: act ? act.v.color : L.nom.color });
+      }
     }
     for (const e of shown) {
-      if (e === act) continue;
+      if (e === act || !NS.show) continue;
       for (const q of e.pis) {
-        const m = new Mesh(sph, new MeshBasicMaterial({ color: e.v.color }));
+        const m = new Mesh(nat, ptMat(e.v.color, NS.opacity));
         m.position.copy(q); m.scale.setScalar(.6);
         groups.pts.add(m);
       }

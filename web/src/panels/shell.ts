@@ -5,7 +5,7 @@
    ========================================================================= */
 import { T, LANG, LANGS } from '../i18n.ts';
 import { ST, V, REF } from '../state.ts';
-import { $, MODES, TAB_GROUPS, fx, esc } from './fmt.ts';
+import { $, MODES, TAB_GROUPS, SUB_LABEL, fx, esc } from './fmt.ts';
 import type { I18nKey } from './fmt.ts';
 import type { Mode } from '../types.ts';
 
@@ -122,7 +122,7 @@ export function renderShell(): void {
       return `<button data-t="${on ? ST.tab : ts[0]}" class="${on ? 'on' : ''}">${T(lab as I18nKey)}</button>`;
     }).join('') + (cur && cur[1].length > 1
       ? `<span class="subtabs">${cur[1].map(t =>
-          `<button data-t="${t}" class="${ST.tab === t ? 'on' : ''}">${T(t as I18nKey)}</button>`).join('')}</span>`
+          `<button data-t="${t}" class="${ST.tab === t ? 'on' : ''}">${T((SUB_LABEL[t] || t) as I18nKey)}</button>`).join('')}</span>`
       : '');
   }
 }

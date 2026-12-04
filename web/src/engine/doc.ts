@@ -34,6 +34,7 @@ import { PLACE_DEFAULT } from './fitting.ts';
 import { normDatum } from './datums.ts';
 import type { Datum } from './datums.ts';
 import { safeColor } from '../safe.ts';
+import { normPtStyle } from './ptstyle.ts';
 
 export const SCHEMA = 'barcomp/2.6';
 /** Esquemas anteriores, cada uno con su cinemática. Se convierten al abrirlos.
@@ -150,7 +151,7 @@ export type ToDocExtra = {
   mach?: MachineFmt;
   /** el plano del documento (internos del CAD y nombres). Ver Plan */
   plan?: Plan;
-  ui?: { theme?: UiPrefs['theme']; lang?: UiPrefs['lang']; mode?: UiPrefs['mode'] };
+  ui?: { theme?: UiPrefs['theme']; lang?: UiPrefs['lang']; mode?: UiPrefs['mode']; ptStyle?: UiPrefs['ptStyle'] };
 };
 
 export function toDoc(
@@ -265,6 +266,7 @@ export function toDoc(
       /* el modo de trabajo viaja igual que el tema: es cómo estaba puesta la
          pantalla, no un dato de la pieza */
       mode: (extra.ui && extra.ui.mode) || 'model',
+      ptStyle: normPtStyle(extra.ui && extra.ui.ptStyle),
     },
   };
 }
@@ -559,6 +561,7 @@ export function fromDoc(d: DocIn): LoadedDoc {
     plan: normPlan(d.plan),
     /* null = el archivo no dijo nada: no se pisa la preferencia actual */
     ui: d.ui ? { theme: d.ui.theme || null, lang: d.ui.lang || null,
-                 mode: d.ui.mode || null } : null,
+                 mode: d.ui.mode || null,
+                 ptStyle: d.ui.ptStyle ? normPtStyle(d.ui.ptStyle) : null } : null,
   };
 }

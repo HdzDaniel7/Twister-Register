@@ -343,12 +343,21 @@ export type Tweak = {
   feed: number;
 };
 
+/** Forma del marcador de un punto en el 3D. */
+export type PtShape = 'sphere' | 'cube' | 'octa' | 'cross' | 'ring';
+/** Estilo de los puntos en pantalla (diámetro en mm). Va en `ui`, no en el deshacer. */
+export type PtStyle = {
+  nat: { shape: PtShape; size: number; show: boolean; label: boolean; opacity: number };
+  ref: { shape: PtShape; size: number; color: string; label: boolean; opacity: number };
+};
+
 /** Tema e idioma. Sin localStorage, viajan en el JSON. */
 export type UiPrefs = {
   theme: 'system' | 'light' | 'dark';
   lang: 'es' | 'en' | 'de';
   /** modo de trabajo; opcional, un archivo sin él abre en Modelar */
   mode?: Mode;
+  ptStyle?: PtStyle;
 };
 
 /** Los tres trabajos del programa. No son pestañas de una tabla: cada uno se
@@ -474,5 +483,5 @@ export type LoadedDoc = {
   /** el plano, saneado; vacío si el archivo no lo traía */
   plan: Plan;
   /** null = el archivo no dijo nada: no se pisa la preferencia actual */
-  ui: { theme: string | null; lang: string | null; mode: string | null } | null;
+  ui: { theme: string | null; lang: string | null; mode: string | null; ptStyle: PtStyle | null } | null;
 };

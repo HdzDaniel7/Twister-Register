@@ -681,6 +681,11 @@ export function action(a: string): void {
       renderLeft(); rebuildScene(); fitView(); renderRight();
       return;
 
+    case 'psapply': {
+      /* todas las cotas al color de referencia: es del documento y el clic se apila */
+      for (const mk of ST.marks) mk.color = ST.ptStyle.ref.color;
+      renderRight(); rebuildScene(); return;
+    }
     case 'addmark': {
       /* Nace sobre el doblez seleccionado: es donde uno quiere acotar. Y sobre
          la barra contra la que luego se va a medir, que es la misma lista que

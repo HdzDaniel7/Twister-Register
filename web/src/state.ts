@@ -53,6 +53,7 @@ export const ST: State = {
   hist: { undo: 0, redo: 0 },
   /* 'system' | 'light' | 'dark'. Sin localStorage: viaja en el JSON. */
   theme: 'system',
+  ptStyle: E.ptStyleDefault(),
   /* colocación: dónde y en qué ángulo se para la pieza. Solo presentación. */
   place: { ...E.PLACE_DEFAULT },
   /* en qué marco se teclean la colocación, las cotas y los puntos de medición:
@@ -338,7 +339,7 @@ export function addMark(x = 0, y = 0, z = 0, name?: string): Mark {
   const m: Mark = {
     id: `mk${markSeq}`,
     name: name || `P${ST.marks.length + 1}`,
-    color: MARK_COLORS[ST.marks.length % MARK_COLORS.length],
+    color: ST.ptStyle.ref.color,
     visible: true, x: +x || 0, y: +y || 0, z: +z || 0,
   };
   ST.marks.push(m);

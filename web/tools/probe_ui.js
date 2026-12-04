@@ -5673,6 +5673,20 @@ step('menús: Modelar enseña 5 grupos, y Sujeción/Máquina abren su selector c
   if (!q('#tabs > button.on') || q('#tabs > button.on').dataset.t !== 'lims') throw new Error('el grupo no queda marcado');
   q('#tabs [data-t="model"]').click();
 });
+step('Diseño: dos sub-pestañas y cambiar la forma de los puntos reconstruye sin fallar', () => {
+  q('[data-md="model"]').click();
+  q('#tabs > [data-t="section"]').click();
+  const sub = [...document.querySelectorAll('#tabs .subtabs button')].map(b => b.dataset.t);
+  if (sub.join(',') !== 'section,ptstyle') throw new Error('selector: ' + sub.join(','));
+  q('#tabs .subtabs [data-t="ptstyle"]').click();
+  if (!q('#panes [data-ps="nat.shape"]')) throw new Error('no está el selector de forma');
+  for (const f of ['cube', 'cross', 'ring', 'octa', 'sphere']) {
+    const sel = q('#panes [data-ps="nat.shape"]');
+    sel.value = f; sel.dispatchEvent(new Event('change', { bubbles: true }));
+    if (BC().ST.ptStyle.nat.shape !== f) throw new Error('no guardó ' + f);
+  }
+  q('#tabs [data-t="model"]').click();
+});
 step('menús: coincidencia y colocación viven juntas en Referencia y ya no en Modelos ni en Vista', () => {
   drawer('ref');
   if (!document.querySelector('#lf input[data-an="pivot"]') || !document.querySelector('#lf select[data-plp]')) throw new Error('falta algo en Referencia');

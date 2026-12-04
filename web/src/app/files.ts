@@ -30,7 +30,7 @@ function resetDrafts(): void {
 
 export function saveJson(): void {
   /* El mismo documento que guarda el deshacer, más la pantalla: ver currentDoc(). */
-  const doc = currentDoc({ theme: ST.theme, lang: LANG.cur, mode: ST.mode });
+  const doc = currentDoc({ theme: ST.theme, lang: LANG.cur, mode: ST.mode, ptStyle: ST.ptStyle });
   download(safeName(ST.model!.name) + '.json', JSON.stringify(doc, null, 1));
   /* A partir de aquí el trabajo está en disco: el aviso al cerrar deja de
      saltar hasta que se vuelva a tocar algo. */
@@ -51,6 +51,7 @@ export function openJson(): void {
       if (d.ui) {
         if (d.ui.lang) setLang(d.ui.lang);
         if (d.ui.theme) useTheme(d.ui.theme);
+        if (d.ui.ptStyle) ST.ptStyle = d.ui.ptStyle;
         if (d.ui.mode === 'model' || d.ui.mode === 'meas' || d.ui.mode === 'comp') {
           ST.mode = d.ui.mode;
         }

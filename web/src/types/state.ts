@@ -5,7 +5,7 @@
 import type { Bend, Model, Variant, AnchorMode, DatumMode } from './model.ts';
 import type { Comp, Lims, Load, Mat, Proc, Restraint } from './process.ts';
 import type { MachineFmt } from '../engine/machine.ts';
-import type { Dataset, Place, Frame, Mark, Pedestal, Pin, Tweak, Mode, Plan } from './doc.ts';
+import type { Dataset, Place, Frame, Mark, Pedestal, Pin, Tweak, Mode, Plan, PtStyle } from './doc.ts';
 import type { Settled } from '../engine/load.ts';
 import type { Datum } from '../engine/datums.ts';
 
@@ -98,6 +98,8 @@ export type State = {
   pred: Model | null;
   /** 'system' | 'light' | 'dark'. Sin localStorage: viaja en el JSON */
   theme: 'system' | 'light' | 'dark';
+  /** forma/tamaño/rótulo de los puntos en el 3D. De pantalla: viaja en `ui`, sin deshacer */
+  ptStyle: PtStyle;
   /** colocación: dónde y en qué ángulo se para la pieza. Solo presentación */
   place: Place;
   /** en qué marco se leen las cotas (`marks`): 'world' = taller, 'base' = base girada por la colocación */

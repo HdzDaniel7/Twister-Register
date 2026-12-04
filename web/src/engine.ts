@@ -27,6 +27,7 @@ export * from './engine/ptfit.ts';
 export * from './engine/datums.ts';
 export * from './engine/expr.ts';
 export * from './engine/doc.ts';
+export * from './engine/ptstyle.ts';
 export * from './engine/csv.ts';
 export * from './engine/path.ts';
 export * from './engine/section.ts';

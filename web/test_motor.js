@@ -1603,6 +1603,26 @@ ok('un modelo de 1 doblez funciona',
   ok('un archivo sin colocación ni cotas abre igual que siempre',
      !E.isPlaced(viejo.place) && viejo.marks.length === 0 && viejo.tweak.length === 0);
   ok('un archivo sin `ui` no dice nada del tema ni del idioma', viejo.ui === null);
+  /* estilo de los puntos: va en `ui`, se sanea y cae a los valores de fábrica */
+  const PD = E.ptStyleDefault();
+  ok('ptStyle de fábrica = el dibujo de siempre',
+     PD.nat.shape === 'sphere' && PD.nat.size === 12 && PD.ref.shape === 'octa' && PD.ref.size === 18);
+  ok('ui sin ptStyle sale con los valores de fábrica',
+     JSON.stringify(doc.ui.ptStyle) === JSON.stringify(PD) && rt.ui.ptStyle.nat.size === 12);
+  {
+    const ps = { nat: { shape: 'cube', size: 20, show: false, label: true, opacity: .5 },
+                 ref: { shape: 'ring', size: 9, color: '#112233', label: false, opacity: 1 } };
+    const d2 = E.toDoc(M, M.bends, { ...E.COMP_DEFAULT }, { ...E.PROC_DEFAULT }, [], [V, W], 'v1', 'end',
+                       { ...extra, ui: { theme: 'light', lang: 'en', ptStyle: ps } });
+    const r2 = E.fromDoc(JSON.parse(JSON.stringify(d2)));
+    ok('ptStyle va y vuelve por el JSON', JSON.stringify(r2.ui.ptStyle) === JSON.stringify(ps));
+    d2.ui.ptStyle = { nat: { shape: 'dodeca', size: 9999, opacity: 0, show: 0 },
+                      ref: { shape: 'x', size: -3, color: 'url(x)', opacity: 7 } };
+    const s2 = E.fromDoc(JSON.parse(JSON.stringify(d2))).ui.ptStyle;
+    ok('ptStyle se sanea: forma, tamaño, opacidad y color',
+       s2.nat.shape === 'sphere' && s2.nat.size === 200 && s2.nat.opacity === .1 && s2.nat.show === false &&
+       s2.ref.shape === 'octa' && s2.ref.size === 1 && s2.ref.opacity === 1 && s2.ref.color === PD.ref.color);
+  }
 
   /* EL RUMBO DE LA CUNA Y LOS ARCHIVOS ANTERIORES (barcomp/2.5, 2026-09-21).
      `yaw` nace con el 2.5. Un archivo anterior NO lo trae, y antes de que
