@@ -23,8 +23,8 @@ import { groups, cssVar, devThreeColor, ghost, solidMat, extraLabels, sharedGeom
 import { barGeometry } from './geometry.ts';
 import { ptVisible, ptResult, ptSceneMatrix, ptToScene, ptResultMatrix } from '../ptstate.ts';
 import { proxVisible, proxResult, proxUI } from '../proxstate.ts';
-import type { SceneCtx } from './types.ts';
-import type { Model } from '../types.ts';
+import type { SceneCtx, DevFn } from './types.ts';
+import type { Model, Dataset } from '../types.ts';
 import type { PtShape } from '../types.ts';
 
 /* --- rejilla y pedestales: van en `world`, que la colocación no toca ---
@@ -237,7 +237,22 @@ export function layerActive(ctx: SceneCtx): void {
   const sujeta = refHeldOn() && held.length > 0;
   if (act && (L.nom.on || !sujeta)) {
     const c = new Color(act.v.color);
-    const g = barGeometry(act.path, act.m.section, () => [c.r * .55, c.g * .55, c.b * .55]);
+    /* Con «Pieza: con pandeo» y «Color: desviación», la sólida es la pandeada y
+       el mapa de calor dice cuánto se separa, punto a punto, de la RECTA de
+       diseño colocada igual (misma abscisa del material). Sin pandeo, el color
+       de siempre. */
+    let fill: DevFn = () => [c.r * .55, c.g * .55, c.b * .55];
+    if (ST.view.cmode === 'dev' && E.modelBow(act.m)) {
+      const recta = E.straightModel(act.m);
+      const A0 = E.anchorTransform(recta, refModelFree(), ST.anchor, pivotK(), ST.datums);
+      const S0 = E.buildPath(recta).samples, tol = act.m.tol.point;
+      fill = q => {
+        const d = q.p.clone().applyMatrix4(act.A).distanceTo(E.pathAt(S0, q.s).applyMatrix4(A0));
+        const k = devThreeColor(d, tol);
+        return [k.r, k.g, k.b];
+      };
+    }
+    const g = barGeometry(act.path, act.m.section, fill);
     if (hasMeas || sujeta) {
       /* con una pieza medida encima el activo pasa a alambrado: dos sólidos
          translúcidos superpuestos se leen sucios. Y con la sujeta en pantalla
@@ -275,6 +290,13 @@ export function layerVariants(ctx: SceneCtx): void {
 }
 
 /* --- barras medidas --------------------------------------------------- */
+/* Lo que la ESCENA compara de una pieza medida: con «Pieza: con pandeo», contra
+   la pandeada (`devBow`, ver computeDev); si no, contra el diseño (`dev`). La
+   tabla, el informe y la compensación leen `dev` siempre. */
+const scenePis = (ds: Dataset) => (ds.devBow ? ds.devBow.pis : ds.pis);
+const scenePoint = (ds: Dataset): number[] | null =>
+  (ds.devBow ? ds.devBow.point : ds.dev ? ds.dev.point : null);
+
 export function layerMeasured(ctx: SceneCtx): void {
   const { M, Axf, L } = ctx;
   if (L.meas.on) {
@@ -282,9 +304,10 @@ export function layerMeasured(ctx: SceneCtx): void {
       if (!ds.visible) continue;
       const p2 = E.buildPath(ds.model);
       const base = new Color(ds.color);
+      const pt = scenePoint(ds);
       const g = barGeometry(p2, M.section, q => {
-        if (ST.view.cmode === 'dev' && ds.dev) {
-          const c = devThreeColor(E.devAt(ds.dev.point, q.s, p2.total), M.tol.point);
+        if (ST.view.cmode === 'dev' && pt) {
+          const c = devThreeColor(E.devAt(pt, q.s, p2.total), M.tol.point);
           return [c.r, c.g, c.b];
         }
         return [base.r * .8, base.g * .8, base.b * .8];
@@ -487,9 +510,10 @@ export function layerPoints(ctx: SceneCtx): void {
     }
     for (const ds of ST.datasets) {
       if (!ds.visible) continue;
-      const Q = E.applyMat(Axf, ds.pis);
+      const Q = E.applyMat(Axf, scenePis(ds));
+      const pt = scenePoint(ds);
       for (let i = 0; i < Q.length; i++) {
-        const dv = ds.dev ? ds.dev.point[i] : 0;
+        const dv = pt ? pt[i] ?? 0 : 0;
         const m = new Mesh(sph, new MeshBasicMaterial({
           color: ST.view.cmode === 'dev' ? devThreeColor(dv, M.tol.point) : new Color(ds.color),
         }));
@@ -513,7 +537,7 @@ export function layerDev(ctx: SceneCtx): void {
     const pos = [], col = [];
     for (const ds of ST.datasets) {
       if (!ds.visible) continue;
-      const Q = E.applyMat(Axf, ds.pis);
+      const Q = E.applyMat(Axf, scenePis(ds));
       for (let i = 0; i < Math.min(Q.length, nomPis.length); i++) {
         const a = nomPis[i], d = Q[i].clone().sub(a);
         const largo = Math.min(d.length() * ST.view.exag, tope);
@@ -805,15 +829,15 @@ export function layerBow(ctx: SceneCtx): void {
     const sm: Model = pieceBowed ? recta : { ...recta, _bow: items };
     const path = pieceBowed ? E.buildPath(recta) : bowedPath(recta, items);
     const AS = anchorOf(sm);
-    const c = new Color(e.v.color).lerp(new Color('#ffffff'), .35);
-    const g = barGeometry(path, M.section, () => [c.r, c.g, c.b]);
-    const mat = new MeshStandardMaterial({
-      vertexColors: true, roughness: .55, metalness: .1,
-      transparent: true, opacity: .4, depthWrite: false,
-    });
-    const m = new Mesh(g, mat);
-    m.applyMatrix4(AS);
-    groups.bow.add(m);
+    /* ALAMBRE, como toda barra de referencia en esta escena: una sombra
+       translúcida casi encima de la sólida se mezclaba con ella y la sólida se
+       veía transparente. Va en el color de la variante, aclarado. */
+    const c = '#' + new Color(e.v.color).lerp(new Color('#ffffff'), .35).getHexString();
+    const g = barGeometry(path, M.section, null);
+    const w = ghost(g, c, .75);
+    w.applyMatrix4(AS);
+    groups.bow.add(w);
+    g.dispose();
 
     /* los bordes de la banda de incertidumbre, colocados igual que su barra */
     const k = (prof.spread || 0) / 100;

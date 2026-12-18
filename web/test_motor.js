@@ -26,7 +26,7 @@ import { ST, loadModel, syncModel, syncTweak, addMark, addPedestal,
          setReportUse, renameReport, removeReport, reportSummary,
          syncPlan, addDatum, setDatum, seedDatums321,
          pivotWorld, setPlaceAbs, repivot, trackPivot, shownPis, marksPis,
-         setPlaceIn, setPlaceAngle, pivotShown, frameMatrix, placeMatrix as placeMatrixS, shownBowPath } from './src/state.ts';
+         setPlaceIn, setPlaceAngle, pivotShown, frameMatrix, placeMatrix as placeMatrixS, shownBowPath, addDataset } from './src/state.ts';
 import { ptUI, ptResult, ptSceneMatrix, setPtMeas, setPtEditTyped, ptEditTyped } from './src/ptstate.ts';
 import * as H from './src/app/history.ts';
 import { shopShow, shopRead, shopShowXyz, shopAxisLabel, axisLabel,
@@ -6018,6 +6018,19 @@ console.log('\n— pandeo del material (engine/bow.ts, bowcurve.ts) —');
   ST.bow.piece = false;
   ok('  y al volver a la recta reusa la solución recta (caché por pandeo)', heldResult() === hR);
   ST.restraint.on = on0; ST.pins = [];
+
+  /* el mapa de calor de una pieza medida: contra la pandeada con el interruptor */
+  const nd0 = ST.datasets.length;
+  const dsx = addDataset(E.effectiveModel(ST.variants[0]), 'igual al diseño', 'test');
+  recomputeAll();
+  ok('pieza medida igual al diseño: con «recta», sin devBow y dev = 0',
+     dsx.devBow === null && Math.max(...dsx.dev.point) < 1e-9);
+  ST.bow.piece = true; recomputeAll();
+  ok('  con «con pandeo»: devBow la compara contra la pandeada (se separa) y dev NO cambia',
+     !!dsx.devBow && Math.max(...dsx.devBow.point) > 0.1 && Math.max(...dsx.dev.point) < 1e-9,
+     `máx contra pandeada ${Math.max(...dsx.devBow.point).toFixed(2)} mm`);
+  ST.bow.piece = false; recomputeAll();
+  ST.datasets.splice(nd0);
   ST.bow.on = false;
   ok('shownBowPath: apagado → null', shownBowPath(vid) === null);
   ST.bow = saved;

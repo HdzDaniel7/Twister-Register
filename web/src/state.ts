@@ -937,6 +937,18 @@ export function computeDev(ds: Dataset): Dataset {
   } else ref = nominalModel();
   ds.dev = E.deviations(ref, ds.model, ST.datum, pivotK());
   ds.pis = ds.dev.pis;
+  /* Con «Pieza: con pandeo», la escena compara contra la PANDEADA: el mismo
+     diseño con el lote del tablero de la pieza (o de la activa, si es nube).
+     Solo colores y vectores: `dev` no se toca. */
+  ds.devBow = null;
+  if (ST.bow.on && ST.bow.piece) {
+    const vid = ds.method === 'angles' && ds.board ? ds.board.vid : (V() ? V().id : '');
+    const items = E.bowItemsOf(E.bowProfileOf(ST.bow, vid));
+    if (items) {
+      const d = E.deviations({ ...ref, _bow: items }, ds.model, ST.datum, pivotK());
+      ds.devBow = { point: d.point, pis: d.pis };
+    }
+  }
   return ds;
 }
 /** La pieza de DISEÑO del tablero de una pieza por ángulos: la base de la
