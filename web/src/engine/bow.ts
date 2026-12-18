@@ -19,13 +19,14 @@ import { Vector3 } from 'three';
 import type { Model, PathSample, BowItem, BowProfile, BowState, BowDir, BowShape } from '../types.ts';
 import { buildPath, bendStations, developedLength, PATH_SEG } from './kinematics.ts';
 import { bowCurv, BOW_STEP } from './bowcurve.ts';
+import { pathAt } from './pathfit.ts';
 
 export const BOW_DIRS: BowDir[] = ['T', 'W'];
 export const BOW_SHAPES: BowShape[] = ['arc', 's', 'bump'];
 /** ± % de incertidumbre con que nace un perfil: la regla es aproximada */
 export const BOW_SPREAD_DEFAULT = 30;
 
-export const bowStateDefault = (): BowState => ({ on: true, profiles: [], link: {} });
+export const bowStateDefault = (): BowState => ({ on: true, piece: false, profiles: [], link: {} });
 
 export const newBowItem = (o: Partial<BowItem> = {}): BowItem =>
   normBowItem({ dir: 'T', shape: 'arc', at: 0, len: 1000, dev: 1, ...o });
@@ -75,7 +76,7 @@ export function normBow(raw: unknown): BowState {
   const lr = (r.link && typeof r.link === 'object' ? r.link : {}) as Record<string, unknown>;
   for (const [vid, pid] of Object.entries(lr))
     if (typeof pid === 'string' && seen.has(pid)) link[vid] = pid;
-  return { on: r.on === undefined ? true : !!r.on, profiles, link };
+  return { on: r.on === undefined ? true : !!r.on, piece: !!r.piece, profiles, link };
 }
 
 /** Lo que se escribe en el JSON: nada si no hay perfiles, para que un documento
@@ -145,16 +146,8 @@ export function bowSagOf(items: BowItem[], length: number, f = 1): { T: number; 
 
 /* -------------------------------------------------------- pieza doblada */
 
-/** Punto de una trayectoria en la abscisa `s`, interpolado. */
-export function pathAt(S: PathSample[], s: number): Vector3 {
-  if (!S.length) return new Vector3();
-  if (s <= S[0].s) return S[0].p.clone();
-  let lo = 0, hi = S.length - 1;
-  if (s >= S[hi].s) return S[hi].p.clone();
-  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m].s <= s) lo = m; else hi = m; }
-  const a = S[lo], b = S[hi], u = b.s > a.s ? (s - a.s) / (b.s - a.s) : 0;
-  return a.p.clone().lerp(b.p, u);
-}
+/** Punto de una trayectoria en una abscisa: vive en pathfit.ts (sin ciclos). */
+export { pathAt } from './pathfit.ts';
 
 export type BowDelta = { s: number; d: Vector3; mag: number };
 export type BowEffect = {
@@ -170,7 +163,8 @@ export type BowEffect = {
  *  En el marco del MODELO (cabo inicial en el origen, eje x de la barra), mm.
  *  La pieza de diseño es la referencia: Δ = con pandeo − sin pandeo. */
 export function bowEffect(model: Model, items: BowItem[] | null): BowEffect {
-  const nom = buildPath(model, PATH_SEG).samples;
+  /* null explícito: la de DISEÑO aunque el modelo traiga pandeo transitorio */
+  const nom = buildPath(model, PATH_SEG, null).samples;
   const bw = items && items.length ? buildPath(model, PATH_SEG, items).samples : nom;
   const at = (s: number): BowDelta => {
     const d = pathAt(bw, s).sub(pathAt(nom, s));

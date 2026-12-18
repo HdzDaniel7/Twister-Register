@@ -16,7 +16,7 @@
 import * as E from '../engine.ts';
 import { T } from '../i18n.ts';
 import type { AngleSummary, Model, Variant } from '../types.ts';
-import { ST, V, activeDataset, angleSummary, reportSummary, reportsOf, usedReports, syncPlan, nominalModel, angComp } from '../state.ts';
+import { ST, V, activeDataset, angleSummary, reportSummary, reportsOf, usedReports, syncPlan, nominalModel, angComp, boardModel } from '../state.ts';
 import { fx, esc, cls, sgn } from './fmt.ts';
 import type { I18nKey } from './fmt.ts';
 
@@ -27,9 +27,54 @@ import type { I18nKey } from './fmt.ts';
 export const angUI: {
   method: string; draft: (number | null)[]; name: string; rep: number; note: string;
   inMode: 'abs' | 'adj'; out: 'piece' | 'board'; brd: string; as: 'ds' | 'model';
+  /** abierto el bloque «¿Lo explica el pandeo?» */
+  bow: boolean;
 } = {
   method: 'cloud', draft: [], name: '', rep: -1, note: '', inMode: 'abs', out: 'piece', brd: '', as: 'ds',
+  bow: false,
 };
+
+/** «¿LO EXPLICA EL PANDEO?»: la desviación que se mira contra la que el lote
+ *  de pandeo ligado al TABLERO con que se dobló finge en el escáner. Lee, no
+ *  escribe: no toca ST ni gasta deshacer. Ver bowExplain() en engine/bowscan.ts. */
+function bowBlock(M: Model, S: AngleSummary): string {
+  const ds = angleDs();
+  const vid = ds && ds.board ? ds.board.vid : draftBoard().id;
+  const bname = ds && ds.board ? ds.board.name : draftBoard().name;
+  const pid = ST.bow.link[vid];
+  const prof = pid ? ST.bow.profiles.find(p => p.id === pid) : undefined;
+  const hint = (k: I18nKey, c = ''): string =>
+    `<div class="hintline ${c}">${T(k).replace('{b}', `<b>${esc(bname)}</b>`)}</div>`;
+  if (!prof || !E.bowItemsOf(prof)) return hint('angBowNoLink', 'v-warn');
+  if (!ST.bow.on) return hint('angBowOff', 'v-warn');
+  const B = ds ? boardModel(ds) : (draftBoard() === V() ? M : E.effectiveModel(draftBoard()));
+  const band = E.bowScanBand(B, prof);
+  if (!band) return hint('angBowNoLink', 'v-warn');
+  const tol = M.tol.angle;
+  const X = E.bowExplain(S.rows.map(r => r.dev), band, tol);
+  const vk: Record<E.BowVerdict, [I18nKey, string]> = {
+    none: ['angBowNone', 'v-dim'], ok: ['angBowOk', 'v-ok'], yes: ['angBowYes', 'v-ok'],
+    partly: ['angBowPartly', 'v-warn'], no: ['angBowNo', 'v-bad'],
+  };
+  const [vkey, vc] = vk[X.verdict];
+  const pct = Math.round(X.explained * 100);
+  const rows = X.rows.map(r => `<tr><td>${esc(ST.plan.names[r.i] || 'B' + (r.i + 1))}</td>
+    <td class="${r.meas === null ? 'v-dim' : cls(r.meas, tol)}">${r.meas === null ? '—' : sgn(r.meas, 2)}</td>
+    <td class="${r.inBand ? 'v-ok' : ''}">${r.pred === null ? '—' : sgn(r.pred, 2)}${r.lo === null || r.hi === null ? ''
+      : ` <span class="u">[${sgn(r.lo, 2)} … ${sgn(r.hi, 2)}]</span>`}</td>
+    <td class="${r.resid === null ? 'v-dim' : cls(r.resid, tol)}">${r.resid === null ? '—' : sgn(r.resid, 2)}</td></tr>`).join('');
+  return `<div class="hintline">${T('angBowProf')}: <b>${esc(prof.name)}</b> · ${esc(bname)}</div>
+    <div class="hintline ${vc}" role="status"><b>${T(vkey)}</b></div>
+    <div class="stats">
+      <div class="stat"><div class="k">${T('angBowExpl')}</div><div class="v ${X.n ? vc : ''}">${X.n ? pct + '<span class="u">%</span>' : '—'}</div></div>
+      <div class="stat"><div class="k">${T('angBowRmsMeas')}</div><div class="v">${fx(X.rmsMeas, 3)}<span class="u">°</span></div></div>
+      <div class="stat"><div class="k">${T('angBowRmsResid')}</div><div class="v ${X.n ? cls(X.rmsResid, tol) : ''}">${fx(X.rmsResid, 3)}<span class="u">°</span></div></div>
+    </div>
+    <div class="tw mt6"><table class="angbow"><thead><tr><th scope="col">${T('nBend')}</th>
+      <th scope="col">${T('angBowColMeas')}</th><th scope="col">${T('angBowColPred')}</th>
+      <th scope="col">${T('angBowColResid')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="hintline">${T('angBowNote')}</div>`;
+}
 
 /** El TABLERO DECLARADO del borrador (sin pieza todavía): el modelo de Modelar
  *  que el usuario dice que lleva los valores de tablero. Por defecto, o si el
@@ -313,6 +358,9 @@ export function angPane(M: Model): string {
       ${stat(T('statOut'), `${S.n ? S.out : '—'}<span class="u">/${S.n}</span>`, S.n ? (S.out ? 'v-bad' : 'v-ok') : '')}
       ${stat(T('angN'), `${S.n}<span class="u">/${S.rows.length}</span>`)}
     </div>
+    <div class="row mt6"><button class="btn sm grow" data-a="angbow" aria-expanded="${angUI.bow}"
+      title="${esc(T('angBowTip'))}">${T('angBow')}</button></div>
+    ${angUI.bow ? `<div class="angbowbox">${bowBlock(M, S)}</div>` : ''}
     <div class="eyebrow" style="padding-left:0">${T('angChart')}</div>
     ${angleChart(S.rows, tol, APP_PAL)}
   </div></div>`;

@@ -6,7 +6,7 @@
    ========================================================================= */
 import { Matrix4 } from 'three';
 import * as E from '../engine.ts';
-import { ST, pivotK, refModel, refModelFree, placeMatrix, heldOfVariant, heldOn, refHeldOn, settleLocal, frameMatrix } from '../state.ts';
+import { ST, pivotK, refModel, refModelFree, placeMatrix, heldOfVariant, heldOn, refHeldOn, settleLocal, frameMatrix, physModel } from '../state.ts';
 import { groups, root, hostMarks, clearGroup, clearLabels, markDirty, fault } from './stage.ts';
 import {
   layerGrid, layerFixtures, layerPins, layerActive, layerVariants, layerMeasured,
@@ -43,7 +43,8 @@ export function rebuildScene(): void {
   const shown: ShownEntry[] = [];
   for (const v of ST.variants) {
     if (!v.visible) continue;
-    const vm = E.effectiveModel(v);
+    /* la pieza FÍSICA: con «Pieza: con pandeo», la pandeada (ver physModel) */
+    const vm = physModel(v);
     const A = E.anchorTransform(vm, refModelFree(), anchor, pivotK(), ST.datums);
     shown.push({ v, m: vm, A, path: E.buildPath(vm), pis: E.applyMat(A, E.fk(vm).pis) });
   }

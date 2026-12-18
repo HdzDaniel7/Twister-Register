@@ -5959,27 +5959,95 @@ console.log('\n— pandeo del material (engine/bow.ts, bowcurve.ts) —');
   const sZ = E.bowScan(Z, [E.newBowItem({ shape: 's', dir: 'W', at: mid[0], len: mid[1] - mid[0], dev: 1 })]);
   ok('bowScan: una S de canto en la pierna del medio aparece como giro (ángulo doble)',
      Math.abs(sZ.rows[0].dRot) > 0.05, `Δgiro ${sZ.rows[0].dRot.toFixed(3)}°`);
+
+  /* ---- ¿lo explica el pandeo? (bowExplain) ---- */
+  const pL = { id: 'b1', name: 'L', spread: 30, items: itT };
+  const bandL = E.bowScanBand(Lm, pL);
+  const pr = bandL.mid.rows[0].dInt;
+  const xy = E.bowExplain([pr], bandL, 0.3);
+  ok('bowExplain: medido = lo que finge el pandeo → «sí», 100 % y resto 0',
+     xy.verdict === 'yes' && near(xy.explained, 1, 1e-9) && Math.abs(xy.rows[0].resid) < 1e-12 && xy.rows[0].inBand);
+  const xn = E.bowExplain([-pr], bandL, 0.3);
+  ok('bowExplain: medido con el signo contrario → «no» y 0 % explicado',
+     xn.verdict === 'no' && xn.explained === 0 && near(xn.rows[0].resid, -2 * pr, 1e-12));
+  ok('bowExplain: en tolerancia → «ok» (nada que explicar)', E.bowExplain([0.1], bandL, 0.3).verdict === 'ok');
+  const xm = E.bowExplain([pr + 1], bandL, 0.3);
+  ok('bowExplain: pandeo + 1° de máquina → el resto es el grado de máquina',
+     near(xm.rows[0].resid, 1, 1e-12) && xm.verdict !== 'yes', `${xm.verdict} ${Math.round(xm.explained * 100)}%`);
+  ok('bowExplain: sin lecturas → «none»', E.bowExplain([null], bandL, 0.3).verdict === 'none');
+  ok('bowScanBand: la banda ordena el Δ interno (baja < media < alta en magnitud)',
+     Math.abs(bandL.lo.rows[0].dInt) < Math.abs(pr) && Math.abs(pr) < Math.abs(bandL.hi.rows[0].dInt));
 }
 
-/* pieza pandeada en la escena: helper de estado */
+/* pieza pandeada: sombra y SUSTITUCIÓN («Pieza: con pandeo») */
 {
+  const near = (a, b, t) => Math.abs(a - b) <= t;
   loadModel(E.demoModel());
   const vid = ST.variants[0].id, saved = ST.bow;
   ST.bow = E.bowStateDefault();
   ok('shownBowPath: sin perfil → null', shownBowPath(vid) === null);
   const pf = { id: 'b1', name: 'L', spread: 30, items: [E.newBowItem({ at: 0, len: 0, dev: 2 })] };
-  ST.bow = { on: true, profiles: [pf], link: { [vid]: 'b1' } };
-  const bp = shownBowPath(vid), dp = shownPath();
-  /* alineada por mejor ajuste: el cabo inicial ya no coincide, pero la punta
-     queda mucho más cerca que con el cabo fijo */
-  const fixedTip = E.bowEffect(E.effectiveModel(ST.variants[0]), pf.items).tip.mag;
-  const alTip = bp ? bp[bp.length - 1].p.distanceTo(dp[dp.length - 1].p) : 0;
-  ok('shownBowPath: con perfil difiere de la de diseño y, alineada, la punta se mueve menos que con cabo fijo',
-     !!bp && alTip > 0.1 && alTip < fixedTip, `alineada ${alTip.toFixed(2)} · cabo fijo ${fixedTip.toFixed(2)} mm`);
+  ST.bow = { on: true, piece: false, profiles: [pf], link: { [vid]: 'b1' } };
+  const recta = shownPath();
+  const bp = shownBowPath(vid);
+  ok('shownBowPath: con perfil la sombra difiere de la recta en la punta',
+     !!bp && bp[bp.length - 1].p.distanceTo(recta[recta.length - 1].p) > 0.1);
+  /* el interruptor: la pieza física pasa a ser la pandeada, misma geometría */
+  ST.bow.piece = true;
+  const fis = shownPath();
+  const same = fis.length === bp.length && fis.every((q, i) => q.p.distanceTo(bp[i].p) < 1e-6);
+  ok('«Pieza: con pandeo»: shownPath() ES la pandeada, colocada igual que su sombra', same,
+     `${fis.length} vs ${bp.length} muestras`);
+  ok('«Pieza: con pandeo»: ST.model (el tablero) no lleva el pandeo', !('_bow' in ST.model));
+  const doc = H.currentDoc();
+  ok('«Pieza: con pandeo»: el documento no guarda `_bow` y sí el interruptor',
+     !JSON.stringify(doc).includes('_bow') && doc.bow.piece === true);
+  ST.bow.piece = false;
+  ok('«Pieza: recta»: shownPath() vuelve a la recta',
+     shownPath().every((q, i) => q.p.distanceTo(recta[i].p) < 1e-9));
+  /* el amarre sujeta la pieza FÍSICA: con «con pandeo», la pandeada */
+  seedPinsFor(4);
+  const on0 = ST.restraint.on;
+  ST.restraint.on = true;
+  const hR = heldResult();
+  ST.bow.piece = true;
+  const hB = heldResult();
+  ok('«Pieza: con pandeo»: los pines sujetan la pandeada (otra solución, con su `_bow`)',
+     hB !== hR && !!E.modelBow(hB.model) && !E.modelBow(hR.model)
+     && E.buildPath(hB.model).samples.at(-1).p.distanceTo(E.buildPath(hR.model).samples.at(-1).p) > 0.01);
+  ST.bow.piece = false;
+  ok('  y al volver a la recta reusa la solución recta (caché por pandeo)', heldResult() === hR);
+  ST.restraint.on = on0; ST.pins = [];
   ST.bow.on = false;
   ok('shownBowPath: apagado → null', shownBowPath(vid) === null);
   ST.bow = saved;
-}
 
+  /* el motor: `_bow` transitorio en buildPath() y fk() */
+  const D = E.demoModel();
+  const it = [E.newBowItem({ dir: 'W', shape: 's', at: 100, len: 600, dev: 1.5 })];
+  const Db = { ...D, _bow: it };
+  ok('buildPath: `_bow` en el modelo = pasarlo como argumento; null explícito = recta',
+     JSON.stringify(E.buildPath(Db).samples) === JSON.stringify(E.buildPath(D, E.PATH_SEG, it).samples)
+     && JSON.stringify(E.buildPath(Db, E.PATH_SEG, null).samples) === JSON.stringify(E.buildPath(D).samples));
+  ok('modelBow: flechas a cero no cuentan como pandeo',
+     E.modelBow({ ...D, _bow: [E.newBowItem({ dev: 0 })] }) === null && E.modelBow(Db) === it);
+  /* con un pandeo despreciable, los PI aparentes caen sobre los de diseño */
+  const tiny = { ...D, _bow: [E.newBowItem({ at: 0, len: 0, dev: 1e-7 })] };
+  const f0 = E.fk(D), f1 = E.fk(tiny);
+  ok('fk pandeada: con flecha despreciable, PI y marcos = los de diseño',
+     f1.pis.every((p, i) => p.distanceTo(f0.pis[i]) < 1e-4)
+     && f1.frames.every((F, i) => F.elements.every((x, j) => near(x, f0.frames[i].elements[j], 1e-4))),
+     `máx ${Math.max(...f1.pis.map((p, i) => p.distanceTo(f0.pis[i]))).toExponential(2)} mm`);
+  /* una L con la pierna 1 pandeada: el PI aparente es el cruce de las rectas */
+  const Lm = E.normalizeModel({ name: 'L', section: { width: 40, thickness: 12, chamfer: 1, endLen: 20 },
+    tol: { angle: .3, rot: .5, feed: .5, point: 1 }, tail: 500,
+    bends: [{ feed: 500, rot: 0, angle: 90, radius: 30 }] });
+  const leg = E.legSpans(Lm)[0];
+  const fL = E.fk({ ...Lm, _bow: [E.newBowItem({ at: leg[0], len: leg[1] - leg[0], dev: 1 })] });
+  ok('fk pandeada: P0 sigue en el origen y el PI se mueve (menos que la flecha × 4)',
+     fL.pis[0].length() < 1e-12 && fL.pis[1].distanceTo(E.fk(Lm).pis[1]) > 0.05
+     && fL.pis[1].distanceTo(E.fk(Lm).pis[1]) < 4, `ΔPI ${fL.pis[1].distanceTo(E.fk(Lm).pis[1]).toFixed(3)} mm`);
+  ok('doc: el modelo con `_bow` se guarda recto', !('_bow' in E.toDoc(Db, null, null, null).model));
+}
 console.log(`\n${fails ? fails + ' PRUEBA(S) FALLARON' : 'todas las pruebas pasaron'}\n`);
 process.exit(fails ? 1 : 0);

@@ -86,7 +86,8 @@ import { Matrix4, Vector3 } from 'three';
 import type { Bend, Model, Orientation, RowLength, PathSample, BowItem } from '../types.ts';
 import { D2R, R2D, clamp, wrapTurn, wrap180, eye, trans, rotX, rotAxis, posOf, basisOf } from './math.ts';
 import { newBend, bendFrom } from './bend.ts';
-import { BOW_STEP, bowCurv, bowTouches, bowBreaks } from './bowcurve.ts';
+import { BOW_PATH_STEP, bowCurv, bowTouches, bowBreaks } from './bowcurve.ts';
+import { pathAt, sampleIdx, fitLine, closestMid } from './pathfit.ts';
 
 /* --------------------------------------------------------------- cinemática */
 /** Ángulo ABSOLUTO del eje de doblado en cada estación, en grados.
@@ -181,8 +182,86 @@ export function alignModelBranch(meas: Model, nom: Model): Model {
   return { ...meas, bends: alignBranch(meas.bends, nom.bends) };
 }
 
-/** Cinemática directa -> n+2 puntos PI y los marcos de cada doblez. */
+/** Los pandeos TRANSITORIOS de un modelo (`_bow`), o null. Los pone solo la
+ *  capa de estado para la pieza FÍSICA en pantalla (ver `physModel()` en
+ *  state.ts); nunca se guardan (doc.ts los quita). Con ellos, buildPath() y
+ *  fk() describen la barra pandeada sin que quien llame lo sepa: así el
+ *  fixture, los pines, la carga y la colocación la ven sin tocar sus cuentas. */
+export function modelBow(model: Model): BowItem[] | null {
+  const b = (model as { _bow?: unknown })._bow;
+  return Array.isArray(b) && b.some(it => it && +(it as BowItem).dev) ? b as BowItem[] : null;
+}
+
+/** El modelo sin su pandeo transitorio: la pieza de diseño. */
+export function straightModel(model: Model): Model {
+  if (!('_bow' in model)) return model;
+  const { _bow, ...rest } = model as Model & { _bow?: unknown };
+  void _bow;
+  return rest as Model;
+}
+
+/** Tramos rectos [a, b] en abscisa: n entradas (antes de cada doblez) + cola. */
+export function legSpans(model: Model): [number, number][] {
+  const rows = rowLengths(model);
+  const out: [number, number][] = [];
+  let prev = 0;
+  rows.forEach(r => { out.push([prev, prev + r.straight]); prev = r.cum; });
+  out.push([prev, developedLength(model)]);
+  return out;
+}
+
+/** Recorte de cada extremo de pierna al ajustar su recta (como quien elige la
+ *  zona recta en el software del escáner). */
+export const LEG_TRIM = 0.1;
+const LEG_N = 24;
+
+/** fk() de una barra PANDEADA. Lo que se le pide a fk() —dónde están los PI y
+ *  hacia dónde va cada tramo— en una pierna curva lo da la RECTA QUE MEJOR LA
+ *  AJUSTA, que es lo que haría el escáner: cada PI es el cruce (punto medio
+ *  del segmento más corto) de las rectas de sus dos piernas; P0 y PE son los
+ *  cabos reales. Los marcos llevan x por la recta ajustada y el giro de la
+ *  sección de la trayectoria en el centro de la pierna. */
+function fkBowed(model: Model, bow: BowItem[]): { pis: Vector3[]; frames: Matrix4[]; end: Matrix4 } {
+  const S = buildPath(model, PATH_SEG, bow).samples;
+  const spans = legSpans(model);
+  const lines = spans.map(([a, b]) => {
+    const L = b - a;
+    if (!(L > 1e-6)) {
+      const k = sampleIdx(S, a);
+      return { c: pathAt(S, a), d: S[k].x.clone().normalize(), mid: k };
+    }
+    const a2 = a + LEG_TRIM * L, b2 = b - LEG_TRIM * L;
+    const P: Vector3[] = [];
+    for (let k = 0; k < LEG_N; k++) P.push(pathAt(S, a2 + (b2 - a2) * k / (LEG_N - 1)));
+    return { ...fitLine(P), mid: sampleIdx(S, (a + b) / 2) };
+  });
+  const stations = bendStations(model);
+  const pis = [S[0].p.clone()];
+  for (let i = 0; i < model.bends.length; i++) {
+    const A = lines[i], B = lines[i + 1];
+    pis.push(closestMid(A.c, A.d, B.c, B.d) || pathAt(S, stations[i]));
+  }
+  const last = S[S.length - 1];
+  pis.push(last.p.clone());
+  /* marco con x por la recta y el giro de la sección tomado de la muestra */
+  const frameOf = (d: Vector3, k: number, at: Vector3): Matrix4 => {
+    const x = d.clone().normalize();
+    const y = S[k].y.clone().addScaledVector(x, -S[k].y.dot(x)).normalize();
+    const z = x.clone().cross(y);
+    return new Matrix4().makeBasis(x, y, z).setPosition(at);
+  };
+  const frames = [eye()];
+  for (let i = 1; i <= model.bends.length; i++)
+    frames.push(frameOf(lines[i].d, lines[i].mid, pis[i]));
+  const end = new Matrix4().makeBasis(last.x, last.y, last.z).setPosition(last.p);
+  return { pis, frames, end };
+}
+
+/** Cinemática directa -> n+2 puntos PI y los marcos de cada doblez. Con un
+ *  pandeo transitorio (`_bow`, ver modelBow) describe la barra pandeada. */
 export function fk(model: Model): { pis: Vector3[]; frames: Matrix4[]; end: Matrix4 } {
+  const bw = modelBow(model);
+  if (bw) return fkBowed(model, bw);
   let T = eye();
   const pis = [posOf(T)], frames = [T.clone()];
   const ejes = axisAngles(model);
@@ -544,7 +623,7 @@ const BW_R = new Matrix4(), BW_W = new Vector3();
 /** @param bow  pandeos del material (ver engine/bowcurve.ts). Sin ellos, o
  *  vacíos, el resultado es IDÉNTICO bit a bit al de siempre: el amarre, la
  *  carga y los solventes llaman sin este argumento y no deben notar nada. Con
- *  ellos, las rectas que toca algún pandeo se integran a pasos de ≤ BOW_STEP
+ *  ellos, las rectas que toca algún pandeo se integran a pasos de ≤ BOW_PATH_STEP
  *  mm con la curvatura en el punto medio; los arcos de doblez no se tocan. */
 export function buildPath(model: Model, arcSeg = PATH_SEG, bow?: BowItem[] | null): { samples: PathSample[]; total: number } {
   const S: PathSample[] = [];
@@ -558,6 +637,8 @@ export function buildPath(model: Model, arcSeg = PATH_SEG, bow?: BowItem[] | nul
   const B = model.bends, LEN = rowLengths(model);
   /* el eje de doblado ABSOLUTO de cada estación: `rot` solo dice cuánto gira */
   const ejes = axisAngles(model);
+  /* sin argumento, el pandeo transitorio del modelo; `null` explícito = recta */
+  if (bow === undefined) bow = modelBow(model);
   const bowed = !!(bow && bow.length);
   const total = bowed ? developedLength(model) : 0;
   const cuts = bowed ? bowBreaks(bow!, total) : [];
@@ -573,15 +654,23 @@ export function buildPath(model: Model, arcSeg = PATH_SEG, bow?: BowItem[] | nul
     let sc = s0;
     for (const [dl, dt] of twistSpans(len, twDeg, twLen)) {
       const s1 = sc + dl;
-      /* nodos: los bordes de la curvatura que caen dentro, y paso ≤ BOW_STEP */
+      /* Nodos: los bordes de la curvatura que caen dentro, y paso ≤
+         BOW_PATH_STEP. Entre dos bordes la curvatura es CONSTANTE y su eje
+         (0, −kW, kT) es perpendicular a la barra, así que cada paso es un arco
+         de circunferencia: media rotación, la CUERDA exacta y media rotación
+         lo reproducen sin error de paso (con torsión en el mismo tramo, el
+         error es de segundo orden). Por eso el paso puede ser largo: el amarre
+         llama a esto cientos de veces por edición. */
       const nodes = [sc, ...cuts.filter(c => c > sc + 1e-9 && c < s1 - 1e-9), s1];
       for (let j = 0; j + 1 < nodes.length; j++) {
-        const a = nodes[j], b = nodes[j + 1], n = Math.max(1, Math.ceil((b - a) / BOW_STEP));
+        const a = nodes[j], b = nodes[j + 1], n = Math.max(1, Math.ceil((b - a) / BOW_PATH_STEP));
         const ds = (b - a) / n, dtw = dl > 1e-12 ? dt * ds / dl : 0;
         for (let k = 0; k < n; k++) {
           const [kT, kW] = bowCurv(bow!, a + (k + 0.5) * ds, total);
+          const h = Math.hypot(kT, kW) * ds / 2;
+          const chord = h > 1e-12 ? ds * Math.sin(h) / h : ds;
           bend(kT, kW, ds / 2);
-          F.multiply(BP_T.makeTranslation(ds, 0, 0)).multiply(BP_RX.makeRotationX(dtw));
+          F.multiply(BP_T.makeTranslation(chord, 0, 0)).multiply(BP_RX.makeRotationX(dtw));
           bend(kT, kW, ds / 2);
           push(F, a + (k + 1) * ds);
         }

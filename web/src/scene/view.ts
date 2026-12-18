@@ -4,7 +4,7 @@
    ========================================================================= */
 import { Box3, Vector3 } from 'three';
 import * as E from '../engine.ts';
-import { ST, pivotK, refModelFree, refHeldOn, heldOfVariant, placeMatrix, frameMatrix } from '../state.ts';
+import { ST, pivotK, refModelFree, refHeldOn, heldOfVariant, placeMatrix, frameMatrix, physModel } from '../state.ts';
 import { renderer, scene, camera, controls, V3, markDirty } from './stage.ts';
 import type { ViewName } from './types.ts';
 
@@ -19,7 +19,7 @@ function modelBox() {
   let any = false;
   for (const v of ST.variants) {
     if (!v.visible) continue;
-    const vm = E.effectiveModel(v);
+    const vm = physModel(v);
     const forma = refHeldOn() ? heldOfVariant(v).model : vm;
     E.applyMat(E.anchorTransform(vm, ref, ST.anchor, pivotK(), ST.datums), E.fk(forma).pis)
       .forEach(p => { box.expandByPoint(p.applyMatrix4(W)); any = true; });

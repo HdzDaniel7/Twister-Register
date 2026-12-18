@@ -206,6 +206,11 @@ export type BowProfile = {
  *  variante ni el tablero. Viaja en el JSON y entra en el deshacer. */
 export type BowState = {
   on: boolean;
+  /** la pieza FÍSICA en pantalla es la pandeada: la ven el 3D, el fixture,
+   *  los pines, la carga, las cotas y la colocación. La medición y la
+   *  compensación siguen contra el diseño. false = la recta (y la pandeada de
+   *  sombra). */
+  piece: boolean;
   profiles: BowProfile[];
   /** id de variante → id de perfil */
   link: Record<string, string>;

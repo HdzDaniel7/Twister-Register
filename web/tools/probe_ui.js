@@ -5983,4 +5983,62 @@ step('por ángulos: «modelo editable» crea la pieza real como modelo con base 
   }
 });
 
+step('por ángulos: «¿Lo explica el pandeo?» avisa sin lote, compara con lote y no gasta deshacer', () => {
+  click('[data-md="meas"]'); click('[data-mm="angles"]');
+  const ST = BC().ST, E = BC().E;
+  const ds = ST.datasets.find(d => d.method === 'angles');
+  ST.dsActive = ds.id; BC().angUI.rep = -1; BC().angUI.bow = false;
+  const saved = JSON.stringify(ST.bow);
+  const vid = ds.board.vid;
+  try {
+    ST.bow = { on: true, profiles: [], link: {} };
+    click('[data-mm="angles"]');
+    click('[data-a="angbow"]');
+    if (!BC().angUI.bow) throw new Error('no abrió el bloque');
+    const box = () => q('.angbowbox');
+    if (!box().querySelector('.v-warn')) throw new Error('sin lote debería avisar');
+    /* con un lote ligado al tablero de la pieza: tabla por doblez y veredicto */
+    ST.bow = { on: true, profiles: [{ id: 'b1', name: 'Lote P', spread: 30,
+      items: [E.newBowItem({ dir: 'T', at: 0, len: 0, dev: 2 })] }], link: { [vid]: 'b1' } };
+    click('[data-mm="angles"]');
+    const rows = box().querySelectorAll('table.angbow tbody tr');
+    if (rows.length !== ST.model.bends.length) throw new Error('filas ' + rows.length);
+    if (!/Lote P/.test(box().textContent)) throw new Error('no nombra el lote');
+    if (!box().querySelector('[role="status"]')) throw new Error('sin veredicto');
+    /* el lote se metió a mano en ST y eso sí apila: se mide desde aquí */
+    const und = ST.hist.undo;
+    click('[data-a="angbow"]');
+    if (document.querySelector('.angbowbox')) throw new Error('no cerró');
+    click('[data-a="angbow"]');
+    if (ST.hist.undo !== und) throw new Error('abrir y cerrar la lectura gastó un paso de deshacer');
+  } finally {
+    ST.bow = JSON.parse(saved); BC().angUI.bow = false;
+    click('[data-mm="angles"]');
+  }
+});
+
+step('«Pieza: con pandeo»: el interruptor de Modelos sustituye la pieza física y se deshace', () => {
+  const ST = BC().ST, E = BC().E;
+  q('[data-md="model"]').click();
+  const saved = JSON.stringify(ST.bow);
+  try {
+    const vid = ST.active;
+    ST.bow = { on: true, piece: false, profiles: [{ id: 'b1', name: 'Lote P', spread: 30,
+      items: [E.newBowItem({ dir: 'T', at: 0, len: 0, dev: 2 })] }], link: { [vid]: 'b1' } };
+    BC().renderAll();
+    drawer('models');
+    const sw = q('input[data-bwp]');
+    const tip0 = BC().shownPath().at(-1).p.clone();
+    sw.checked = true; sw.dispatchEvent(new Event('change', { bubbles: true }));
+    if (!ST.bow.piece) throw new Error('no puso la pieza pandeada');
+    const tip1 = BC().shownPath().at(-1).p;
+    if (tip1.distanceTo(tip0) < 0.1) throw new Error('la pieza física no cambió: ' + tip1.distanceTo(tip0));
+    if ('_bow' in ST.model) throw new Error('el tablero se quedó con el pandeo');
+    hotkey('z', { ctrlKey: true });
+    if (ST.bow.piece) throw new Error('deshacer no volvió a la recta');
+  } finally {
+    ST.bow = JSON.parse(saved); BC().renderAll();
+  }
+});
+
 return log.join('\n');

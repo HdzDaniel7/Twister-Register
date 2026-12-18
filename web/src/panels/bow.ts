@@ -292,6 +292,9 @@ export function paneBow(M: Model): string {
   return `<div class="pane on">
     <div class="grp"><div class="eyebrow">${T('bwProfiles')}<span class="n">${P.length}</span></div><div class="body">
       <div class="row"><label class="layer"><input type="checkbox" data-bw="on" ${ST.bow.on ? 'checked' : ''}> ${T('bwOn')}</label></div>
+      <div class="row"><label class="layer" title="${esc(T('bwPieceHint'))}"><input type="checkbox" data-bw="piece"
+        ${ST.bow.piece ? 'checked' : ''} ${ST.bow.on ? '' : 'disabled'}> ${T('bwPiece')}</label></div>
+      <div class="hintline">${T('bwPieceHint')}</div>
       <div class="row mt6">
         <select data-bw="sel" class="grow">${P.map(q =>
           `<option value="${esc(q.id)}" ${p && p.id === q.id ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}</select>

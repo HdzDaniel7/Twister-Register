@@ -27,8 +27,12 @@
    ========================================================================= */
 import type { BowItem } from '../types.ts';
 
-/** Paso máximo de integración en una recta pandeada, mm. */
+/** Paso de las vistas de la barra recta (bowRaw), mm: fino porque se dibuja. */
 export const BOW_STEP = 5;
+/** Paso máximo en la trayectoria 3D (buildPath), mm. Largo a propósito: cada
+ *  paso es un arco exacto (ver buildPath), y el amarre la recalcula cientos de
+ *  veces. 50 mm da una polilínea que se ve curva y cuesta ~10 veces menos. */
+export const BOW_PATH_STEP = 50;
 
 /** Curvatura (1/mm, ≥ 0) de un arco de largo `L` con flecha `d` (≥ 0) contra su
  *  cuerda. Exacta por Newton; la semilla 8d/L² ya es buena a flechas chicas. */

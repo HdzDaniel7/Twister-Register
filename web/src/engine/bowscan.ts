@@ -23,54 +23,17 @@
    ========================================================================= */
 import { Vector3, Matrix4 } from 'three';
 import type { Model, PathSample, BowItem } from '../types.ts';
-import { buildPath, rowLengths, developedLength, PATH_SEG } from './kinematics.ts';
+import { buildPath, rowLengths, developedLength, legSpans, LEG_TRIM, PATH_SEG } from './kinematics.ts';
+import { fitDir } from './pathfit.ts';
 import { kabsch } from './fitting.ts';
-import { pathAt } from './bow.ts';
+import { pathAt, bowItemsOf } from './bow.ts';
+import type { BowProfile } from '../types.ts';
 import { R2D } from './math.ts';
 
-/** Recorte de cada extremo de pierna al ajustar su recta. */
-export const LEG_TRIM = 0.1;
-/** Puntos por pierna y por la línea media en la alineación. */
+/** Puntos por pierna y por la línea media en la alineación. El recorte de las
+ *  piernas (LEG_TRIM) y sus tramos (legSpans) viven en kinematics.ts: los
+ *  comparte fk() de la pieza pandeada, y tienen que ser los mismos. */
 const LEG_N = 24, ALIGN_STEP = 10;
-
-/** Tramos rectos [a, b] en abscisa: n entradas (antes de cada doblez) + cola. */
-export function legSpans(model: Model): [number, number][] {
-  const rows = rowLengths(model);
-  const out: [number, number][] = [];
-  let prev = 0;
-  rows.forEach(r => { out.push([prev, prev + r.straight]); prev = r.cum; });
-  out.push([prev, developedLength(model)]);
-  return out;
-}
-
-/** Dirección de la recta que mejor ajusta los puntos (componente principal),
- *  orientada de primero a último. */
-export function fitDir(P: Vector3[]): Vector3 {
-  const n = P.length, c = new Vector3();
-  for (const p of P) c.add(p);
-  c.multiplyScalar(1 / n);
-  let xx = 0, xy = 0, xz = 0, yy = 0, yz = 0, zz = 0;
-  for (const p of P) {
-    const x = p.x - c.x, y = p.y - c.y, z = p.z - c.z;
-    xx += x * x; xy += x * y; xz += x * z; yy += y * y; yz += y * z; zz += z * z;
-  }
-  const v = P[n - 1].clone().sub(P[0]);
-  if (v.lengthSq() < 1e-24) v.set(1, 0, 0);
-  v.normalize();
-  /* potencia: la covarianza de una recta casi recta tiene un valor propio
-     dominante con mucha ventaja; converge en pocas vueltas */
-  for (let it = 0; it < 60; it++) {
-    const w = new Vector3(xx * v.x + xy * v.y + xz * v.z,
-                          xy * v.x + yy * v.y + yz * v.z,
-                          xz * v.x + yz * v.y + zz * v.z);
-    if (w.lengthSq() < 1e-30) break;
-    w.normalize();
-    if (w.distanceToSquared(v) < 1e-28) { v.copy(w); break; }
-    v.copy(w);
-  }
-  if (v.dot(P[n - 1].clone().sub(P[0])) < 0) v.negate();
-  return v;
-}
 
 function legDirs(S: PathSample[], spans: [number, number][]): (Vector3 | null)[] {
   return spans.map(([a, b]) => {
@@ -141,7 +104,8 @@ export function bowAlignMatrix(nomS: PathSample[], bwS: PathSample[], total: num
 /** Lo que reportaría el escáner sobre la pieza hecha con material pandeado,
  *  contra el diseño. Sin pandeo, todo a cero. */
 export function bowScan(model: Model, items: BowItem[] | null): BowScan {
-  const nomS = buildPath(model, PATH_SEG).samples;
+  /* null explícito: la de DISEÑO aunque el modelo traiga pandeo transitorio */
+  const nomS = buildPath(model, PATH_SEG, null).samples;
   const bwS = items && items.length ? buildPath(model, PATH_SEG, items).samples : nomS;
   const spans = legSpans(model);
   const dn = legDirs(nomS, spans), db = legDirs(bwS, spans);
@@ -175,4 +139,76 @@ export function bowScan(model: Model, items: BowItem[] | null): BowScan {
     maxResid: mx,
     rms: Math.sqrt(sum / n),
   };
+}
+
+/* =========================================================================
+   ¿LO EXPLICA EL PANDEO? — la desviación MEDIDA contra la que el pandeo del
+   lote FINGE en el escáner.
+
+   Las dos van en la misma convención: medido − diseño en ángulo interno,
+   + = más abierto (`AngleRow.dev` y `BowScanRow.dInt`). El resto
+   (medido − predicho) es lo que el pandeo NO explica: el error de máquina de
+   verdad. Ese resto es la única parte que el lazo debería corregir, y en modo
+   «Desviación» va literal al tablero como cualquier otra (+ dobla más).
+
+   El veredicto es deliberadamente grueso: la flecha se tomó «más o menos con
+   regla». Explicado = 1 − Σresto²/Σmedido², sobre los dobleces con lectura.
+   ========================================================================= */
+
+/** La lectura del escáner con la flecha baja, tecleada y alta (1 ∓ spread). */
+export function bowScanBand(model: Model, p: BowProfile | null | undefined):
+  { lo: BowScan; mid: BowScan; hi: BowScan } | null {
+  if (!p || !bowItemsOf(p)) return null;
+  const k = (p.spread || 0) / 100;
+  return { lo: bowScan(model, bowItemsOf(p, 1 - k)), mid: bowScan(model, bowItemsOf(p, 1)),
+           hi: bowScan(model, bowItemsOf(p, 1 + k)) };
+}
+
+export type BowVerdict = 'none' | 'ok' | 'yes' | 'partly' | 'no';
+export type BowExplainRow = {
+  i: number;
+  /** medido − diseño, ° (+ = más abierto); null = sin lectura */
+  meas: number | null;
+  /** lo que el pandeo finge, ° — tecleado y bordes de la banda */
+  pred: number | null; lo: number | null; hi: number | null;
+  /** medido − predicho: lo que queda para la máquina, ° */
+  resid: number | null;
+  /** la medida cae en la banda del pandeo (ensanchada ± tol/2) */
+  inBand: boolean | null;
+};
+export type BowExplain = {
+  rows: BowExplainRow[];
+  /** dobleces con lectura */
+  n: number;
+  rmsMeas: number; rmsResid: number;
+  /** fracción explicada, 0..1 (0 si el pandeo empeora el ajuste) */
+  explained: number;
+  verdict: BowVerdict;
+};
+
+/** Contrasta lo medido (`meas[i]`, ° con el signo de arriba) con la banda del
+ *  pandeo. `tol` = tolerancia de ángulo de la pieza, °. */
+export function bowExplain(meas: (number | null)[],
+  band: { lo: BowScan; mid: BowScan; hi: BowScan }, tol: number): BowExplain {
+  let sm = 0, sr = 0, n = 0;
+  const rows = band.mid.rows.map((r, i): BowExplainRow => {
+    const m = meas[i];
+    const pred = r.dInt, a = band.lo.rows[i]?.dInt ?? null, b = band.hi.rows[i]?.dInt ?? null;
+    const lo = a === null || b === null ? null : Math.min(a, b);
+    const hi = a === null || b === null ? null : Math.max(a, b);
+    if (m === null || m === undefined || !isFinite(m) || pred === null)
+      return { i, meas: m ?? null, pred, lo, hi, resid: null, inBand: null };
+    const resid = m - pred;
+    n++; sm += m * m; sr += resid * resid;
+    const w = tol / 2;
+    return { i, meas: m, pred, lo, hi, resid,
+             inBand: lo !== null && hi !== null && m >= lo - w && m <= hi + w };
+  });
+  const rmsMeas = n ? Math.sqrt(sm / n) : 0, rmsResid = n ? Math.sqrt(sr / n) : 0;
+  const explained = sm > 0 ? Math.max(0, 1 - sr / sm) : 0;
+  const verdict: BowVerdict = !n ? 'none'
+    : rmsMeas <= tol ? 'ok'
+    : explained >= 0.7 && rmsResid <= tol ? 'yes'
+    : explained >= 0.3 ? 'partly' : 'no';
+  return { rows, n, rmsMeas, rmsResid, explained, verdict };
 }

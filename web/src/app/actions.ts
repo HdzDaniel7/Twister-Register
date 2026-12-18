@@ -580,6 +580,10 @@ export function action(a: string): void {
       return;
     }
     /* interruptores del panel: qué se teclea (absoluto/ajuste) y qué se crea */
+    case 'angbow':
+      /* solo abre o cierra la lectura: no toca ST ni gasta deshacer */
+      angUI.bow = !angUI.bow;
+      renderPanels(); return;
     case 'anginmode':
       angUI.inMode = angUI.inMode === 'adj' ? 'abs' : 'adj';
       angMode.literal = angUI.inMode === 'adj';

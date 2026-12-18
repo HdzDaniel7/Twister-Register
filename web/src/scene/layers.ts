@@ -24,6 +24,7 @@ import { barGeometry } from './geometry.ts';
 import { ptVisible, ptResult, ptSceneMatrix, ptToScene, ptResultMatrix } from '../ptstate.ts';
 import { proxVisible, proxResult, proxUI } from '../proxstate.ts';
 import type { SceneCtx } from './types.ts';
+import type { Model } from '../types.ts';
 import type { PtShape } from '../types.ts';
 
 /* --- rejilla y pedestales: van en `world`, que la colocación no toca ---
@@ -781,25 +782,29 @@ export function layerProx(ctx: SceneCtx): void {
   }
 }
 
-/* --- pieza CON PANDEO: sombra translúcida encima de la de diseño -------- */
-/* Misma colocación que su variante (`e.A` y el nodo `root`), en libre: el
-   pandeo no entra en los solventes de amarre (ver `shownBowPath()`). Con la
-   sujeta en pantalla esta capa sigue enseñando la libre. La pieza de diseño
-   no se toca: esta capa solo AÑADE. */
+/* --- la OTRA pieza de sombra: la pandeada o la recta ------------------- */
+/* Con «Pieza: recta» la sólida es la de diseño y aquí va la PANDEADA de
+   sombra; con «Pieza: con pandeo» la sólida ya es la pandeada (ver physModel en
+   state.ts) y aquí va la RECTA. Las dos se colocan con el MISMO anclaje que la
+   sólida (`anchorTransform` contra la referencia libre, con los PI aparentes de
+   la pandeada: ver fk() en kinematics.ts), así que el interruptor solo cambia
+   cuál es sólida y cuál sombra, no dónde está cada una. En libre: el pandeo
+   entra en el amarre solo cuando la pandeada es la pieza. Solo AÑADE. */
 export function layerBow(ctx: SceneCtx): void {
   const { L, shown, M } = ctx;
   if (!L.bow || !L.bow.on || !ST.bow.on) return;
+  const ref = refModelFree();
+  const anchorOf = (m: Model): Matrix4 => E.anchorTransform(m, ref, ST.anchor, pivotK(), ST.datums);
   for (const e of shown) {
     const prof = E.bowProfileOf(ST.bow, e.v.id);
     const items = E.bowItemsOf(prof);
     if (!prof || !items) continue;
-    const path = bowedPath(e.m, items);
-    /* ALINEADA como el escáner (mejor ajuste contra la de diseño), no con el
-       cabo inicial fijo: con el cabo fijo 0.5 mm en la entrada mueven la punta
-       ~17 mm en la demo, y eso no lo ve nadie que mida de verdad. La matriz
-       va en el marco del modelo, antes de la colocación de la variante. */
-    const AL = e.A.clone().multiply(E.bowAlignMatrix(e.path.samples, path.samples, path.total));
-    /* el sólido, translúcido y más claro que el color de la variante */
+    const recta = E.straightModel(e.m);
+    const pieceBowed = ST.bow.piece && !!E.modelBow(e.m);
+    /* la sombra: la recta si la pieza es la pandeada, y al revés */
+    const sm: Model = pieceBowed ? recta : { ...recta, _bow: items };
+    const path = pieceBowed ? E.buildPath(recta) : bowedPath(recta, items);
+    const AS = anchorOf(sm);
     const c = new Color(e.v.color).lerp(new Color('#ffffff'), .35);
     const g = barGeometry(path, M.section, () => [c.r, c.g, c.b]);
     const mat = new MeshStandardMaterial({
@@ -807,35 +812,35 @@ export function layerBow(ctx: SceneCtx): void {
       transparent: true, opacity: .4, depthWrite: false,
     });
     const m = new Mesh(g, mat);
-    m.applyMatrix4(AL);
+    m.applyMatrix4(AS);
     groups.bow.add(m);
 
-    /* los bordes de la banda de incertidumbre: dos líneas finas por el eje */
+    /* los bordes de la banda de incertidumbre, colocados igual que su barra */
     const k = (prof.spread || 0) / 100;
     if (k > 0) {
       for (const f of [1 - k, 1 + k]) {
         const bi = E.bowItemsOf(prof, f);
         if (!bi) continue;
-        const bp = bowedPath(e.m, bi);
+        const bp = bowedPath(recta, bi);
         const lg = new BufferGeometry().setFromPoints(bp.samples.map(q => q.p));
         const ln = new Line(lg, new LineBasicMaterial({
           color: e.v.color, transparent: true, opacity: .8, depthWrite: false }));
-        /* cada borde con su propia alineación, como se mediría esa barra */
-        ln.applyMatrix4(e.A.clone().multiply(E.bowAlignMatrix(e.path.samples, bp.samples, bp.total)));
+        ln.applyMatrix4(anchorOf({ ...recta, _bow: bi }));
         groups.bow.add(ln);
       }
     }
 
-    /* de la punta de diseño a la punta pandeada, con su valor en mm */
+    /* de la punta de la sólida a la de la sombra, con su valor en mm */
     const a = e.path.samples, b = path.samples;
     if (a.length && b.length) {
       const p0 = a[a.length - 1].p.clone().applyMatrix4(e.A);
-      const p1 = b[b.length - 1].p.clone().applyMatrix4(AL);
+      const p1 = b[b.length - 1].p.clone().applyMatrix4(AS);
       const d = p0.distanceTo(p1);
       if (d > 0.05) {
         const sg = new BufferGeometry().setFromPoints([p0, p1]);
         groups.bow.add(new Line(sg, new LineBasicMaterial({ color: L.bow.color })));
-        extraLabels.push({ p: p1, color: e.v.color, txt: `${e.v.name} · ${T('lBow')} · ${d.toFixed(1)} mm` });
+        extraLabels.push({ p: p1, color: e.v.color,
+          txt: `${e.v.name} · ${pieceBowed ? T('bwStraight') : T('lBow')} · ${d.toFixed(1)} mm` });
       }
     }
   }

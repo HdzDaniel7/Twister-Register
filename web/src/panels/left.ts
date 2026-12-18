@@ -212,6 +212,8 @@ const DRAWERS: Record<string, () => string> = {
   models: () => `
    <div class="grp"><div class="eyebrow">${T('variants')}<span class="n">${ST.variants.length}</span></div>
    <div class="body">
+     ${ST.bow.profiles.length ? `<div class="row"><label class="layer" title="${esc(T('bwPieceHint'))}"><input type="checkbox" data-bwp="1"
+       ${ST.bow.piece ? 'checked' : ''} ${ST.bow.on ? '' : 'disabled'}> ${T('bwPiece')}</label></div>` : ''}
      ${ST.variants.map(vcard).join('')}
      <div class="row mt6">
        <button class="btn sm grow" data-a="varnew">${T('addVar')}</button>

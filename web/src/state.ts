@@ -91,6 +91,21 @@ export const REF = () => ST.variants.find(v => v.id === ST.ref) || ST.variants[0
  *  pieza toma ahí, no dónde se decide que va. */
 export const refModelFree = () => E.effectiveModel(REF());
 
+/** La pieza FÍSICA de una variante: su modelo efectivo y, si «Pieza: con
+ *  pandeo» está puesto y la variante tiene lote, el pandeo como dato
+ *  TRANSITORIO (`_bow`, ver modelBow() en kinematics.ts). Es la que se coloca,
+ *  se sujeta, se carga y se dibuja. La referencia de colocación (`refModelFree`)
+ *  sigue siendo la recta: el fixture se monta contra el nominal. La medición
+ *  (`boardModel`, `designOf`, `nominalModel`) tampoco la ve. */
+export function physModel(v: Variant): Model {
+  const m = E.effectiveModel(v);
+  if (!ST.bow.on || !ST.bow.piece) return m;
+  const items = E.bowItemsOf(E.bowProfileOf(ST.bow, v.id));
+  return items ? { ...m, _bow: items } : m;
+}
+/** La pieza física de la ACTIVA: `ST.model` (el tablero) con su pandeo. */
+export const physActive = (): Model => (ST.model && V() ? physModel(V()) : ST.model!);
+
 /** ¿La pieza que se dibuja y se mide es distinta de la que dice la tabla?
  *
  *  Lo es en cuanto ALGUNO de los dos interruptores esté puesto: los pines la
@@ -386,10 +401,10 @@ export function setMarks(list: Partial<Mark>[] | null | undefined): Mark[] {
  *  Una sola matriz para la tabla, la escena y el solver. Las tres tienen que
  *  colocar la pieza en el mismo sitio o no están hablando de la misma pieza. */
 const placeAt = (): Matrix4 =>
-  placeMatrix().multiply(E.anchorTransform(ST.model!, refModelFree(), ST.anchor, pivotK(), ST.datums));
+  placeMatrix().multiply(E.anchorTransform(physActive(), refModelFree(), ST.anchor, pivotK(), ST.datums));
 
 export function placedPath(): PathSample[] {
-  return E.placePath(placeAt(), E.buildPath(ST.model!).samples);
+  return E.placePath(placeAt(), E.buildPath(physActive()).samples);
 }
 
 /** La trayectoria de la pieza CONTRA LA QUE SE MIDE, colocada.
@@ -446,7 +461,7 @@ const shownRigid = (): Matrix4 => (refHeldOn() && ST.load.on && ST.load.hold ===
  *  mismo: la forma sujeta cambia de sitio lo que el fixture le hace a la barra,
  *  no dónde se decide que la barra va. */
 export const anchoredShownPis = (): Vector3[] =>
-  E.applyMat(E.anchorTransform(ST.model!, refModelFree(), ST.anchor, pivotK(), ST.datums)
+  E.applyMat(E.anchorTransform(physActive(), refModelFree(), ST.anchor, pivotK(), ST.datums)
                .premultiply(refHeldOn() ? settleLocal(heldResult()) : new Matrix4()),
              E.fk(shownModel()).pis);
 
@@ -708,7 +723,7 @@ function heldFor(slot: string, M: Model, refM: Model): Settled {
      sostiene nada y por eso el amarre lo ignora, pero con peso es lo único que
      hay debajo de la pieza. Sin esta clave, mover un pedestal dejaba en pantalla
      la forma calculada con el anterior. */
-  const key = JSON.stringify([M.bends, M.tail, M.section, ST.pins, ST.restraint, ST.mat,
+  const key = JSON.stringify([M.bends, M.tail, M.section, (M as { _bow?: unknown })._bow ?? null, ST.pins, ST.restraint, ST.mat,
                               ST.load, ST.fixture,
                               ST.place, ST.anchor, ST.datums, refM.bends, refM.tail]);
   heldSlot.set(slot, key);
@@ -773,7 +788,7 @@ export function heldResult(): Settled {
   const M = ST.model;
   if (!M) return E.settledFree(E.emptyModel(), ST.pins.length, ST.fixture.length);
   pruneHeld();
-  const res = heldFor('act', M, refModelFree());
+  const res = heldFor('act', physActive(), refModelFree());
   /* `ST.held` sigue siendo la forma sujeta de la ACTIVA, que es la que dibuja la
      escena y la que mide la pestaña. La de la referencia vive solo en la caché:
      no se enseña, se usa para comparar. */
@@ -803,7 +818,7 @@ export function pedCarrying(): { n: number[]; blind: boolean[] } | undefined {
  *  puesto, los DOS quedan sujetos. Enseñar uno sujeto y el otro libre no compara
  *  nada — es la mitad de cada cosa. */
 export const heldOfVariant = (v: Variant): Settled =>
-  heldFor(`v-${v.id}`, E.effectiveModel(v), refModelFree());
+  heldFor(`v-${v.id}`, physModel(v), refModelFree());
 
 /** La pieza CONTRA LA QUE SE MIDE: la sujeta o la libre, según el interruptor.
  *
@@ -820,7 +835,7 @@ export const heldOfVariant = (v: Variant): Settled =>
  *  Lo que esto NO decide es qué se DIBUJA —eso es la fila «Ver» de la misma
  *  pestaña, que mueve capas— ni dónde se coloca la pieza, que se ancla siempre
  *  contra la referencia libre. Ver `placeAt()`. */
-export const shownModel = (): Model => (refHeldOn() ? heldResult().model : ST.model!);
+export const shownModel = (): Model => (refHeldOn() ? heldResult().model : physActive());
 
 /* ------------------------------------------------- ajuste de compensación */
 export function syncTweak(n: number): Tweak[] {
@@ -1386,10 +1401,10 @@ export function applyAngleRecRows(rows: AngleSummary['rows'], src: Variant, base
 }
 
 /* ------------------------------------------------- la pieza CON PANDEO */
-/* Capa ADICIONAL: la pieza que saldría con el material del lote. La de diseño
-   / tablero sigue siendo la referencia y no se sustituye. Se dibuja LIBRE con
-   la misma colocación que su variante; el pandeo no entra en los solventes de
-   amarre ni de carga (siguen llamando a buildPath sin él). */
+/* La pieza que saldría con el material del lote. Como SOMBRA (capa `bow`) o,
+   con «Pieza: con pandeo», como la pieza física (ver physModel): entonces sí
+   entra en el amarre y la carga, porque buildPath() y fk() leen el `_bow`
+   transitorio. La medición sigue contra el diseño en los dos casos. */
 type BowPathResult = ReturnType<typeof E.buildPath>;
 const bowCache = new Map<string, BowPathResult>();
 /** buildPath con pandeo, cacheado por (modelo efectivo, pandeos). Integra a
@@ -1406,17 +1421,17 @@ export function bowedPath(m: Model, items: BowItem[]): BowPathResult {
 }
 
 /** La trayectoria COLOCADA de la variante `vid` con el pandeo de su perfil
- *  (f = 1 tecleada; 1 ± spread/100 = bordes de la banda), con la misma matriz
- *  que `shownPath()` para la libre y ALINEADA por mejor ajuste contra la de
- *  diseño (como el escáner; igual que la capa 3D). Null si no hay perfil
- *  ligado, el pandeo está apagado o el perfil no tiene flechas. */
+ *  (f = 1 tecleada; 1 ± spread/100 = bordes de la banda), LIBRE, colocada como
+ *  la escena coloca la pieza pandeada: anclada contra la referencia libre por
+ *  sus PI aparentes (ver fk() en kinematics.ts). Es la misma geometría con
+ *  «Pieza: con pandeo» puesto o quitado: el interruptor solo cambia cuál de
+ *  las dos es la sólida. Null si no hay perfil ligado, el pandeo está apagado
+ *  o el perfil no tiene flechas. */
 export function shownBowPath(vid: string, f = 1): PathSample[] | null {
   const v = ST.variants.find(x => x.id === vid);
   const items = E.bowItemsOf(E.bowProfileOf(ST.bow, vid), f);
   if (!v || !items) return null;
   const vm = E.effectiveModel(v);
-  const A = E.anchorTransform(vm, refModelFree(), ST.anchor, pivotK(), ST.datums);
-  const bp = bowedPath(vm, items);
-  const AL = E.bowAlignMatrix(E.buildPath(vm).samples, bp.samples, bp.total);
-  return E.placePath(placeMatrix().multiply(A).multiply(AL), bp.samples);
+  const A = E.anchorTransform({ ...vm, _bow: items }, refModelFree(), ST.anchor, pivotK(), ST.datums);
+  return E.placePath(placeMatrix().multiply(A), bowedPath(vm, items).samples);
 }

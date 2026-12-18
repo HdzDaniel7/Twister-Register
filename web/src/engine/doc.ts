@@ -22,7 +22,7 @@ import { D2R, eye, trans, rotX, rotY, rotZ, posOf } from './math.ts';
 import { bendFrom, normalizeModel } from './bend.ts';
 import type { RawModel } from './bend.ts';
 import { syncDeltas } from './model.ts';
-import { ik } from './kinematics.ts';
+import { ik, straightModel } from './kinematics.ts';
 import { PROC_DEFAULT, COMP_DEFAULT } from './compensate.ts';
 import { MEAS_METHODS } from './measure.ts';
 import { normLims } from './lims.ts';
@@ -172,7 +172,8 @@ export function toDoc(
   return {
     schema: SCHEMA,
     saved: new Date().toISOString(),
-    model,
+    /* sin el pandeo transitorio (_bow): es de pantalla, no de la pieza */
+    model: straightModel(model),
     command: command || model.bends,
     comp: comp || { ...COMP_DEFAULT },
     proc: proc || { ...PROC_DEFAULT },
@@ -212,7 +213,7 @@ export function toDoc(
     ref, anchor,
     variants: variants.map(v => ({
       id: v.id, name: v.name, color: v.color, visible: !!v.visible,
-      base: v.base, deltas: v.deltas || [], tailDelta: +(v.tailDelta || 0),
+      base: straightModel(v.base), deltas: v.deltas || [], tailDelta: +(v.tailDelta || 0),
     })),
     place: { ...PLACE_DEFAULT, ...(extra.place || {}) },
     placeFrame: extra.placeFrame === 'base' ? 'base' : 'world',

@@ -24,7 +24,7 @@ import { Matrix4, Vector3 } from 'three';
 import * as E from './engine.ts';
 import type { Model, PathSample } from './types.ts';
 import type { ProxAxis, ProxResult } from './engine/proximity.ts';
-import { ST, V, REF, pivotK, refModelFree, placeMatrix } from './state.ts';
+import { ST, V, REF, pivotK, refModelFree, placeMatrix, physModel } from './state.ts';
 
 export type ProxUI = {
   /** ¿está activo el rastreador? */
@@ -49,13 +49,13 @@ function source(id: string, fallback: () => { model: Model; name: string; id: st
   const ref = refModelFree();
   const v = ST.variants.find(x => x.id === id);
   if (v) {
-    const m = E.effectiveModel(v);
+    const m = physModel(v);
     return { model: m, name: v.name, A: E.anchorTransform(m, ref, anchor, pivotK(), ST.datums) };
   }
   const ds = ST.datasets.find(x => x.id === id);
   if (ds) {
     const act = ST.variants.find(x => x.id === ST.active && x.visible);
-    const Axf = act ? E.anchorTransform(E.effectiveModel(act), ref, anchor, pivotK(), ST.datums) : new Matrix4();
+    const Axf = act ? E.anchorTransform(physModel(act), ref, anchor, pivotK(), ST.datums) : new Matrix4();
     return { model: ds.model, name: ds.name, A: Axf };
   }
   if (id !== '') return null;
@@ -65,10 +65,10 @@ function source(id: string, fallback: () => { model: Model; name: string; id: st
   return { model: m, name: f.name, A: E.anchorTransform(m, ref, anchor, pivotK(), ST.datums) };
 }
 const srcA = (): Source | null => source(proxUI.a, () => {
-  const v = V(); return v ? { model: E.effectiveModel(v), name: v.name, id: v.id } : null;
+  const v = V(); return v ? { model: physModel(v), name: v.name, id: v.id } : null;
 });
 const srcB = (): Source | null => source(proxUI.b, () => {
-  const v = REF(); return v ? { model: E.effectiveModel(v), name: v.name, id: v.id } : null;
+  const v = REF(); return v ? { model: physModel(v), name: v.name, id: v.id } : null;
 });
 
 /** Muestras con la matriz aplicada (posición y direcciones; la matriz es un
