@@ -622,6 +622,10 @@ export function layerCoin(ctx: SceneCtx): void {
 export const DATUM_AX_COLORS = ['#ff5a5f', '#3fd68c', '#4a8cff'];
 export function layerDatums(ctx: SceneCtx): void {
   if (ST.anchor !== 'datums' || !ST.datums.length) return;
+  /* la capa solo ESCONDE las figuras: el anclaje por los puntos sigue igual */
+  const LD = ctx.L.datums;
+  if (LD && !LD.on) return;
+  const DCOL = LD ? LD.color : COIN_COLOR;
   const refM = refModelFree();
   const nPi = E.fk(refM).pis.length;
   const sec = ctx.M.section;
@@ -639,7 +643,7 @@ export function layerDatums(ctx: SceneCtx): void {
     const q = E.datumPoint(refM, d, nPi, Sref);
     if (!q) continue;
     const m = new Mesh(sph, new MeshBasicMaterial({
-      color: COIN_COLOR, depthTest: false, transparent: true, opacity: .95 }));
+      color: DCOL, depthTest: false, transparent: true, opacity: .95 }));
     m.position.copy(q); m.scale.setScalar(r); m.renderOrder = 998;
     groups.datums.add(m);
     for (let a = 0; a < 3; a++) {
@@ -673,7 +677,7 @@ export function layerDatums(ctx: SceneCtx): void {
         }
       }
     }
-    extraLabels.push({ p: q.clone(), txt, color: COIN_COLOR });
+    extraLabels.push({ p: q.clone(), txt, color: DCOL });
   }
   for (const [P, C] of [[pos, col], [apos, acol]]) {
     if (!P.length) continue;

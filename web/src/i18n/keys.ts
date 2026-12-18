@@ -33,7 +33,7 @@ export type I18nKey =
   | 'pedLiftTip' | 'addPed' | 'seedPed' | 'clearPed' | 'fixEmpty' | 'fixNote' | 'sbFew'
   | 'sbFewTip' | 'sbFlat' | 'sbFlatTip'
   | 'fabHead' | 'fabNeg' | 'fabShort' | 'fabTail' | 'fabOver' | 'fabTube' | 'fabTubeRect'
-  /* pandeo: escena */ | 'lBow'
+  /* pandeo: escena */ | 'lBow' | 'lDatums'
   | 'pins' | 'lPins' | 'lHeld' | 'pinOn' | 'pinOnTip' | 'pinDoRot' | 'pinRotTip'
   | 'pinTol' | 'pinTolTip' | 'pinDamp' | 'pinDampTip' | 'pinDia' | 'pinGap'
   | 'pinReach' | 'pinReachTip' | 'pinYes' | 'pinNo' | 'pinHold' | 'pinHoldTip'

@@ -119,7 +119,7 @@ export const es: Record<I18nKey, string> = {
  csvNear: 'los puntos {i} están a menos de {d} mm del anterior: dos PI pegados inventan un doblez. Revisa la extracción de la nube',
  devRowTip: 'Desviación del doblez {b}. Enter la selecciona en el 3D y en la tabla; las flechas suben y bajan.',
  /* --- la pestana AMARRE: los pines laterales y lo que le cuestan a la barra --- */
- /* pandeo: escena */ lBow: 'Pieza con pandeo',
+ /* pandeo: escena */ lBow: 'Recta de las pandeadas', lDatums: 'Puntos de coincidencia (varios)',
  pins: 'Amarre', lPins: 'Pines', lHeld: 'Barra sujeta',
  pinOn: 'Barra sujeta por los pines',
  pinOnTip: 'Apagado, la barra está libre en el espacio y el programa se comporta exactamente como antes de que los pines existieran. Encendido, la pieza no puede irse a donde la manda la tabla: se queda donde la dejan los pines y se deforma para llegar ahí.',

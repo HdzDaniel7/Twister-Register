@@ -125,7 +125,7 @@ export const de: Record<I18nKey, string> = {
  csvNear: 'die Punkte {i} liegen weniger als {d} mm vom vorherigen entfernt: zwei Schnittpunkte aufeinander erfinden eine Biegung. Punktextraktion prüfen',
  devRowTip: 'Abweichung der Biegung {b}. Enter wählt sie in der 3D-Ansicht und in der Tabelle; die Pfeile gehen auf und ab.',
  /* --- Registerkarte SPANNUNG: seitliche Bolzen und was sie die Stange kosten --- */
- /* pandeo: escena */ lBow: 'Stange mit Krümmung',
+ /* pandeo: escena */ lBow: 'Gerade der verzogenen Modelle', lDatums: 'Bezugspunkte (mehrere)',
  pins: 'Spannung', lPins: 'Bolzen', lHeld: 'Gespannte Stange',
  pinOn: 'Stange von den Bolzen gehalten',
  pinOnTip: 'Aus liegt die Stange frei im Raum und das Programm verhält sich genau wie vor der Einführung der Bolzen. Ein kann das Teil nicht dorthin, wohin die Tabelle es schickt: es bleibt, wo die Bolzen es lassen, und verformt sich, um dorthin zu kommen.',

@@ -117,7 +117,7 @@ export const en: Record<I18nKey, string> = {
  csvNear: 'points {i} sit less than {d} mm from the previous one: two PI on top of each other invent a bend. Check the point extraction',
  devRowTip: 'Deviation of bend {b}. Enter selects it in the 3D view and the table; the arrows move up and down.',
  /* --- the CLAMPING tab: side pins and what they cost the bar --- */
- /* pandeo: escena */ lBow: 'Bowed piece',
+ /* pandeo: escena */ lBow: 'Straight of bowed models', lDatums: 'Coincidence points (multiple)',
  pins: 'Clamping', lPins: 'Pins', lHeld: 'Clamped bar',
  pinOn: 'Bar held by the pins',
  pinOnTip: 'Off, the bar is free in space and the program behaves exactly as it did before pins existed. On, the part cannot go where the table sends it: it stays where the pins leave it and deforms to get there.',

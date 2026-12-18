@@ -6046,4 +6046,28 @@ step('Material por modelo: elegir el lote en Modelos sustituye la pieza física 
   }
 });
 
+step('Vista: la capa «Puntos de coincidencia» esconde esferas y flechas sin cambiar el anclaje', () => {
+  const ST = BC().ST;
+  const an0 = ST.anchor, dt0 = JSON.stringify(ST.datums), on0 = ST.layers.datums.on;
+  try {
+    drawer('ref');
+    const ra = q('input[data-an="datums"]');
+    ra.checked = true; ra.dispatchEvent(new Event('change', { bubbles: true }));
+    if (!ST.datums.length) throw new Error('sin puntos sembrados');
+    const n1 = BC().groups.datums.children.length;
+    const P1 = BC().shownPath().at(-1).p.clone();
+    if (!n1) throw new Error('la capa encendida no dibuja nada');
+    drawer('view');
+    const cb = q('input[data-ly="datums"]');
+    cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true }));
+    if (BC().groups.datums.children.length) throw new Error('quedaron figuras: ' + BC().groups.datums.children.length);
+    if (BC().shownPath().at(-1).p.distanceTo(P1) > 1e-9) throw new Error('esconder movió la pieza');
+    if (ST.anchor !== 'datums') throw new Error('cambió el anclaje');
+    cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true }));
+    if (BC().groups.datums.children.length !== n1) throw new Error('no volvieron');
+  } finally {
+    ST.anchor = an0; ST.datums = JSON.parse(dt0); ST.layers.datums.on = on0; BC().renderAll(); BC().rebuildScene();
+  }
+});
+
 return log.join('\n');

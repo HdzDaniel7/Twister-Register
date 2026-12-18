@@ -23,7 +23,7 @@ export const LAYER_DEF = [
   ['pts', 'lPts', '#D8DFE9'], ['lbl', 'lLbl', '#7E8A9C'],
   ['grid', 'lGrid', '#232C3A'], ['fix', 'lFix', '#3A4658'],
   ['pins', 'lPins', '#57C8D6'], ['held', 'lHeld', '#F5A9E0'],
-  ['bow', 'lBow', '#FFB347'],
+  ['bow', 'lBow', '#FFB347'], ['datums', 'lDatums', '#FFCC00'],
 ];
 /* Paleta de modelos. El primero es el azul nominal: la referencia arranca ahí. */
 export const VAR_COLORS = ['#3FA9F5', '#3FD68C', '#F0A02E', '#A98BF5',
