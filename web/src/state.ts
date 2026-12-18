@@ -1013,6 +1013,18 @@ export const recomputeAll = (): void => {
   ST.datasets.forEach(ds => { rebuildAngles(ds); computeDev(ds); });
 };
 
+/** Tras CUALQUIER cambio del pandeo (material de un modelo, perfil, tabla,
+ *  arrastre, interruptor): la forma física de los modelos cambió sin pasar por
+ *  syncModel(). El pivote de colocación sale de la referencia FÍSICA (ver
+ *  pivotPoint()), así que se vuelve a anotar en el acto, conservando su sitio
+ *  en el taller; si no, el siguiente syncModel() —cualquier otra opción—
+ *  corregía la colocación de golpe y la escena «se arreglaba» sola más tarde.
+ *  Y las piezas medidas se recomparan (devBow) contra su referencia nueva. */
+export function bowChanged(): void {
+  trackPivot(true);
+  recomputeAll();
+}
+
 export function addDataset(model: Model, name: string, src: string, cmd?: Bend[]): Dataset {
   dsSeq += 1;
   /* Toda pieza medida pasa por aquí —importada, simulada o leída de un archivo—

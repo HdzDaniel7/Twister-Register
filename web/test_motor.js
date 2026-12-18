@@ -25,7 +25,7 @@ import { ST, loadModel, syncModel, syncTweak, addMark, addPedestal,
          recomputeAll, setPlanNominal, setPlanName, reportsOf, addReport, setReportVals,
          setReportUse, renameReport, removeReport, reportSummary,
          syncPlan, addDatum, setDatum, seedDatums321,
-         pivotWorld, setPlaceAbs, repivot, trackPivot, shownPis, marksPis,
+         pivotWorld, setPlaceAbs, repivot, trackPivot, bowChanged, shownPis, marksPis,
          setPlaceIn, setPlaceAngle, pivotShown, frameMatrix, placeMatrix as placeMatrixS, shownBowPath, addDataset } from './src/state.ts';
 import { ptUI, ptResult, ptSceneMatrix, setPtMeas, setPtEditTyped, ptEditTyped } from './src/ptstate.ts';
 import * as H from './src/app/history.ts';
@@ -6030,6 +6030,30 @@ console.log('\n— pandeo del material (engine/bow.ts, bowcurve.ts) —');
      !E.modelBow(h1.model) && !!E.modelBow(h2.model));
   ST.restraint.on = held0; ST.pins = [];
   ST.variants.pop(); delete ST.bow.link[v2.id];
+
+  /* cambiar el material de la REFERENCIA mueve su pivote aparente: se anota en
+     el acto, y otra opción cualquiera después (syncModel) ya no recoloca nada */
+  {
+    ST.place.pivot = 3; trackPivot(false);
+    const w0 = pivotWorld().clone();
+    link(true); bowChanged();
+    const pl1 = { ...ST.place }, w1 = pivotWorld().clone();
+    syncModel();
+    ok('material de la referencia: el pivote sigue en su sitio del taller al cambiarlo',
+       w1.distanceTo(w0) < 1e-6, `${w1.distanceTo(w0).toFixed(4)} mm`);
+    ok('  y la opción siguiente no recoloca la pieza (sin salto retrasado)',
+       ST.place.x === pl1.x && ST.place.y === pl1.y && ST.place.z === pl1.z,
+       `Δ ${(ST.place.x - pl1.x).toFixed(3)}, ${(ST.place.y - pl1.y).toFixed(3)}, ${(ST.place.z - pl1.z).toFixed(3)}`);
+    link(false); bowChanged();
+    ST.place.pivot = 0; trackPivot(false);
+  }
+  {
+    const D0 = E.effectiveModel(ST.variants[0]), Db = { ...D0, _bow: E.bowItemsOf(pf) };
+    const dt = [{ id: 'd1', name: 'a', on: true, w: 1, ax: [true, true, true], at: 'pi', i: 6, f: 0 }, { id: 'd2', name: 'b', on: true, w: 1, ax: [true, true, true], at: 'pi', i: 12, f: 0 }];
+    const f0 = E.datumFit(D0, D0, dt), fb = E.datumFit(Db, D0, dt);
+    let dm = 0; for (let i = 0; i < 16; i++) dm = Math.max(dm, Math.abs(f0.M.elements[i] - fb.M.elements[i]));
+    ok('datumFit: la caché distingue la pandeada de la recta', dm > 1e-6, `Δ matriz ${dm.toExponential(2)}`);
+  }
 
   /* el mapa de calor de una pieza medida: contra la referencia FÍSICA */
   const nd0 = ST.datasets.length;

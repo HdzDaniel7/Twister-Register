@@ -9,7 +9,7 @@
    solo se repintan las vistas; el paso de deshacer se apila UNA vez al soltar
    (commit() compara con la cima de la pila). */
 import * as E from '../../engine.ts';
-import { ST } from '../../state.ts';
+import { ST, bowChanged } from '../../state.ts';
 import { rebuildScene } from '../../scene.ts';
 import { renderLeft, renderRight } from '../../panels.ts';
 import { T } from '../../i18n.ts';
@@ -122,6 +122,7 @@ function onUp(e: PointerEvent): void {
   drag = null;
   bowUI.lock = 0;
   /* una vez, al soltar: el documento cambió o no, commit() lo decide */
+  bowChanged();
   renderLeft(); renderRight(); rebuildScene();
   commit();
 }

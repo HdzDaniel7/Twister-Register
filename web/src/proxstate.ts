@@ -105,6 +105,7 @@ export function proxResult(): ProxState | null {
   const tol = ST.model.tol?.point ?? 1;
   const P = placeMatrix();
   const key = JSON.stringify([a.model.bends, a.model.tail, a.model.section, b.model.bends, b.model.tail,
+    (a.model as { _bow?: unknown })._bow ?? null, (b.model as { _bow?: unknown })._bow ?? null,
     a.A.elements, b.A.elements, P.elements, proxUI.axis, tol, ST.datums]);
   if (memo && key === memoKey) return memo;
   const sa = E.buildPath(a.model).samples, sb = E.buildPath(b.model).samples;

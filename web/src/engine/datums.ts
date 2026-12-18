@@ -181,7 +181,9 @@ const CACHE_MAX = 32;
  *  grados quedaron así. */
 export function datumFit(model: Model, ref: Model, datums: Datum[]): DatumFit {
   const act = datums.filter(d => d.on && d.w > 0 && (d.ax[0] || d.ax[1] || d.ax[2]));
-  const key = JSON.stringify([model.bends, model.tail, ref.bends, ref.tail, act]);
+  /* `_bow`: un modelo con lote es OTRA forma con los mismos dobleces */
+  const key = JSON.stringify([model.bends, model.tail, ref.bends, ref.tail, act,
+    (model as { _bow?: unknown })._bow ?? null, (ref as { _bow?: unknown })._bow ?? null]);
   const hit = CACHE.get(key);
   if (hit) return { M: hit.M.clone(), resid: hit.resid, free: hit.free, nCon: hit.nCon };
 

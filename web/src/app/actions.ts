@@ -15,7 +15,7 @@ import {
   addPin, setPins, seedPinsFor,
   syncTweak, zeroTweak, compensatedCommand, loopMeasured, loopPieces,
   measuredSpringback, addAngleDataset, setBoard, angleSummary, applyAngleRec, applyAngleRecRows, angMode, splitReports, applyAngleRecEach, reportsOf, addNominalVariant, addRealVariant, designOf, nominalModel,
-  addReport, refModel,
+  addReport, refModel, bowChanged,
 } from '../state.ts';
 import { angUI, angVals, angleDs, angRepIdx, angSummary, countTyped, draftBoard } from '../panels/angles.ts';
 import { ptUI, applyPointsTarget, addPointsDataset, clearPt, ptAllMeasured } from '../ptstate.ts';
@@ -445,6 +445,7 @@ function bowAction(a: string): void {
     }
     default: return;
   }
+  bowChanged();
   renderLeft(); renderRight(); rebuildScene();
 }
 

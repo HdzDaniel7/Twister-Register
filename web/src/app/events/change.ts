@@ -13,7 +13,7 @@
    Las listas blancas salen de los objetos *_DEFAULT congelados: asi no pueden
    quedarse atras cuando alguien agregue un campo.                          */
 import * as E from '../../engine.ts';
-import { ST, V, syncModel, recomputeAll, seedDatums321, setDatum, setPlaceIn, setPlaceAngle, plAtText } from '../../state.ts';
+import { ST, V, syncModel, recomputeAll, bowChanged, seedDatums321, setDatum, setPlaceIn, setPlaceAngle, plAtText } from '../../state.ts';
 import { rebuildScene } from '../../scene.ts';
 import { renderShell, renderLeft, renderRight, renderStatus, renderPanels } from '../../panels.ts';
 import type { AnchorMode, DeltaKey } from '../../types.ts';
@@ -134,7 +134,7 @@ function onChange(e: Event): void {
  *  lo que la mira —amarre, fixture, cotas, piezas medidas— se recalcula. Con
  *  `full` en false (vistas del panel) basta con repintar. */
 function bowRedraw(full: boolean): void {
-  if (full) recomputeAll();
+  if (full) bowChanged();
   renderLeft(); renderRight(); renderStatus(); rebuildScene();
 }
 function onBow(t: HTMLInputElement, d: DOMStringMap): boolean {
