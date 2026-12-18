@@ -26,6 +26,7 @@ import { shopRead } from '../../i18n/axes.ts';
 import { angUI, angleDs, angVals, angRepIdx, parseDec, angSummary, angDispToAbs } from '../../panels/angles.ts';
 import { setBoard, setReportVals, setReportUse, renameReport, reportsOf, renameDataset, syncPlan, setPlanName, setPlanNominal } from '../../state.ts';
 import { drawRibbon } from '../../ribbon.ts';
+import { bowUI, bowCur } from '../../panels/bow.ts';
 import { proxUI } from '../../proxstate.ts';
 import type { ProxAxis } from '../../engine/proximity.ts';
 import { ptUI, setPtEditTyped, setPtTarget, setPtMeas, setPtBoard } from '../../ptstate.ts';
@@ -120,8 +121,50 @@ function onChange(e: Event): void {
     if (d.orig !== undefined) t.value = d.orig;
     return;
   }
-  void (onDatum(t, d) || onProx(t, d) || onPoints(t, d) || onAngles(t, d) || onScene(t, d) || onModelField(t, d) || onCell(t, d)
+  void (onBow(t, d) || onDatum(t, d) || onProx(t, d) || onPoints(t, d) || onAngles(t, d) || onScene(t, d) || onModelField(t, d) || onCell(t, d)
         || onPlacement(t, d) || onPtStyle(t, d) || onMark(t, d) || onPedestal(t, d) || onTweak(t, d));
+}
+
+/* --- pandeo del material -------------------------------------------------
+   `data-bw` = campos del perfil y de la vista (algunos son de pantalla: la
+   exageración y la referencia no entran en el documento); `data-bi` + `data-k`
+   = una celda de la tabla de pandeos; `data-bm` = el material de una variante
+   en Modelos (vacío = recto). */
+function onBow(t: HTMLInputElement, d: DOMStringMap): boolean {
+  if (d.bm !== undefined) {
+    if (!variantById(d.bm)) return true;
+    if (t.value && ST.bow.profiles.some(p => p.id === t.value)) ST.bow.link[d.bm] = t.value;
+    else delete ST.bow.link[d.bm];
+    renderLeft(); renderRight(); rebuildScene();
+    return true;
+  }
+  if (d.bi !== undefined) {
+    const p = bowCur(), it = p && p.items[+d.bi];
+    if (!p || !it || !d.k) return true;
+    const raw: Record<string, unknown> = { ...it };
+    if (d.k === 'dir' || d.k === 'shape') raw[d.k] = t.value;
+    else if (d.k === 'at' || d.k === 'len' || d.k === 'dev') {
+      const n = parseDec(t.value);
+      if (n === null) { if (d.k !== 'len') return true; raw.len = 0; } else raw[d.k] = n;
+    } else return true;
+    Object.assign(it, E.normBowItem(raw));
+    bowUI.item = +d.bi;
+    renderLeft(); renderRight(); rebuildScene();
+    return true;
+  }
+  if (d.bw === undefined) return false;
+  const p = bowCur();
+  switch (d.bw) {
+    case 'on': ST.bow.on = t.checked; break;
+    case 'sel': bowUI.sel = t.value; bowUI.item = -1; break;
+    case 'name': if (p && t.value.trim()) p.name = t.value.trim(); break;
+    case 'spread': { const n = parseDec(t.value); if (p && n !== null) p.spread = E.clamp(n, 0, 100); break; }
+    case 'exag': bowUI.exag = Math.max(0, +t.value || 0); break;
+    case 'ref': bowUI.ref = t.value === 'tan' ? 'tan' : 'chord'; break;
+    default: return true;
+  }
+  renderLeft(); renderRight(); rebuildScene();
+  return true;
 }
 
 /* --- varios puntos de coincidencia (anclaje 'datums') --------------------

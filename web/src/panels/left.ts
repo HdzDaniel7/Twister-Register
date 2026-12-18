@@ -81,8 +81,22 @@ function vcard(v: Variant): string {
         <span>Δ<b>${nd}</b></span>
         <span title="${esc(T('dTipTip'))}">${T('dTip')} <b class="${shift > .01 ? '' : 'v-dim'}">${fx(shift, 2)}</b></span></div>
       ${choque(v)}
+      ${bowLink(v)}
       ${isref ? '' : `<button class="linkbtn" data-vr="${v.id}">${T('setRef')}</button>`}
     </div>`;
+}
+
+/** Material de la variante: recto o con un perfil de pandeo (Diseño › Pandeo).
+ *  Solo aparece si hay perfiles; la marca ⌒ avisa que está ligado y activo. */
+function bowLink(v: Variant): string {
+  const P = ST.bow.profiles;
+  if (!P.length) return '';
+  const cur = ST.bow.link[v.id] || '';
+  const live = !!cur && ST.bow.on && P.some(p => p.id === cur);
+  return `<div class="bwlink"><label>${T('bwMat')}</label>
+    <select data-bm="${v.id}"><option value="">${T('bwStraight')}</option>${P.map(p =>
+      `<option value="${esc(p.id)}" ${cur === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+    ${live ? `<span class="bwbadge" title="${esc(T('bwLinked'))}">⌒</span>` : ''}</div>`;
 }
 
 /** Si el modelo no cabe en el fixture: contra qué apoyo choca y cuánto se mete.

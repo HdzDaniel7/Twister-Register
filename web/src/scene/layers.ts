@@ -17,7 +17,7 @@ import { pivotName } from '../pivotlabel.ts';
 import * as E from '../engine.ts';
 import {
   ST, pivotK, shownPath, marksPis, refModelFree, heldResult, heldOn, heldOfVariant, placeMatrix,
-  refHeldOn, pedCarrying, datumResult, settleLocal, frameMatrix,
+  refHeldOn, pedCarrying, datumResult, settleLocal, frameMatrix, bowedPath,
 } from '../state.ts';
 import { groups, cssVar, devThreeColor, ghost, solidMat, extraLabels, sharedGeometry } from './stage.ts';
 import { barGeometry } from './geometry.ts';
@@ -778,5 +778,65 @@ export function layerProx(ctx: SceneCtx): void {
     const col = '#' + new Color().setRGB(k[0], k[1], k[2], SRGBColorSpace).getHexString();
     extraLabels.push({ p: st.samples[bi].p.clone(), color: col,
       txt: `${signed && r.v > 0 ? '+' : ''}${r.v.toFixed(2)} mm` });
+  }
+}
+
+/* --- pieza CON PANDEO: sombra translúcida encima de la de diseño -------- */
+/* Misma colocación que su variante (`e.A` y el nodo `root`), en libre: el
+   pandeo no entra en los solventes de amarre (ver `shownBowPath()`). Con la
+   sujeta en pantalla esta capa sigue enseñando la libre. La pieza de diseño
+   no se toca: esta capa solo AÑADE. */
+export function layerBow(ctx: SceneCtx): void {
+  const { L, shown, M } = ctx;
+  if (!L.bow || !L.bow.on || !ST.bow.on) return;
+  for (const e of shown) {
+    const prof = E.bowProfileOf(ST.bow, e.v.id);
+    const items = E.bowItemsOf(prof);
+    if (!prof || !items) continue;
+    const path = bowedPath(e.m, items);
+    /* ALINEADA como el escáner (mejor ajuste contra la de diseño), no con el
+       cabo inicial fijo: con el cabo fijo 0.5 mm en la entrada mueven la punta
+       ~17 mm en la demo, y eso no lo ve nadie que mida de verdad. La matriz
+       va en el marco del modelo, antes de la colocación de la variante. */
+    const AL = e.A.clone().multiply(E.bowAlignMatrix(e.path.samples, path.samples, path.total));
+    /* el sólido, translúcido y más claro que el color de la variante */
+    const c = new Color(e.v.color).lerp(new Color('#ffffff'), .35);
+    const g = barGeometry(path, M.section, () => [c.r, c.g, c.b]);
+    const mat = new MeshStandardMaterial({
+      vertexColors: true, roughness: .55, metalness: .1,
+      transparent: true, opacity: .4, depthWrite: false,
+    });
+    const m = new Mesh(g, mat);
+    m.applyMatrix4(AL);
+    groups.bow.add(m);
+
+    /* los bordes de la banda de incertidumbre: dos líneas finas por el eje */
+    const k = (prof.spread || 0) / 100;
+    if (k > 0) {
+      for (const f of [1 - k, 1 + k]) {
+        const bi = E.bowItemsOf(prof, f);
+        if (!bi) continue;
+        const bp = bowedPath(e.m, bi);
+        const lg = new BufferGeometry().setFromPoints(bp.samples.map(q => q.p));
+        const ln = new Line(lg, new LineBasicMaterial({
+          color: e.v.color, transparent: true, opacity: .8, depthWrite: false }));
+        /* cada borde con su propia alineación, como se mediría esa barra */
+        ln.applyMatrix4(e.A.clone().multiply(E.bowAlignMatrix(e.path.samples, bp.samples, bp.total)));
+        groups.bow.add(ln);
+      }
+    }
+
+    /* de la punta de diseño a la punta pandeada, con su valor en mm */
+    const a = e.path.samples, b = path.samples;
+    if (a.length && b.length) {
+      const p0 = a[a.length - 1].p.clone().applyMatrix4(e.A);
+      const p1 = b[b.length - 1].p.clone().applyMatrix4(AL);
+      const d = p0.distanceTo(p1);
+      if (d > 0.05) {
+        const sg = new BufferGeometry().setFromPoints([p0, p1]);
+        groups.bow.add(new Line(sg, new LineBasicMaterial({ color: L.bow.color })));
+        extraLabels.push({ p: p1, color: e.v.color, txt: `${e.v.name} · ${T('lBow')} · ${d.toFixed(1)} mm` });
+      }
+    }
   }
 }

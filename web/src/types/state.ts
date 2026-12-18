@@ -5,7 +5,7 @@
 import type { Bend, Model, Variant, AnchorMode, DatumMode } from './model.ts';
 import type { Comp, Lims, Load, Mat, Proc, Restraint } from './process.ts';
 import type { MachineFmt } from '../engine/machine.ts';
-import type { Dataset, Place, Frame, Mark, Pedestal, Pin, Tweak, Mode, Plan, PtStyle } from './doc.ts';
+import type { Dataset, Place, Frame, Mark, Pedestal, Pin, Tweak, Mode, Plan, PtStyle, BowState } from './doc.ts';
 import type { Settled } from '../engine/load.ts';
 import type { Datum } from '../engine/datums.ts';
 
@@ -132,4 +132,7 @@ export type State = {
    *  solo para todas las piezas y todos los tableros. Entra en el JSON y en el
    *  deshacer. `syncPlan()` lo mantiene del largo de los dobleces. Ver `Plan`. */
   plan: Plan;
+  /** el pandeo del material por lote. Entra en el JSON y en el deshacer.
+   *  Ver `BowState` y engine/bow.ts */
+  bow: BowState;
 };

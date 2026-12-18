@@ -67,6 +67,7 @@ export function currentDoc(ui?: ToDocExtra['ui']): Doc {
     tweak: hayAjuste ? ST.tweak : [], lims: ST.lims, mach: ST.mach,
     pins: ST.pins, restraint: ST.restraint, load: ST.load, mat: ST.mat,
     plan: ST.plan,
+    bow: ST.bow,
   };
   return E.toDoc(ST.model!, ST.command, ST.comp, ST.proc, ST.datasets,
                  ST.variants, ST.ref, ST.anchor, { ...extra, ui });
@@ -140,6 +141,8 @@ export function applyDoc(d: LoadedDoc): void {
   ST.plan = d.plan ? { names: d.plan.names.slice(), nominal: d.plan.nominal.slice() }
                    : { names: [], nominal: [] };
   syncPlan(ST.model!.bends.length);
+  /* copia honda: el deshacer guarda texto, pero ST se edita en sitio */
+  ST.bow = E.normBow(d.bow);
   for (const x of d.datasets) {
     const ds = addDataset({ ...d.model, bends: (x.bends || []).map(E.bendFrom),
                             tail: x.tail ?? d.model.tail },

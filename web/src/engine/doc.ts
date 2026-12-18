@@ -35,6 +35,8 @@ import { normDatum } from './datums.ts';
 import type { Datum } from './datums.ts';
 import { safeColor } from '../safe.ts';
 import { normPtStyle } from './ptstyle.ts';
+import { normBow, bowOut } from './bow.ts';
+import type { BowState } from '../types.ts';
 
 export const SCHEMA = 'barcomp/2.6';
 /** Esquemas anteriores, cada uno con su cinemática. Se convierten al abrirlos.
@@ -151,6 +153,8 @@ export type ToDocExtra = {
   mach?: MachineFmt;
   /** el plano del documento (internos del CAD y nombres). Ver Plan */
   plan?: Plan;
+  /** el pandeo del material. Ver engine/bow.ts */
+  bow?: BowState;
   ui?: { theme?: UiPrefs['theme']; lang?: UiPrefs['lang']; mode?: UiPrefs['mode']; ptStyle?: UiPrefs['ptStyle'] };
 };
 
@@ -257,6 +261,9 @@ export function toDoc(
        existiera la clave, que es por lo que no hace falta subir SCHEMA: la
        clave añade, no reinterpreta. */
     ...planOut(extra.plan),
+    /* El pandeo, solo si hay perfiles: la clave añade, no reinterpreta, así
+       que no sube SCHEMA y un documento sin pandeo sale idéntico al de antes. */
+    ...bowOut(extra.bow),
     /* Preferencias de la interfaz. No hay localStorage en este proyecto, así
        que tema e idioma viajan con el documento. Clave opcional: un archivo
        sin `ui` no pisa lo que el usuario tenga puesto. */
@@ -559,6 +566,8 @@ export function fromDoc(d: DocIn): LoadedDoc {
     /* sin `plan`, plano vacío: el CAD no dice nada y cada pieza se compara
        contra su tablero, que es lo que hacía antes de que existiera */
     plan: normPlan(d.plan),
+    /* sin `bow`, sin pandeo: la barra recta, como antes de que existiera */
+    bow: normBow(d.bow),
     /* null = el archivo no dijo nada: no se pisa la preferencia actual */
     ui: d.ui ? { theme: d.ui.theme || null, lang: d.ui.lang || null,
                  mode: d.ui.mode || null,

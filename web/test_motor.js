@@ -26,7 +26,7 @@ import { ST, loadModel, syncModel, syncTweak, addMark, addPedestal,
          setReportUse, renameReport, removeReport, reportSummary,
          syncPlan, addDatum, setDatum, seedDatums321,
          pivotWorld, setPlaceAbs, repivot, trackPivot, shownPis, marksPis,
-         setPlaceIn, setPlaceAngle, pivotShown, frameMatrix, placeMatrix as placeMatrixS } from './src/state.ts';
+         setPlaceIn, setPlaceAngle, pivotShown, frameMatrix, placeMatrix as placeMatrixS, shownBowPath } from './src/state.ts';
 import { ptUI, ptResult, ptSceneMatrix, setPtMeas, setPtEditTyped, ptEditTyped } from './src/ptstate.ts';
 import * as H from './src/app/history.ts';
 import { shopShow, shopRead, shopShowXyz, shopAxisLabel, axisLabel,
@@ -5847,6 +5847,138 @@ console.log('\n— flujo de ángulos: ruido y ajuste literal (auditoría, fase B
   const S = E.angleReport(D, { nominal: [], names: [] }, real, lit, E.orientations(D), D);
   ok('ajuste literal: +0.02 y −7.5 tecleados salen +0.02 y −7.5 de Δ, en las dos ramas',
      S.rows.every((r, i) => Math.abs(r.recDelta - adj[i]) < 1e-9), S.rows.map(r => r.recDelta.toFixed(3)).join(' '));
+}
+
+console.log('\n— pandeo del material (engine/bow.ts, bowcurve.ts) —');
+{
+  const near = (a, b, t) => Math.abs(a - b) <= t;
+  const D = E.demoModel();
+  /* 1. sin pandeo, buildPath no se entera: idéntico bit a bit */
+  const p0 = JSON.stringify(E.buildPath(D).samples);
+  ok('pandeo: buildPath sin bow, con null y con [] es idéntico bit a bit',
+     JSON.stringify(E.buildPath(D, E.PATH_SEG, null).samples) === p0
+     && JSON.stringify(E.buildPath(D, E.PATH_SEG, []).samples) === p0);
+  /* pandeo con flecha 0 tampoco toca nada */
+  ok('pandeo: un pandeo con flecha 0 no cambia la trayectoria',
+     JSON.stringify(E.buildPath(D, E.PATH_SEG, [E.newBowItem({ dev: 0 })]).samples) === p0);
+  /* 2. la curvatura de la C cumple su flecha exacta */
+  const k = E.curvOfSag(3, 800);
+  ok('curvOfSag: (1 − cos(κL/2))/κ = flecha', near((1 - Math.cos(k * 400)) / k, 3, 1e-9), k.toExponential(4));
+  /* 3. C de 2 mm contra la cara en toda la barra: la panza sale +2 contra la regla */
+  const arc = [E.newBowItem({ dir: 'T', shape: 'arc', at: 0, len: 0, dev: 2 })];
+  const r = E.bowRaw(arc, 1000);
+  const mxT = Math.max(...r.tc), mxW = Math.max(...r.wc.map(Math.abs));
+  ok('bowRaw: C +2 mm de cara → flecha +2 contra la cuerda, canto intacto',
+     near(mxT, 2, 0.01) && mxW < 1e-12, `T ${mxT.toFixed(4)}  W ${mxW}`);
+  const sag = E.bowSagOf(arc, 1000);
+  ok('bowSagOf: lee la misma flecha con su signo', near(sag.T, 2, 0.01) && sag.W === 0);
+  /* 4. canto: solo w */
+  const rw = E.bowRaw([E.newBowItem({ dir: 'W', at: 0, len: 0, dev: -1.5 })], 1000);
+  ok('bowRaw: C −1.5 de canto → panza −1.5 en w, cara intacta',
+     near(Math.min(...rw.wc), -1.5, 0.01) && Math.max(...rw.t.map(Math.abs)) < 1e-12);
+  /* 5. joroba: vuelve a la misma recta */
+  const rb = E.bowRaw([E.newBowItem({ shape: 'bump', at: 200, len: 400, dev: 1 })], 1000);
+  ok('bowRaw: joroba de 1 mm sale y vuelve a la recta (sin giro neto)',
+     near(Math.max(...rb.t), 1, 0.01) && Math.abs(rb.t[rb.t.length - 1]) < 1e-3,
+     `pico ${Math.max(...rb.t).toFixed(4)} final ${rb.t[rb.t.length - 1].toExponential(2)}`);
+  /* 6. S: dos lóbulos opuestos, el primero hacia el signo */
+  const rs = E.bowRaw([E.newBowItem({ shape: 's', at: 0, len: 0, dev: 1 })], 1000);
+  const half = rs.s.findIndex(s => s >= 500);
+  ok('bowRaw: S de 1 mm → +1 en la primera mitad y −1 en la segunda contra la cuerda',
+     near(Math.max(...rs.tc.slice(0, half)), 1, 0.02) && near(Math.min(...rs.tc.slice(half)), -1, 0.02));
+  /* 7. barra recta de 1000: la C desvía la punta ≈ 4·flecha contra la tangente inicial */
+  const R = E.normalizeModel({ name: 'r', section: { width: 40, thickness: 12, chamfer: 1, endLen: 20 },
+    tol: { angle: .3, rot: .5, feed: .5, point: 1 }, tail: 1000, bends: [] });
+  const ef = E.bowEffect(R, arc);
+  ok('bowEffect: barra recta, C +2 → punta ≈ −8 mm en y (cóncava hacia −y)',
+     near(ef.tip.d.y, -8, 0.05) && Math.abs(ef.tip.d.z) < 1e-9, `Δ ${ef.tip.d.y.toFixed(3)}`);
+  /* 8. pieza doblada: pandeo solo en la recta de entrada mueve todo lo de después */
+  const first = D.bends[0].feed;
+  const ent = [E.newBowItem({ dir: 'T', at: 0, len: first * 0.8, dev: 0.5 })];
+  const ed = E.bowEffect(D, ent);
+  ok('bowEffect: 0.5 mm en la entrada mueve los dobleces y la punta; más lejos, más',
+     ed.max > 0.5 && ed.tip.mag > ed.bends[1].mag, `doblez2 ${ed.bends[1].mag.toFixed(2)} punta ${ed.tip.mag.toFixed(2)}`);
+  ok('bowEffect: sin pandeo, Δ = 0', E.bowEffect(D, null).max === 0);
+  /* 9. banda: baja < tecleada < alta */
+  const prof = { id: 'b1', name: 'L', spread: 30, items: ent };
+  const band = E.bowBand(D, prof);
+  ok('bowBand: la banda ordena la punta (baja < media < alta)',
+     band.lo.tip.mag < band.mid.tip.mag && band.mid.tip.mag < band.hi.tip.mag);
+  /* 10. el documento: sin perfiles no hay clave; con perfiles va y vuelve */
+  const st = { on: true, profiles: [prof], link: { v1: 'b1', v9: 'nada' } };
+  const d0 = E.toDoc(D, null, null, null, [], [], null, 'pivot', {});
+  const d1 = E.toDoc(D, null, null, null, [], [], null, 'pivot', { bow: st });
+  const back = E.fromDoc(JSON.parse(JSON.stringify(d1))).bow;
+  ok('doc: sin pandeo no se escribe `bow`', !('bow' in d0));
+  ok('doc: el pandeo va y vuelve; el enlace a un perfil inexistente se descarta',
+     back.profiles.length === 1 && back.profiles[0].items[0].dev === 0.5
+     && back.link.v1 === 'b1' && !('v9' in back.link) && back.on === true);
+  ok('doc: un archivo sin `bow` abre sin pandeo', E.fromDoc(JSON.parse(JSON.stringify(d0))).bow.profiles.length === 0);
+  /* 11. perfil ligado solo si está encendido */
+  ok('bowProfileOf: ligado y encendido → perfil; apagado → null',
+     E.bowProfileOf(st, 'v1') === prof && E.bowProfileOf({ ...st, on: false }, 'v1') === null
+     && E.bowProfileOf(st, 'v2') === null);
+  /* 12. saneado: la flecha no pasa de L/4 ni el signo se pierde */
+  ok('normBowItem: flecha recortada a L/4 y basura a valores sanos',
+     E.normBowItem({ len: 100, dev: -90 }).dev === -25 && E.normBowItem('x').dir === 'T');
+
+  /* ---- lo que vería el escáner (bowscan.ts) ---- */
+  const s0 = E.bowScan(D, null);
+  ok('bowScan: el interno de diseño por rectas ajustadas = internalAngles()',
+     s0.rows.every((r, i) => near(r.design, E.internalAngles(D)[i], 1e-6)));
+  ok('bowScan: sin pandeo, Δ interno, Δ giro y residuos a cero',
+     s0.rows.every(r => Math.abs(r.dInt) < 1e-9 && (r.dRot == null || Math.abs(r.dRot) < 1e-9))
+     && s0.maxResid < 1e-9);
+  /* barra recta: alinear se come el giro; queda la flecha */
+  const sr = E.bowScan(R, arc);
+  ok('bowScan: barra recta con C de 2 mm, alineada → residuo < flecha y ≪ los 8 mm sin alinear',
+     sr.maxResid < 2 && sr.maxResid > 0.3, `max ${sr.maxResid.toFixed(3)} rms ${sr.rms.toFixed(3)}`);
+  /* una L: pierna 1 de 500 con 1 mm de panza hacia +y (en el plano del doblez) */
+  const Lm = E.normalizeModel({ name: 'L', section: { width: 40, thickness: 12, chamfer: 1, endLen: 20 },
+    tol: { angle: .3, rot: .5, feed: .5, point: 1 }, tail: 500,
+    bends: [{ feed: 500, rot: 0, angle: 90, radius: 30 }] });
+  const leg = E.legSpans(Lm)[0];
+  const itT = [E.newBowItem({ dir: 'T', at: leg[0], len: leg[1] - leg[0], dev: 1 })];
+  const itW = [E.newBowItem({ dir: 'W', at: leg[0], len: leg[1] - leg[0], dev: 1 })];
+  const kL = E.curvOfSag(1, leg[1] - leg[0]) * (leg[1] - leg[0]) / 2 * 180 / Math.PI;
+  const sT = E.bowScan(Lm, itT), sW = E.bowScan(Lm, itW);
+  /* La panza +y deja la pierna cóncava hacia −y: su tangente final gira κL/2
+     hacia −y. Si el doblez va hacia +y, eso le quita doblez (más abierto, +);
+     si va hacia −y, se lo suma (más cerrado, −). El lado sale de la geometría. */
+  const tipY = E.buildPath(Lm).samples.at(-1).p.y;
+  const expT = (tipY > 0 ? 1 : -1) * kL;
+  ok('bowScan: 1 mm de cara en la pierna → el interno aparente cambia κL/2, con el signo del lado del doblez',
+     near(sT.rows[0].dInt, expT, 0.02 * kL), `Δ ${sT.rows[0].dInt.toFixed(4)}° esperado ${expT.toFixed(4)}°`);
+  ok('bowScan: el mismo pandeo de canto (fuera del plano) casi no mueve el interno',
+     Math.abs(sW.rows[0].dInt) < 0.05 * Math.abs(sT.rows[0].dInt), `Δ ${sW.rows[0].dInt.toExponential(2)}°`);
+  /* fuera del plano sí cambia el diedro: Z de dos dobleces, canto en la pierna del medio */
+  const Z = E.normalizeModel({ name: 'Z', section: { width: 40, thickness: 12, chamfer: 1, endLen: 20 },
+    tol: { angle: .3, rot: .5, feed: .5, point: 1 }, tail: 300,
+    bends: [{ feed: 300, rot: 0, angle: 60, radius: 30 }, { feed: 400, rot: 0, angle: 60, radius: 30 }] });
+  const mid = E.legSpans(Z)[1];
+  const sZ = E.bowScan(Z, [E.newBowItem({ shape: 's', dir: 'W', at: mid[0], len: mid[1] - mid[0], dev: 1 })]);
+  ok('bowScan: una S de canto en la pierna del medio aparece como giro (ángulo doble)',
+     Math.abs(sZ.rows[0].dRot) > 0.05, `Δgiro ${sZ.rows[0].dRot.toFixed(3)}°`);
+}
+
+/* pieza pandeada en la escena: helper de estado */
+{
+  loadModel(E.demoModel());
+  const vid = ST.variants[0].id, saved = ST.bow;
+  ST.bow = E.bowStateDefault();
+  ok('shownBowPath: sin perfil → null', shownBowPath(vid) === null);
+  const pf = { id: 'b1', name: 'L', spread: 30, items: [E.newBowItem({ at: 0, len: 0, dev: 2 })] };
+  ST.bow = { on: true, profiles: [pf], link: { [vid]: 'b1' } };
+  const bp = shownBowPath(vid), dp = shownPath();
+  /* alineada por mejor ajuste: el cabo inicial ya no coincide, pero la punta
+     queda mucho más cerca que con el cabo fijo */
+  const fixedTip = E.bowEffect(E.effectiveModel(ST.variants[0]), pf.items).tip.mag;
+  const alTip = bp ? bp[bp.length - 1].p.distanceTo(dp[dp.length - 1].p) : 0;
+  ok('shownBowPath: con perfil difiere de la de diseño y, alineada, la punta se mueve menos que con cabo fijo',
+     !!bp && alTip > 0.1 && alTip < fixedTip, `alineada ${alTip.toFixed(2)} · cabo fijo ${fixedTip.toFixed(2)} mm`);
+  ST.bow.on = false;
+  ok('shownBowPath: apagado → null', shownBowPath(vid) === null);
+  ST.bow = saved;
 }
 
 console.log(`\n${fails ? fails + ' PRUEBA(S) FALLARON' : 'todas las pruebas pasaron'}\n`);

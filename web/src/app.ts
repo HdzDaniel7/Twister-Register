@@ -52,6 +52,7 @@ import { useTheme, bindScheme } from './app/theme.ts';
 import { bindPhone } from './app/phone.ts';
 import { bindClick } from './app/events/click.ts';
 import { bindChange } from './app/events/change.ts';
+import { bindBow } from './app/events/bow.ts';
 import { bindKeyboard } from './app/events/keyboard.ts';
 import { bindGrips } from './app/events/grips.ts';
 import { bindSignKey } from './app/events/sign.ts';
@@ -65,6 +66,7 @@ import { proxUI } from './proxstate.ts';
 function bind(): void {
   bindClick();
   bindChange();
+  bindBow();
   bindKeyboard();
   bindGrips();
   bindSignKey();

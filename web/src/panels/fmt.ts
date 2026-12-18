@@ -34,7 +34,7 @@ export const MODES: Mode[] = ['model', 'meas', 'comp'];
    de pestañas puesta se ven 4 filas donde antes se veían 5. Los umbrales se
    dejan puestos antes de doblar, no en mitad del lazo. */
 export const TABS_OF: Record<Mode, string[]> = {
-  model: ['model', 'section', 'ptstyle', 'points', 'fixture', 'pins', 'lims', 'mach'],
+  model: ['model', 'section', 'ptstyle', 'bow', 'points', 'fixture', 'pins', 'lims', 'mach'],
   meas: [], comp: ['comp'],
 };
 /** Cómo se AGRUPAN en la barra (auditoría 2026-11-12, fase D). Siete pestañas
@@ -44,7 +44,7 @@ export const TABS_OF: Record<Mode, string[]> = {
  *  al lado un selector con las suyas. `ST.tab` sigue guardando la pestaña real,
  *  así que un archivo viejo abre donde estaba. */
 export const TAB_GROUPS: Record<Mode, [string, string[]][]> = {
-  model: [['model', ['model']], ['tabDesign', ['section', 'ptstyle']], ['points', ['points']],
+  model: [['model', ['model']], ['tabDesign', ['section', 'ptstyle', 'bow']], ['points', ['points']],
           ['tabHold', ['fixture', 'pins']], ['mach', ['mach', 'lims']]],
   meas: [], comp: [['comp', ['comp']]],
 };
@@ -58,10 +58,10 @@ export const fold = (id: string, title: string, body: string): string =>
   `<details class="fold" data-fold="${id}" ${openFolds.has(id) ? 'open' : ''}><summary>${title}</summary>${body}</details>`;
 
 /** Rótulo de una sub-pestaña cuando no es la clave de su id. */
-export const SUB_LABEL: Record<string, string> = { section: 'secCross', ptstyle: 'psTab' };
+export const SUB_LABEL: Record<string, string> = { section: 'secCross', ptstyle: 'psTab', bow: 'bwTab' };
 
 /** Compatibilidad: la lista plana que usaba renderRight() antes de los modos. */
-export const TABS = ['model', 'section', 'ptstyle', 'points', 'fixture', 'pins', 'lims', 'mach', 'comp'];
+export const TABS = ['model', 'section', 'ptstyle', 'bow', 'points', 'fixture', 'pins', 'lims', 'mach', 'comp'];
 export const fx = (v: number | null | undefined, n: number = 2): string =>
   (v === null || v === undefined || !isFinite(v)) ? '—' : v.toFixed(n);
 /** Valor para un campo EDITABLE. Al menos `min` decimales y hasta `max`, sin

@@ -83,9 +83,10 @@
    herramienta circular, y el arco es siempre uno solo — ver bendDecomp().
    ========================================================================= */
 import { Matrix4, Vector3 } from 'three';
-import type { Bend, Model, Orientation, RowLength, PathSample } from '../types.ts';
+import type { Bend, Model, Orientation, RowLength, PathSample, BowItem } from '../types.ts';
 import { D2R, R2D, clamp, wrapTurn, wrap180, eye, trans, rotX, rotAxis, posOf, basisOf } from './math.ts';
 import { newBend, bendFrom } from './bend.ts';
+import { BOW_STEP, bowCurv, bowTouches, bowBreaks } from './bowcurve.ts';
 
 /* --------------------------------------------------------------- cinemática */
 /** Ángulo ABSOLUTO del eje de doblado en cada estación, en grados.
@@ -537,7 +538,15 @@ const BP_V = new Vector3(), BP_X = new Vector3(1, 0, 0);
  *  de 250. */
 export const PATH_SEG = 12;
 
-export function buildPath(model: Model, arcSeg = PATH_SEG): { samples: PathSample[]; total: number } {
+/* Trabajo de la recta pandeada. Mismo motivo que BP_*: sin basura por paso. */
+const BW_R = new Matrix4(), BW_W = new Vector3();
+
+/** @param bow  pandeos del material (ver engine/bowcurve.ts). Sin ellos, o
+ *  vacíos, el resultado es IDÉNTICO bit a bit al de siempre: el amarre, la
+ *  carga y los solventes llaman sin este argumento y no deben notar nada. Con
+ *  ellos, las rectas que toca algún pandeo se integran a pasos de ≤ BOW_STEP
+ *  mm con la curvatura en el punto medio; los arcos de doblez no se tocan. */
+export function buildPath(model: Model, arcSeg = PATH_SEG, bow?: BowItem[] | null): { samples: PathSample[]; total: number } {
   const S: PathSample[] = [];
   const F = eye();
   let s = 0;
@@ -549,8 +558,40 @@ export function buildPath(model: Model, arcSeg = PATH_SEG): { samples: PathSampl
   const B = model.bends, LEN = rowLengths(model);
   /* el eje de doblado ABSOLUTO de cada estación: `rot` solo dice cuánto gira */
   const ejes = axisAngles(model);
+  const bowed = !!(bow && bow.length);
+  const total = bowed ? developedLength(model) : 0;
+  const cuts = bowed ? bowBreaks(bow!, total) : [];
+
+  /* Media rotación de curvatura: Rz(kT·h)·Ry(−kW·h) en una sola, alrededor del
+     vector (0, −kW, kT). A pasos cortos el orden de las dos no se nota. */
+  const bend = (kT: number, kW: number, h: number) => {
+    BW_W.set(0, -kW * h, kT * h);
+    const a = BW_W.length();
+    if (a > 1e-15) F.multiply(BW_R.makeRotationAxis(BW_W.multiplyScalar(1 / a), a));
+  };
+  const runBowed = (len: number, twDeg: number, twLen: number, s0: number) => {
+    let sc = s0;
+    for (const [dl, dt] of twistSpans(len, twDeg, twLen)) {
+      const s1 = sc + dl;
+      /* nodos: los bordes de la curvatura que caen dentro, y paso ≤ BOW_STEP */
+      const nodes = [sc, ...cuts.filter(c => c > sc + 1e-9 && c < s1 - 1e-9), s1];
+      for (let j = 0; j + 1 < nodes.length; j++) {
+        const a = nodes[j], b = nodes[j + 1], n = Math.max(1, Math.ceil((b - a) / BOW_STEP));
+        const ds = (b - a) / n, dtw = dl > 1e-12 ? dt * ds / dl : 0;
+        for (let k = 0; k < n; k++) {
+          const [kT, kW] = bowCurv(bow!, a + (k + 0.5) * ds, total);
+          bend(kT, kW, ds / 2);
+          F.multiply(BP_T.makeTranslation(ds, 0, 0)).multiply(BP_RX.makeRotationX(dtw));
+          bend(kT, kW, ds / 2);
+          push(F, a + (k + 1) * ds);
+        }
+      }
+      sc = s1;
+    }
+  };
 
   const runStraight = (len: number, twDeg: number, twLen: number, s0: number) => {
+    if (bowed && bowTouches(bow, s0, s0 + len, total)) { runBowed(len, twDeg, twLen, s0); return; }
     let acc = 0, twAcc = 0;
     for (const [dl, dt] of twistSpans(len, twDeg, twLen)) {
       acc += dl; twAcc += dt;

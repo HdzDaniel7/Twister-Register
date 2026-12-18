@@ -168,6 +168,49 @@ export type MeasMethod = 'cloud' | 'angles' | 'points';
  *  (la pantalla pone B{i+1}) y `null` es «el plano no da este ángulo». */
 export type Plan = { names: string[]; nominal: (number | null)[] };
 
+/* ----------------------------------------------------------------- pandeo */
+
+/** Hacia dónde se curva el material: `'T'` = contra la CARA (desvío a lo
+ *  grueso, eje y local), `'W'` = contra el CANTO (desvío a lo ancho, eje z
+ *  local). Las mismas letras que `Orientation`. */
+export type BowDir = 'T' | 'W';
+/** Forma del pandeo dentro de su tramo:
+ *  · `arc`  — curvatura constante (una C). Gira todo lo que viene después.
+ *  · `s`    — dos medias C opuestas. Desplaza, casi no gira.
+ *  · `bump` — joroba local: sale y vuelve a la misma recta, sin giro neto. */
+export type BowShape = 'arc' | 's' | 'bump';
+/** Un pandeo sobre la barra RECTA, antes de doblar. Coordenada del MATERIAL:
+ *  mm desde el cabo inicial sobre la longitud desarrollada. */
+export type BowItem = {
+  dir: BowDir;
+  shape: BowShape;
+  /** dónde empieza, mm desde el cabo inicial */
+  at: number;
+  /** largo del tramo, mm. 0 = toda la barra (desde `at` hasta el final) */
+  len: number;
+  /** flecha con signo, mm: la luz bajo la regla puesta sobre el tramo.
+   *  + = hacia +y (cara) o +z (canto) del marco local de la barra */
+  dev: number;
+};
+/** Un perfil de LOTE: el pandeo típico de un material. Se liga a variantes. */
+export type BowProfile = {
+  /** cadena 'b1', 'b2'... Se compara con === */
+  id: string;
+  name: string;
+  /** incertidumbre de la regla, % de la flecha (±). Da la banda min–max */
+  spread: number;
+  items: BowItem[];
+};
+/** El pandeo del documento: perfiles, a qué variante va cada uno y el
+ *  interruptor general. Es DATO de material, no compensación: nunca toca la
+ *  variante ni el tablero. Viaja en el JSON y entra en el deshacer. */
+export type BowState = {
+  on: boolean;
+  profiles: BowProfile[];
+  /** id de variante → id de perfil */
+  link: Record<string, string>;
+};
+
 /** El tablero con el que se dobló una pieza medida por ángulos, congelado al
  *  darla de alta. `vid`/`name` dicen qué variante era; `bends` son sus
  *  dobleces EFECTIVOS (base + Δ) en ese momento. Se copian porque el tablero
@@ -425,6 +468,9 @@ export type Doc = {
    *  solo si tiene algo: un documento sin plano sale idéntico al de antes de
    *  que existiera la clave. Ver `Plan`. */
   plan?: Plan;
+  /** el pandeo del material. Opcional y solo si hay perfiles: un documento
+   *  sin pandeo sale idéntico al de antes. Ver `BowState`. */
+  bow?: BowState;
   ui: Required<UiPrefs>;
 };
 
@@ -482,6 +528,8 @@ export type LoadedDoc = {
   tweak: Tweak[];
   /** el plano, saneado; vacío si el archivo no lo traía */
   plan: Plan;
+  /** el pandeo, saneado; vacío y apagado si el archivo no lo traía */
+  bow: BowState;
   /** null = el archivo no dijo nada: no se pisa la preferencia actual */
   ui: { theme: string | null; lang: string | null; mode: string | null; ptStyle: PtStyle | null } | null;
 };

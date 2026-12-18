@@ -9,7 +9,7 @@
 import * as E from './engine.ts';
 import type {
   AnchorMode, Bend, Comp, Dataset, DatumMode, Frame, Mark, Model, PathSample, Pedestal, Pin, Place, Proc,
-  Lims, Mat, Restraint, State, Tweak, Variant, Springback, AngleSummary, Plan, MeasReport, Board,
+  Lims, Mat, Restraint, State, BowItem, Tweak, Variant, Springback, AngleSummary, Plan, MeasReport, Board,
 } from './types.ts';
 import { Matrix4 } from 'three';
 import type { Vector3 } from 'three';
@@ -23,6 +23,7 @@ export const LAYER_DEF = [
   ['pts', 'lPts', '#D8DFE9'], ['lbl', 'lLbl', '#7E8A9C'],
   ['grid', 'lGrid', '#232C3A'], ['fix', 'lFix', '#3A4658'],
   ['pins', 'lPins', '#57C8D6'], ['held', 'lHeld', '#F5A9E0'],
+  ['bow', 'lBow', '#FFB347'],
 ];
 /* Paleta de modelos. El primero es el azul nominal: la referencia arranca ahí. */
 export const VAR_COLORS = ['#3FA9F5', '#3FD68C', '#F0A02E', '#A98BF5',
@@ -69,6 +70,7 @@ export const ST: State = {
   tweak: [],
   /* el PLANO: internos del CAD y nombres de los dobleces, uno por documento */
   plan: { names: [], nominal: [] },
+  bow: E.bowStateDefault(),
 };
 
 let varSeq = 1, dsSeq = 0, markSeq = 0, pedSeq = 0, pinSeq = 0;
@@ -1381,4 +1383,40 @@ export function applyAngleRecRows(rows: AngleSummary['rows'], src: Variant, base
      piezas por ángulos no se mueven: van con su tablero */
   recomputeAll();
   return w.id;
+}
+
+/* ------------------------------------------------- la pieza CON PANDEO */
+/* Capa ADICIONAL: la pieza que saldría con el material del lote. La de diseño
+   / tablero sigue siendo la referencia y no se sustituye. Se dibuja LIBRE con
+   la misma colocación que su variante; el pandeo no entra en los solventes de
+   amarre ni de carga (siguen llamando a buildPath sin él). */
+type BowPathResult = ReturnType<typeof E.buildPath>;
+const bowCache = new Map<string, BowPathResult>();
+/** buildPath con pandeo, cacheado por (modelo efectivo, pandeos). Integra a
+ *  pasos de 5 mm, así que no se reconstruye en cada cuadro. */
+export function bowedPath(m: Model, items: BowItem[]): BowPathResult {
+  const key = JSON.stringify([m.bends, m.tail, m.section, items]);
+  let r = bowCache.get(key);
+  if (!r) {
+    if (bowCache.size > 64) bowCache.clear();
+    r = E.buildPath(m, E.PATH_SEG, items);
+    bowCache.set(key, r);
+  }
+  return r;
+}
+
+/** La trayectoria COLOCADA de la variante `vid` con el pandeo de su perfil
+ *  (f = 1 tecleada; 1 ± spread/100 = bordes de la banda), con la misma matriz
+ *  que `shownPath()` para la libre y ALINEADA por mejor ajuste contra la de
+ *  diseño (como el escáner; igual que la capa 3D). Null si no hay perfil
+ *  ligado, el pandeo está apagado o el perfil no tiene flechas. */
+export function shownBowPath(vid: string, f = 1): PathSample[] | null {
+  const v = ST.variants.find(x => x.id === vid);
+  const items = E.bowItemsOf(E.bowProfileOf(ST.bow, vid), f);
+  if (!v || !items) return null;
+  const vm = E.effectiveModel(v);
+  const A = E.anchorTransform(vm, refModelFree(), ST.anchor, pivotK(), ST.datums);
+  const bp = bowedPath(vm, items);
+  const AL = E.bowAlignMatrix(E.buildPath(vm).samples, bp.samples, bp.total);
+  return E.placePath(placeMatrix().multiply(A).multiply(AL), bp.samples);
 }

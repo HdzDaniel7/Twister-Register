@@ -5677,7 +5677,7 @@ step('Diseño: dos sub-pestañas y cambiar la forma de los puntos reconstruye si
   q('[data-md="model"]').click();
   q('#tabs > [data-t="section"]').click();
   const sub = [...document.querySelectorAll('#tabs .subtabs button')].map(b => b.dataset.t);
-  if (sub.join(',') !== 'section,ptstyle') throw new Error('selector: ' + sub.join(','));
+  if (sub.join(',') !== 'section,ptstyle,bow') throw new Error('selector: ' + sub.join(','));
   q('#tabs .subtabs [data-t="ptstyle"]').click();
   if (!q('#panes [data-ps="nat.shape"]')) throw new Error('no está el selector de forma');
   for (const f of ['cube', 'cross', 'ring', 'octa', 'sphere']) {
@@ -5686,6 +5686,58 @@ step('Diseño: dos sub-pestañas y cambiar la forma de los puntos reconstruye si
     if (BC().ST.ptStyle.nat.shape !== f) throw new Error('no guardó ' + f);
   }
   q('#tabs [data-t="model"]').click();
+});
+step('Pandeo: perfil nuevo, pandeo desde la tabla, vistas y efecto', () => {
+  q('[data-md="model"]').click();
+  q('#tabs > [data-t="section"]').click();
+  q('#tabs .subtabs [data-t="bow"]').click();
+  if (BC().ST.bow.profiles.length) throw new Error('debería partir sin perfiles');
+  q('#panes [data-a="bowadd"]').click();
+  if (BC().ST.bow.profiles.length !== 1) throw new Error('no agregó el perfil');
+  q('#panes [data-a="bowitemadd"]').click();
+  const P = () => BC().ST.bow.profiles[0];
+  if (P().items.length !== 1) throw new Error('no agregó el pandeo');
+  if (document.querySelectorAll('#bowviews svg.bwsvg').length !== 2) throw new Error('faltan las dos vistas');
+  if (!/×\d+/.test(q('#bowviews svg text.ex').textContent)) throw new Error('la exageración no está rotulada');
+  const dev = q('#panes input[data-bi="0"][data-k="dev"]');
+  if (!dev.hasAttribute('data-neg') || dev.type !== 'text') throw new Error('la flecha debe ser text con data-neg');
+  dev.value = '-2,5'; dev.dispatchEvent(new Event('change', { bubbles: true }));
+  if (P().items[0].dev !== -2.5) throw new Error('flecha: ' + P().items[0].dev);
+  const sel = q('#panes select[data-bi="0"][data-k="dir"]');
+  sel.value = 'W'; sel.dispatchEvent(new Event('change', { bubbles: true }));
+  if (P().items[0].dir !== 'W') throw new Error('dirección');
+  if (!document.querySelector('#panes table.bwtab tr[data-bs="0"]')) throw new Error('falta la fila');
+  if (!/B1/.test(q('#bowviews').innerHTML)) throw new Error('faltan las marcas de doblez');
+  /* el efecto: tabla por doblez con Δ interno, Δ giro y residuo */
+  if (!/Δ|bwColInt|interno|Internal/i.test(q('#panes').textContent)) throw new Error('falta el efecto');
+  /* duplicar y borrar */
+  q('#panes [data-a="bowdup"]').click();
+  if (BC().ST.bow.profiles.length !== 2) throw new Error('no duplicó');
+  q('#panes [data-a="bowdel"]').click();
+  if (BC().ST.bow.profiles.length !== 1) throw new Error('no borró');
+  /* editar cambia el documento y se deshace */
+  hotkey('z', { ctrlKey: true });
+  hotkey('y', { ctrlKey: true });
+});
+step('Pandeo: ligar el perfil a una variante desde Modelos, apagar y deshacer', () => {
+  if (!BC().ST.bow.profiles.length) throw new Error('sin perfil');
+  const pid = BC().ST.bow.profiles[0].id, vid = BC().ST.active;
+  drawer('models');
+  const s = q(`#lf select[data-bm="${vid}"]`);
+  if (s.options.length !== BC().ST.bow.profiles.length + 1) throw new Error('opciones del material');
+  s.value = pid; s.dispatchEvent(new Event('change', { bubbles: true }));
+  if (BC().ST.bow.link[vid] !== pid) throw new Error('no ligó');
+  if (!document.querySelector('#lf .bwbadge')) throw new Error('falta el indicador');
+  const ph = BC().E.bowProfileOf(BC().ST.bow, vid);
+  if (!ph || ph.id !== pid) throw new Error('bowProfileOf no ve el enlace');
+  hotkey('z', { ctrlKey: true });
+  if (BC().ST.bow.link[vid]) throw new Error('deshacer no quitó el enlace');
+  hotkey('y', { ctrlKey: true });
+  if (BC().ST.bow.link[vid] !== pid) throw new Error('rehacer no repuso el enlace');
+  const s2 = q(`#lf select[data-bm="${vid}"]`);
+  s2.value = ''; s2.dispatchEvent(new Event('change', { bubbles: true }));
+  if (BC().ST.bow.link[vid]) throw new Error('recto no borró la clave');
+  q('[data-dr="models"]').click();
 });
 step('menús: coincidencia y colocación viven juntas en Referencia y ya no en Modelos ni en Vista', () => {
   drawer('ref');

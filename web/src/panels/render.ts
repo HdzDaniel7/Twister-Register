@@ -10,6 +10,7 @@ import { paneModel } from './model.ts';
 import { paneSection } from './section.ts';
 import { panePoints } from './points.ts';
 import { panePtStyle } from './ptstyle.ts';
+import { paneBow } from './bow.ts';
 import { paneFixture } from './fixture.ts';
 import { paneLims } from './lims.ts';
 import { paneMach } from './mach.ts';
@@ -74,10 +75,10 @@ export function renderRight(): void {
      'meas', o en 'comp' mientras se modela, cae en la primera del modo */
   const tabs = TABS_OF[ST.mode];
   if (!tabs.includes(ST.tab)) ST.tab = tabs[0];
-  const pane = { model: paneModel, section: paneSection, ptstyle: panePtStyle, points: panePoints,
+  const pane = { model: paneModel, section: paneSection, ptstyle: panePtStyle, bow: paneBow, points: panePoints,
                  fixture: paneFixture, pins: panePins, lims: paneLims,
                  mach: paneMach, comp: paneComp
-               }[ST.tab as 'model' | 'section' | 'ptstyle' | 'points' | 'fixture' | 'pins'
+               }[ST.tab as 'model' | 'section' | 'ptstyle' | 'bow' | 'points' | 'fixture' | 'pins'
                  | 'lims' | 'mach' | 'comp'];
   $('#panes')!.innerHTML = pane(M!);
   if (host) host.scrollTop = keep;

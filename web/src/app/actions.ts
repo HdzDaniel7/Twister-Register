@@ -5,7 +5,8 @@
    no se escucha nada del DOM.                                              */
 import * as E from '../engine.ts';
 import { T } from '../i18n.ts';
-import type { DeltaKey, Model, Variant } from '../types.ts';
+import type { DeltaKey, Model, Variant, BowProfile } from '../types.ts';
+import { bowUI, bowCur } from '../panels/bow.ts';
 import {
   ST, V, VAR_COLORS, syncModel, newVid, loadModel,
   activeDataset, addDataset, syncCommand, resetCommand,
@@ -411,7 +412,44 @@ export function setPivot(i: number): void {
   refresh(); renderLeft(); renderStatus();
 }
 
+/** Perfiles de pandeo: nuevo, duplicar, borrar, agregar un pandeo, y el orden y el
+ *  tamaño de las vistas (estas dos últimas son de pantalla). */
+function bowAction(a: string): void {
+  const P = ST.bow.profiles, cur = bowCur();
+  const mk = (src: BowProfile | null, name: string): void => {
+    const id = E.nextBowId(P.map(p => p.id));
+    const p = E.normBowProfile({ ...(src || {}), id, name, items: src ? src.items.map(i => ({ ...i })) : [] }, P.length);
+    P.push(p); bowUI.sel = id; bowUI.item = -1;
+  };
+  switch (a) {
+    case 'bowadd': mk(null, T('bwDefName').replace('{n}', String(P.length + 1))); break;
+    case 'bowdup': if (cur) mk(cur, cur.name + ' · ' + (P.length + 1)); break;
+    case 'bowdel':
+      if (!cur) break;
+      ST.bow.profiles = P.filter(p => p.id !== cur.id);
+      for (const k of Object.keys(ST.bow.link)) if (ST.bow.link[k] === cur.id) delete ST.bow.link[k];
+      bowUI.sel = ''; bowUI.item = -1;
+      break;
+    case 'bowitemadd': {
+      const p = cur || (mk(null, T('bwDefName').replace('{n}', String(P.length + 1))), bowCur()!);
+      const L = Math.max(1, E.developedLength(ST.model!));
+      p.items.push(E.newBowItem({ at: Math.round(L * 0.35), len: Math.round(Math.min(1000, L * 0.3)), dev: 1 }));
+      bowUI.item = p.items.length - 1;
+      break;
+    }
+    case 'bowswap': bowUI.swap = !bowUI.swap; break;
+    case 'bowsolo_face': case 'bowsolo_edge': {
+      const k = a === 'bowsolo_face' ? 'face' : 'edge';
+      bowUI.solo = bowUI.solo === k ? '' : k;
+      break;
+    }
+    default: return;
+  }
+  renderLeft(); renderRight(); rebuildScene();
+}
+
 export function action(a: string): void {
+  if (a.startsWith('bow')) return bowAction(a);
   const M = ST.model!, v = V();
   if (fixtureAction(a, M)) return;
   switch (a) {

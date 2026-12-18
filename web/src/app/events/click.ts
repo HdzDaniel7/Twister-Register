@@ -17,6 +17,7 @@ import { action, setPivot, variantById, varActivate, varDuplicate, varDelete, se
 import { commit } from '../history.ts';
 import { angUI, angleDs } from '../../panels/angles.ts';
 import { ptUI } from '../../ptstate.ts';
+import { bowUI, bowCur } from '../../panels/bow.ts';
 
 export function bindClick(): void {
   $('#tabs')!.addEventListener('click', e => {
@@ -70,7 +71,7 @@ function onClick(e: MouseEvent): void {
     }
     const t = (e.target as HTMLElement).closest(
       '[data-a],[data-v],[data-dm],[data-l],[data-th],[data-md],[data-dr],[data-dx],[data-dsel],[data-cm],[data-mx],[data-px],' +
-      '[data-mm],[data-pa],[data-pdof],[data-arv],[data-vsel],[data-vx],[data-vd],[data-vr],[data-r],[data-pnx],[data-hv],[data-sk],[data-km],[data-dtb]') as HTMLElement | null;
+      '[data-mm],[data-pa],[data-pdof],[data-arv],[data-vsel],[data-vx],[data-vd],[data-vr],[data-r],[data-pnx],[data-hv],[data-sk],[data-km],[data-dtb],[data-bx],[data-bs]') as HTMLElement | null;
     if (!t) return;
     const d = t.dataset;
     /* los botones de la lista de varios puntos: `acción[:id[:valor]]`. Tocan el
@@ -86,6 +87,14 @@ function onClick(e: MouseEvent): void {
       recomputeAll(); renderLeft(); renderRight(); renderStatus(); rebuildScene();
       return;
     }
+    /* pandeo: borrar un pandeo de la tabla, o seleccionar su fila */
+    if (d.bx !== undefined) {
+      const p = bowCur();
+      if (p) { p.items.splice(+d.bx, 1); bowUI.item = -1; }
+      renderLeft(); renderRight(); rebuildScene();
+      return;
+    }
+    if (d.bs !== undefined) { bowUI.item = +d.bs; renderRight(); return; }
     if (d.l !== undefined) { setLang(d.l); renderAll(); return; }
     if (d.th !== undefined) { setTheme(d.th); return; }
     if (d.md !== undefined) { setMode(d.md as Mode); return; }
