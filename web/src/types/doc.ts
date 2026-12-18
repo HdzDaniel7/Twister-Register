@@ -205,12 +205,8 @@ export type BowProfile = {
  *  interruptor general. Es DATO de material, no compensación: nunca toca la
  *  variante ni el tablero. Viaja en el JSON y entra en el deshacer. */
 export type BowState = {
+  /** interruptor general: apagado, todos los modelos son rectos */
   on: boolean;
-  /** la pieza FÍSICA en pantalla es la pandeada: la ven el 3D, el fixture,
-   *  los pines, la carga, las cotas y la colocación. La medición y la
-   *  compensación siguen contra el diseño. false = la recta (y la pandeada de
-   *  sombra). */
-  piece: boolean;
   profiles: BowProfile[];
   /** id de variante → id de perfil */
   link: Record<string, string>;
@@ -329,7 +325,7 @@ export type Dataset = {
   /** opcional a propósito: addDataset() crea la pieza sin `dev` y computeDev()
    *  la rellena en la línea siguiente. Todo lo que la lee después usa `dev!`. */
   dev?: Deviations | null;
-  /** SOLO PARA LA ESCENA, con «Pieza: con pandeo»: la desviación por PI contra
+  /** SOLO PARA LA ESCENA, si el modelo de la pieza es pandeado: la desviación por PI contra
    *  la pieza PANDEADA (la misma referencia que `dev`, con el lote de su
    *  tablero) y sus PI anclados a ella. Es caché: no viaja en el JSON, y la
    *  tabla, el informe y la compensación siguen leyendo `dev` (contra el

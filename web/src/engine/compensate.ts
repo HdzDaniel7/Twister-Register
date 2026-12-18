@@ -8,7 +8,9 @@ import type {
 } from '../types.ts';
 import { clamp, mulberry32, gauss, wrap180, applyMat, bendDelta } from './math.ts';
 import { bendFrom, newBend } from './bend.ts';
-import { fk, bendTheta, alignModelBranch } from './kinematics.ts';
+import { Matrix4 } from 'three';
+import { fk, bendTheta, alignModelBranch, buildPath } from './kinematics.ts';
+import { pathAt } from './pathfit.ts';
 import { kabsch, anchorTransform, farShift } from './fitting.ts';
 
 /* ---------------------------------------------------------- proceso simulado */
@@ -288,6 +290,26 @@ export function compensate(cmd: Bend[], nom: Bend[], meas: Bend[], comp: Comp, o
  *  punto de coincidencia que las variantes, ver `anchorTransform()`); k = 0 es
  *  el amarre de siempre. 'best' es el mejor ajuste. 'start' es el nombre viejo
  *  de 'pivot' en P0. */
+/** La matriz con la que una pieza medida se pone sobre su referencia: mejor
+ *  ajuste de los PI, el pivote k > 0, o la identidad (las dos arrancan en P0).
+ *  `measModel` ya alineado de rama (ver deviations). */
+export function measAnchor(model: Model, measModel: Model, datum: DatumMode = 'pivot', k = 0): Matrix4 {
+  if (datum === 'best') return kabsch(fk(measModel).pis.map(p => p.clone()), fk(model).pis);
+  if ((k | 0) > 0) return anchorTransform(measModel, model, 'pivot', k);
+  return new Matrix4();
+}
+
+/** La desviación PUNTO A PUNTO de una pieza medida: distancia, en la misma
+ *  abscisa del material, entre la pieza colocada como en `deviations()` y la
+ *  referencia (con su pandeo, si lo lleva). Es lo que pinta el mapa de calor:
+ *  sale de la forma entera, no de interpolar las cifras de los PI. */
+export function devAlong(model: Model, measModel: Model, datum: DatumMode = 'pivot', k = 0): (s: number) => number {
+  measModel = alignModelBranch(measModel, model);
+  const T = measAnchor(model, measModel, datum, k);
+  const R = buildPath(model).samples, Q = buildPath(measModel).samples;
+  return s => pathAt(Q, s).applyMatrix4(T).distanceTo(pathAt(R, s));
+}
+
 export function deviations(model: Model, measModel: Model, datum: DatumMode = 'pivot', k = 0): Deviations {
   /* La comparación es fila contra fila, así que las dos piezas tienen que estar
      escritas en la misma rama o un doblez de canto perfecto se lee como 180 de
@@ -296,9 +318,7 @@ export function deviations(model: Model, measModel: Model, datum: DatumMode = 'p
      nada porque alinear lo ya alineado no cambia nada. Ver alignBranch(). */
   measModel = alignModelBranch(measModel, model);
   const nom = fk(model).pis;
-  let P = fk(measModel).pis.map(p => p.clone());
-  if (datum === 'best') P = applyMat(kabsch(P, nom), P);
-  else if ((k | 0) > 0) P = applyMat(anchorTransform(measModel, model, 'pivot', k), P);
+  const P = applyMat(measAnchor(model, measModel, datum, k), fk(measModel).pis);
   const m = Math.min(P.length, nom.length);
   const point: number[] = [];
   for (let i = 0; i < m; i++) point.push(P[i].distanceTo(nom[i]));

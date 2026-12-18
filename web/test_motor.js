@@ -5979,7 +5979,7 @@ console.log('\n— pandeo del material (engine/bow.ts, bowcurve.ts) —');
      Math.abs(bandL.lo.rows[0].dInt) < Math.abs(pr) && Math.abs(pr) < Math.abs(bandL.hi.rows[0].dInt));
 }
 
-/* pieza pandeada: sombra y SUSTITUCIÓN («Pieza: con pandeo») */
+/* material POR MODELO: recto, o un lote que lo vuelve la pandeada */
 {
   const near = (a, b, t) => Math.abs(a - b) <= t;
   loadModel(E.demoModel());
@@ -5987,51 +5987,70 @@ console.log('\n— pandeo del material (engine/bow.ts, bowcurve.ts) —');
   ST.bow = E.bowStateDefault();
   ok('shownBowPath: sin perfil → null', shownBowPath(vid) === null);
   const pf = { id: 'b1', name: 'L', spread: 30, items: [E.newBowItem({ at: 0, len: 0, dev: 2 })] };
-  ST.bow = { on: true, piece: false, profiles: [pf], link: { [vid]: 'b1' } };
+  ST.bow = { on: true, profiles: [pf], link: {} };
+  const link = on => { if (on) ST.bow.link[vid] = 'b1'; else delete ST.bow.link[vid]; };
   const recta = shownPath();
+  link(true);
   const bp = shownBowPath(vid);
-  ok('shownBowPath: con perfil la sombra difiere de la recta en la punta',
+  ok('shownBowPath: con perfil la pandeada difiere de la recta en la punta',
      !!bp && bp[bp.length - 1].p.distanceTo(recta[recta.length - 1].p) > 0.1);
-  /* el interruptor: la pieza física pasa a ser la pandeada, misma geometría */
-  ST.bow.piece = true;
   const fis = shownPath();
   const same = fis.length === bp.length && fis.every((q, i) => q.p.distanceTo(bp[i].p) < 1e-6);
-  ok('«Pieza: con pandeo»: shownPath() ES la pandeada, colocada igual que su sombra', same,
-     `${fis.length} vs ${bp.length} muestras`);
-  ok('«Pieza: con pandeo»: ST.model (el tablero) no lleva el pandeo', !('_bow' in ST.model));
+  ok('material = lote: shownPath() ES la pandeada', same, `${fis.length} vs ${bp.length} muestras`);
+  ok('material = lote: ST.model (el tablero) no lleva el pandeo', !('_bow' in ST.model));
+  ok('material = lote: la referencia libre es la pandeada (es la referencia)', !!E.modelBow(refModelFree()));
   const doc = H.currentDoc();
-  ok('«Pieza: con pandeo»: el documento no guarda `_bow` y sí el interruptor',
-     !JSON.stringify(doc).includes('_bow') && doc.bow.piece === true);
-  ST.bow.piece = false;
-  ok('«Pieza: recta»: shownPath() vuelve a la recta',
+  ok('material = lote: el documento no guarda `_bow` y sí el vínculo',
+     !JSON.stringify(doc).includes('_bow') && doc.bow.link[vid] === 'b1' && !('piece' in doc.bow));
+  link(false);
+  ok('material = recto: shownPath() vuelve a la recta',
      shownPath().every((q, i) => q.p.distanceTo(recta[i].p) < 1e-9));
-  /* el amarre sujeta la pieza FÍSICA: con «con pandeo», la pandeada */
+  ok('material = recto: la referencia libre es recta', !E.modelBow(refModelFree()));
+  /* el amarre sujeta la pieza FÍSICA: con lote, la pandeada */
   seedPinsFor(4);
   const on0 = ST.restraint.on;
   ST.restraint.on = true;
   const hR = heldResult();
-  ST.bow.piece = true;
+  link(true);
   const hB = heldResult();
-  ok('«Pieza: con pandeo»: los pines sujetan la pandeada (otra solución, con su `_bow`)',
+  ok('material = lote: los pines sujetan la pandeada (otra solución, con su `_bow`)',
      hB !== hR && !!E.modelBow(hB.model) && !E.modelBow(hR.model)
      && E.buildPath(hB.model).samples.at(-1).p.distanceTo(E.buildPath(hR.model).samples.at(-1).p) > 0.01);
-  ST.bow.piece = false;
-  ok('  y al volver a la recta reusa la solución recta (caché por pandeo)', heldResult() === hR);
+  link(false);
+  ok('  y al volver a recto reusa la solución recta (caché por pandeo)', heldResult() === hR);
   ST.restraint.on = on0; ST.pins = [];
 
-  /* el mapa de calor de una pieza medida: contra la pandeada con el interruptor */
+  /* escena mixta: una recta y una pandeada, cada una con SU material */
+  const v2 = E.cloneVariant(ST.variants[0], 'B', '#ff00ff', 'vB');
+  ST.variants.push(v2);
+  ST.bow.link[v2.id] = 'b1';
+  const held0 = ST.restraint.on; ST.restraint.on = true; seedPinsFor(4);
+  const h1 = heldOfVariant(ST.variants[0]), h2 = heldOfVariant(v2);
+  ok('escena mixta: la recta se sujeta recta y la pandeada pandeada',
+     !E.modelBow(h1.model) && !!E.modelBow(h2.model));
+  ST.restraint.on = held0; ST.pins = [];
+  ST.variants.pop(); delete ST.bow.link[v2.id];
+
+  /* el mapa de calor de una pieza medida: contra la referencia FÍSICA */
   const nd0 = ST.datasets.length;
   const dsx = addDataset(E.effectiveModel(ST.variants[0]), 'igual al diseño', 'test');
   recomputeAll();
-  ok('pieza medida igual al diseño: con «recta», sin devBow y dev = 0',
-     dsx.devBow === null && Math.max(...dsx.dev.point) < 1e-9);
-  ST.bow.piece = true; recomputeAll();
-  ok('  con «con pandeo»: devBow la compara contra la pandeada (se separa) y dev NO cambia',
+  const along0 = E.devAlong(E.effectiveModel(ST.variants[0]), dsx.model, ST.datum, 0);
+  ok('pieza medida igual al diseño, material recto: sin devBow, dev = 0 y devAlong = 0',
+     dsx.devBow === null && Math.max(...dsx.dev.point) < 1e-9 && along0(0) < 1e-9 && along0(1e9) < 1e-9);
+  link(true); recomputeAll();
+  ok('  con lote: devBow la compara contra la pandeada (se separa) y dev NO cambia',
      !!dsx.devBow && Math.max(...dsx.devBow.point) > 0.1 && Math.max(...dsx.dev.point) < 1e-9,
      `máx contra pandeada ${Math.max(...dsx.devBow.point).toFixed(2)} mm`);
-  ST.bow.piece = false; recomputeAll();
+  const pr = { ...E.effectiveModel(ST.variants[0]), _bow: E.bowItemsOf(pf) };
+  const alongB = E.devAlong(pr, dsx.model, ST.datum, 0);
+  ok('  devAlong contra la pandeada: 0 en el arranque, se separa en la punta',
+     alongB(0) < 1e-6 && alongB(1e9) > 0.1, `punta ${alongB(1e9).toFixed(2)} mm`);
+  link(false); recomputeAll();
   ST.datasets.splice(nd0);
+  link(true);
   ST.bow.on = false;
+  ok('pandeo apagado: el modelo ligado vuelve a ser recto', !E.modelBow(refModelFree()));
   ok('shownBowPath: apagado → null', shownBowPath(vid) === null);
   ST.bow = saved;
 

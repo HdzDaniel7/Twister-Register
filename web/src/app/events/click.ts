@@ -101,7 +101,7 @@ function onClick(e: MouseEvent): void {
     /* el mismo menú abre y cierra su cajón */
     if (d.dr !== undefined) { openDrawer(ST.drawer === d.dr ? null : d.dr); return; }
     if (d.v !== undefined) { d.v === 'fit' ? fitView() : setView(d.v as ViewName); return; }
-    if (d.cm !== undefined) { ST.view.cmode = d.cm as 'solid' | 'dev'; renderShell(); rebuildScene(); return; }
+    if (d.cm !== undefined) { ST.view.cmode = d.cm as 'solid' | 'dev' | 'map'; renderShell(); rebuildScene(); return; }
     if (d.dm !== undefined) { ST.datum = d.dm as DatumMode; refresh(); return; }
     /* el método de medida: nube/CSV o por ángulos. Es estado de interfaz, no
        del documento, así que ni toca ST ni apila un paso. */

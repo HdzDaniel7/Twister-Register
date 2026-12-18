@@ -88,7 +88,8 @@ export function renderShell(): void {
     <span id="exagv" style="width:30px;text-align:right;color:var(--nominal)">${ST.view.exag}×</span>
     <span class="tag" style="margin-left:6px">${T('cmode')}</span>
     <div class="seg"><button data-cm="solid" class="${ST.view.cmode === 'solid' ? 'on' : ''}">${T('cSolid')}</button>
-    <button data-cm="dev" class="${ST.view.cmode === 'dev' ? 'on' : ''}">${T('cDev')}</button></div>`;
+    <button data-cm="dev" class="${ST.view.cmode === 'dev' ? 'on' : ''}">${T('cDev')}</button>
+    <button data-cm="map" class="${ST.view.cmode === 'map' ? 'on' : ''}" title="${esc(T('cMapTip'))}">${T('cMap')}</button></div>`;
 
   const tol = ST.model ? ST.model.tol.point : 1;
   const act = V(), ref = REF();

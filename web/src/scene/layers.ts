@@ -17,7 +17,7 @@ import { pivotName } from '../pivotlabel.ts';
 import * as E from '../engine.ts';
 import {
   ST, pivotK, shownPath, marksPis, refModelFree, heldResult, heldOn, heldOfVariant, placeMatrix,
-  refHeldOn, pedCarrying, datumResult, settleLocal, frameMatrix, bowedPath,
+  refHeldOn, pedCarrying, datumResult, settleLocal, frameMatrix, bowedPath, REF, physRefOf,
 } from '../state.ts';
 import { groups, cssVar, devThreeColor, ghost, solidMat, extraLabels, sharedGeometry } from './stage.ts';
 import { barGeometry } from './geometry.ts';
@@ -173,8 +173,9 @@ export function layerHeld(ctx: SceneCtx): void {
      salieran del mismo color rosa no se sabría cuál es cuál, y con dos modelos
      comparándose eso es justo lo que hay que distinguir. La activa se dibuja
      aparte, más abajo, porque además lleva el sólido y los desplazamientos. */
+  /* con el mapa entre modelos las barras las pinta layerMap */
   for (const e of held) {
-    if (e.v.id === ST.active) continue;
+    if (e.v.id === ST.active || mapOn()) continue;
     const g = barGeometry(e.path, e.m.section, null);
     const w = ghost(g, e.v.color, .85);
     w.applyMatrix4(e.A);
@@ -201,14 +202,17 @@ export function layerHeld(ctx: SceneCtx): void {
      se calcula dejan de ser la misma pieza. Con mordaza es `Axf` tal cual. */
   const hA = settleLocal(R).multiply(Axf);
   const geo = barGeometry(E.buildPath(R.model), M.section, null);
-  if (refHeldOn() || !L.nom.on) {
+  if (mapOn()) { /* la pinta layerMap */ }
+  else if (refHeldOn() || !L.nom.on) {
     const m = new Mesh(geo, solidMat());
     m.applyMatrix4(hA);
     groups.held.add(m);
   }
-  const alambre = ghost(geo, col, L.nom.on ? .9 : .5);
-  alambre.applyMatrix4(hA);
-  groups.held.add(alambre);
+  if (!mapOn()) {
+    const alambre = ghost(geo, col, L.nom.on ? .9 : .5);
+    alambre.applyMatrix4(hA);
+    groups.held.add(alambre);
+  }
 
   /* Y el desplazamiento de cada PI, de la forma libre a la sujeta. Es la
      lectura que convierte «se movió» en «se movió AQUÍ y tanto»: sin estos
@@ -235,24 +239,12 @@ export function layerActive(ctx: SceneCtx): void {
      deshacer devuelve el interruptor pero no las capas, que no viajan en el
      documento, y quedarse sin ninguna barra en pantalla no es una vista. */
   const sujeta = refHeldOn() && held.length > 0;
+  if (mapOn()) return;
   if (act && (L.nom.on || !sujeta)) {
+    /* Recta o pandeada, el mismo color y formato: el material de cada modelo
+       solo cambia su forma. El mapa entre modelos va aparte (layerMap). */
     const c = new Color(act.v.color);
-    /* Con «Pieza: con pandeo» y «Color: desviación», la sólida es la pandeada y
-       el mapa de calor dice cuánto se separa, punto a punto, de la RECTA de
-       diseño colocada igual (misma abscisa del material). Sin pandeo, el color
-       de siempre. */
-    let fill: DevFn = () => [c.r * .55, c.g * .55, c.b * .55];
-    if (ST.view.cmode === 'dev' && E.modelBow(act.m)) {
-      const recta = E.straightModel(act.m);
-      const A0 = E.anchorTransform(recta, refModelFree(), ST.anchor, pivotK(), ST.datums);
-      const S0 = E.buildPath(recta).samples, tol = act.m.tol.point;
-      fill = q => {
-        const d = q.p.clone().applyMatrix4(act.A).distanceTo(E.pathAt(S0, q.s).applyMatrix4(A0));
-        const k = devThreeColor(d, tol);
-        return [k.r, k.g, k.b];
-      };
-    }
-    const g = barGeometry(act.path, act.m.section, fill);
+    const g = barGeometry(act.path, act.m.section, () => [c.r * .55, c.g * .55, c.b * .55]);
     if (hasMeas || sujeta) {
       /* con una pieza medida encima el activo pasa a alambrado: dos sólidos
          translúcidos superpuestos se leen sucios. Y con la sujeta en pantalla
@@ -272,6 +264,7 @@ export function layerActive(ctx: SceneCtx): void {
 /* --- los demás modelos: alambrado en su color ------------------------- */
 export function layerVariants(ctx: SceneCtx): void {
   const { shown, act, L, held } = ctx;
+  if (mapOn()) return;
   if (L.var.on || !(refHeldOn() && held.length)) {
     /* Con «las dos» puesto, la libre y la sujeta de cada modelo son dos alambres
        del MISMO color, y se veían idénticos: la libre, que es la que atraviesa
@@ -290,7 +283,7 @@ export function layerVariants(ctx: SceneCtx): void {
 }
 
 /* --- barras medidas --------------------------------------------------- */
-/* Lo que la ESCENA compara de una pieza medida: con «Pieza: con pandeo», contra
+/* Lo que la ESCENA compara de una pieza medida: si su modelo es pandeado, contra
    la pandeada (`devBow`, ver computeDev); si no, contra el diseño (`dev`). La
    tabla, el informe y la compensación leen `dev` siempre. */
 const scenePis = (ds: Dataset) => (ds.devBow ? ds.devBow.pis : ds.pis);
@@ -304,10 +297,14 @@ export function layerMeasured(ctx: SceneCtx): void {
       if (!ds.visible) continue;
       const p2 = E.buildPath(ds.model);
       const base = new Color(ds.color);
-      const pt = scenePoint(ds);
+      /* «Color: desviación»: punto a punto, la distancia de la pieza colocada
+         como en sus cifras a su referencia FÍSICA en la misma abscisa del
+         material —el diseño, con el pandeo de su modelo si es pandeado—. */
+      const dv = ST.view.cmode === 'dev' && ds.dev
+        ? E.devAlong(physRefOf(ds), ds.model, ST.datum, pivotK()) : null;
       const g = barGeometry(p2, M.section, q => {
-        if (ST.view.cmode === 'dev' && pt) {
-          const c = devThreeColor(E.devAt(pt, q.s, p2.total), M.tol.point);
+        if (dv) {
+          const c = devThreeColor(dv(q.s), M.tol.point);
           return [c.r, c.g, c.b];
         }
         return [base.r * .8, base.g * .8, base.b * .8];
@@ -806,14 +803,12 @@ export function layerProx(ctx: SceneCtx): void {
   }
 }
 
-/* --- la OTRA pieza de sombra: la pandeada o la recta ------------------- */
-/* Con «Pieza: recta» la sólida es la de diseño y aquí va la PANDEADA de
-   sombra; con «Pieza: con pandeo» la sólida ya es la pandeada (ver physModel en
-   state.ts) y aquí va la RECTA. Las dos se colocan con el MISMO anclaje que la
-   sólida (`anchorTransform` contra la referencia libre, con los PI aparentes de
-   la pandeada: ver fk() en kinematics.ts), así que el interruptor solo cambia
-   cuál es sólida y cuál sombra, no dónde está cada una. En libre: el pandeo
-   entra en el amarre solo cuando la pandeada es la pieza. Solo AÑADE. */
+/* --- la sombra RECTA de cada modelo pandeado -------------------------- */
+/* Un modelo con lote ES la pandeada (ver physModel en state.ts): se dibuja
+   sólida, del color de siempre, y todo la usa a ella. Esta capa, apagada de
+   salida, añade la RECTA de diseño del mismo modelo en alambre, colocada con
+   el MISMO anclaje que la sólida, más los bordes de la banda y cuánto se
+   separan las puntas. Un modelo recto no lleva sombra. Solo AÑADE. */
 export function layerBow(ctx: SceneCtx): void {
   const { L, shown, M } = ctx;
   if (!L.bow || !L.bow.on || !ST.bow.on) return;
@@ -821,17 +816,12 @@ export function layerBow(ctx: SceneCtx): void {
   const anchorOf = (m: Model): Matrix4 => E.anchorTransform(m, ref, ST.anchor, pivotK(), ST.datums);
   for (const e of shown) {
     const prof = E.bowProfileOf(ST.bow, e.v.id);
-    const items = E.bowItemsOf(prof);
-    if (!prof || !items) continue;
+    if (!prof || !E.modelBow(e.m)) continue;
     const recta = E.straightModel(e.m);
-    const pieceBowed = ST.bow.piece && !!E.modelBow(e.m);
-    /* la sombra: la recta si la pieza es la pandeada, y al revés */
-    const sm: Model = pieceBowed ? recta : { ...recta, _bow: items };
-    const path = pieceBowed ? E.buildPath(recta) : bowedPath(recta, items);
-    const AS = anchorOf(sm);
-    /* ALAMBRE, como toda barra de referencia en esta escena: una sombra
-       translúcida casi encima de la sólida se mezclaba con ella y la sólida se
-       veía transparente. Va en el color de la variante, aclarado. */
+    const path = E.buildPath(recta);
+    const AS = anchorOf(recta);
+    /* ALAMBRE, como toda barra de referencia en esta escena, en el color de la
+       variante aclarado */
     const c = '#' + new Color(e.v.color).lerp(new Color('#ffffff'), .35).getHexString();
     const g = barGeometry(path, M.section, null);
     const w = ghost(g, c, .75);
@@ -854,7 +844,7 @@ export function layerBow(ctx: SceneCtx): void {
       }
     }
 
-    /* de la punta de la sólida a la de la sombra, con su valor en mm */
+    /* de la punta de la pandeada a la de la recta, con su valor en mm */
     const a = e.path.samples, b = path.samples;
     if (a.length && b.length) {
       const p0 = a[a.length - 1].p.clone().applyMatrix4(e.A);
@@ -864,8 +854,50 @@ export function layerBow(ctx: SceneCtx): void {
         const sg = new BufferGeometry().setFromPoints([p0, p1]);
         groups.bow.add(new Line(sg, new LineBasicMaterial({ color: L.bow.color })));
         extraLabels.push({ p: p1, color: e.v.color,
-          txt: `${e.v.name} · ${pieceBowed ? T('bwStraight') : T('lBow')} · ${d.toFixed(1)} mm` });
+          txt: `${e.v.name} · ${T('bwStraight')} · ${d.toFixed(1)} mm` });
       }
     }
+  }
+}
+
+/* --- mapa de calor ENTRE MODELOS («Color: entre modelos» en Vista) ------- */
+/* Cada barra visible, tal como se muestra (libre o sujeta, recta o pandeada
+   según su material), coloreada punto a punto por la distancia a la barra de
+   la REFERENCIA en la misma abscisa del material. Es la lectura de «la misma
+   pieza en las mismas circunstancias»: una recta y una pandeada en el mismo
+   fixture, con los mismos pines, se ven separarse justo donde se separan. La
+   referencia va en alambre. Sustituye el pintado de layerActive, layerVariants
+   y layerHeld (que se callan con este modo); los rombos de choque y los PI
+   siguen saliendo de sus capas. */
+const mapOn = (): boolean => ST.view.cmode === 'map';
+
+export function layerMap(ctx: SceneCtx): void {
+  const { primary, M } = ctx;
+  if (!mapOn() || !primary.length) return;
+  const rid = REF()?.id;
+  const re = primary.find(e => e.v.id === rid);
+  /* la referencia fuera de pantalla: su forma libre, colocada sobre sí misma */
+  const rm = re ? re.m : refModelFree();
+  const RA = re ? re.A : new Matrix4();
+  const RS = re ? re.path.samples : E.buildPath(rm).samples;
+  const tol = M.tol.point;
+  for (const e of primary) {
+    if (e === re) {
+      const g = barGeometry(e.path, e.m.section, null);
+      const w = ghost(g, e.v.color, .9);
+      w.applyMatrix4(e.A); groups.nom.add(w);
+      g.dispose();
+      continue;
+    }
+    const fill: DevFn = q => {
+      const d = q.p.clone().applyMatrix4(e.A).distanceTo(E.pathAt(RS, q.s).applyMatrix4(RA));
+      const k = devThreeColor(d, tol);
+      return [k.r, k.g, k.b];
+    };
+    const g = barGeometry(e.path, e.m.section, fill);
+    const m = new Mesh(g, solidMat());
+    m.applyMatrix4(e.A); groups.nom.add(m);
+    const w = ghost(g, e.v.color, .35);
+    w.applyMatrix4(e.A); groups.nom.add(w);
   }
 }

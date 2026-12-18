@@ -6017,27 +6017,32 @@ step('por ángulos: «¿Lo explica el pandeo?» avisa sin lote, compara con lote
   }
 });
 
-step('«Pieza: con pandeo»: el interruptor de Modelos sustituye la pieza física y se deshace', () => {
+step('Material por modelo: elegir el lote en Modelos sustituye la pieza física y se deshace', () => {
   const ST = BC().ST, E = BC().E;
   q('[data-md="model"]').click();
-  const saved = JSON.stringify(ST.bow);
+  const saved = JSON.stringify(ST.bow), cm0 = ST.view.cmode;
   try {
     const vid = ST.active;
-    ST.bow = { on: true, piece: false, profiles: [{ id: 'b1', name: 'Lote P', spread: 30,
-      items: [E.newBowItem({ dir: 'T', at: 0, len: 0, dev: 2 })] }], link: { [vid]: 'b1' } };
+    ST.bow = { on: true, profiles: [{ id: 'b1', name: 'Lote P', spread: 30,
+      items: [E.newBowItem({ dir: 'T', at: 0, len: 0, dev: 2 })] }], link: {} };
     BC().renderAll();
     drawer('models');
-    const sw = q('input[data-bwp]');
+    if (document.querySelector('input[data-bwp]')) throw new Error('quedó el interruptor global');
+    const sel = q(`select[data-bm="${vid}"]`);
     const tip0 = BC().shownPath().at(-1).p.clone();
-    sw.checked = true; sw.dispatchEvent(new Event('change', { bubbles: true }));
-    if (!ST.bow.piece) throw new Error('no puso la pieza pandeada');
+    sel.value = 'b1'; sel.dispatchEvent(new Event('change', { bubbles: true }));
+    if (ST.bow.link[vid] !== 'b1') throw new Error('no ligó el lote');
     const tip1 = BC().shownPath().at(-1).p;
     if (tip1.distanceTo(tip0) < 0.1) throw new Error('la pieza física no cambió: ' + tip1.distanceTo(tip0));
     if ('_bow' in ST.model) throw new Error('el tablero se quedó con el pandeo');
+    /* el mapa entre modelos se elige en Vista y no rompe la escena */
+    q('[data-cm="map"]').click();
+    if (ST.view.cmode !== 'map') throw new Error('no puso el mapa entre modelos');
+    q('[data-cm="solid"]').click();
     hotkey('z', { ctrlKey: true });
-    if (ST.bow.piece) throw new Error('deshacer no volvió a la recta');
+    if (ST.bow.link[vid]) throw new Error('deshacer no volvió a la recta');
   } finally {
-    ST.bow = JSON.parse(saved); BC().renderAll();
+    ST.bow = JSON.parse(saved); ST.view.cmode = cm0; BC().renderAll();
   }
 });
 

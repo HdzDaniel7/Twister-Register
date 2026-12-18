@@ -17,7 +17,7 @@ export type I18nKey =
   | 'model' | 'meas' | 'thSys' | 'thLight' | 'thDark' | 'comp' | 'points' | 'lNom'
   | 'lVar' | 'lDiff' | 'lMeas' | 'lPred' | 'lDev' | 'lPts' | 'lLbl' | 'lGrid'
   | 'lFix' | 'addSim' | 'del' | 'view' | 'vIso' | 'vTop' | 'vFront' | 'vSide'
-  | 'vFit' | 'exag' | 'cmode' | 'cSolid' | 'cDev' | 'legend' | 'devscale' | 'hint'
+  | 'vFit' | 'exag' | 'cmode' | 'cSolid' | 'cDev' | 'cMap' | 'cMapTip' | 'legend' | 'devscale' | 'hint'
   | 'ribbon' | 'vsRef' | 'gripW' | 'gripH' | 'name' | 'section' | 'width' | 'thick'
   | 'chamfer' | 'endlen' | 'tol' | 'tolA' | 'tolR' | 'tolF' | 'tolP'
   | 'bends' | 'addBend' | 'nBend' | 'feed' | 'rot' | 'ang' | 'rad' | 'twist'
@@ -121,7 +121,7 @@ export type I18nKey =
   /* pandeo: ¿lo explica? (Medir por ángulos) */
   | 'angBow' | 'angBowTip' | 'angBowNoLink' | 'angBowOff' | 'angBowNone' | 'angBowOk' | 'angBowYes'
   | 'angBowPartly' | 'angBowNo' | 'angBowExpl' | 'angBowRmsMeas' | 'angBowRmsResid' | 'angBowColMeas'
-  | 'angBowColPred' | 'angBowColResid' | 'angBowNote' | 'angBowProf' | 'bwPiece' | 'bwPieceHint'
+  | 'angBowColPred' | 'angBowColResid' | 'angBowNote' | 'angBowProf' | 'bwPieceHint'
   | 'tabDesign' | 'secCross' | 'psTab' | 'psNat' | 'psNatNote' | 'psRef' | 'psRefNote' | 'psShape' | 'psSize' | 'psShow' | 'psLabel' | 'psOpacity' | 'psColor' | 'psApplyAll' | 'shSphere' | 'shCube' | 'shOcta' | 'shCross' | 'shRing'
   /* pandeo: menú */
   | 'bwTab' | 'bwOn' | 'bwProfiles' | 'bwNew' | 'bwDup' | 'bwDel' | 'bwName' | 'bwSpread' | 'bwSpreadTip' | 'bwNoProf' | 'bwNotLinked' | 'bwOffNote' | 'bwViews' | 'bwViewFace' | 'bwViewEdge' | 'bwAgainstEdge' | 'bwAgainstFace' | 'bwSwap' | 'bwSolo' | 'bwBoth' | 'bwExag' | 'bwAuto' | 'bwRef' | 'bwRefChord' | 'bwRefTan' | 'bwScaleNote' | 'bwHelp' | 'bwHover' | 'bwTable' | 'bwDir' | 'bwDirT' | 'bwDirW' | 'bwShape' | 'bwShArc' | 'bwShS' | 'bwShBump' | 'bwAt' | 'bwLen' | 'bwDev' | 'bwUntilEnd' | 'bwAddItem' | 'bwNoItems' | 'bwEffect' | 'bwScanNote' | 'bwColBend' | 'bwColInt' | 'bwColRot' | 'bwColResid' | 'bwTip' | 'bwMax' | 'bwFixed' | 'bwFixedMid' | 'bwFixedBand' | 'bwFixedNote' | 'bwSag' | 'bwMat' | 'bwStraight' | 'bwLinked' | 'bwNoDev' | 'bwDefName';

@@ -26,7 +26,7 @@ export const BOW_SHAPES: BowShape[] = ['arc', 's', 'bump'];
 /** ± % de incertidumbre con que nace un perfil: la regla es aproximada */
 export const BOW_SPREAD_DEFAULT = 30;
 
-export const bowStateDefault = (): BowState => ({ on: true, piece: false, profiles: [], link: {} });
+export const bowStateDefault = (): BowState => ({ on: true, profiles: [], link: {} });
 
 export const newBowItem = (o: Partial<BowItem> = {}): BowItem =>
   normBowItem({ dir: 'T', shape: 'arc', at: 0, len: 1000, dev: 1, ...o });
@@ -76,7 +76,7 @@ export function normBow(raw: unknown): BowState {
   const lr = (r.link && typeof r.link === 'object' ? r.link : {}) as Record<string, unknown>;
   for (const [vid, pid] of Object.entries(lr))
     if (typeof pid === 'string' && seen.has(pid)) link[vid] = pid;
-  return { on: r.on === undefined ? true : !!r.on, piece: !!r.piece, profiles, link };
+  return { on: r.on === undefined ? true : !!r.on, profiles, link };
 }
 
 /** Lo que se escribe en el JSON: nada si no hay perfiles, para que un documento

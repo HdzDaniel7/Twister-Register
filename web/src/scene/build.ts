@@ -10,7 +10,7 @@ import { ST, pivotK, refModel, refModelFree, placeMatrix, heldOfVariant, heldOn,
 import { groups, root, hostMarks, clearGroup, clearLabels, markDirty, fault } from './stage.ts';
 import {
   layerGrid, layerFixtures, layerPins, layerActive, layerVariants, layerMeasured,
-  layerPredicted, layerHeld, layerDiff, layerMarks, layerPoints, layerDev, layerCoin, layerDatums, layerPts, layerProx, layerBow,
+  layerPredicted, layerHeld, layerDiff, layerMarks, layerPoints, layerDev, layerCoin, layerDatums, layerPts, layerProx, layerBow, layerMap,
 } from './layers.ts';
 import type { ShownEntry, SceneCtx } from './types.ts';
 
@@ -43,7 +43,7 @@ export function rebuildScene(): void {
   const shown: ShownEntry[] = [];
   for (const v of ST.variants) {
     if (!v.visible) continue;
-    /* la pieza FÍSICA: con «Pieza: con pandeo», la pandeada (ver physModel) */
+    /* la pieza FÍSICA: si su material es un lote, la pandeada (ver physModel) */
     const vm = physModel(v);
     const A = E.anchorTransform(vm, refModelFree(), anchor, pivotK(), ST.datums);
     shown.push({ v, m: vm, A, path: E.buildPath(vm), pis: E.applyMat(A, E.fk(vm).pis) });
@@ -95,7 +95,7 @@ export function rebuildScene(): void {
   /* Cada capa por su cuenta: si una falla, las demás se dibujan igual y el
      fallo se dice (ver `fault()`). Antes, una excepción en cualquiera dejaba la
      escena recién vaciada y a medio construir, sin la pieza y sin aviso. */
-  for (const layer of [layerGrid, layerFixtures, layerPins, layerActive, layerVariants,
+  for (const layer of [layerGrid, layerFixtures, layerPins, layerActive, layerMap, layerVariants,
                        layerMeasured, layerPredicted, layerHeld, layerDiff, layerMarks,
                        layerPoints, layerDev, layerCoin, layerDatums, layerPts, layerProx, layerBow]) {
     try { layer(ctx); } catch (err) { fault(err); }

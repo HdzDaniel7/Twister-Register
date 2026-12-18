@@ -58,7 +58,7 @@ export type State = {
   mach: MachineFmt;
   /** una entrada por capa dibujable, indexada por su clave ('nom', 'meas'...) */
   layers: Record<string, LayerState>;
-  view: { exag: number; cmode: 'solid' | 'dev' };
+  view: { exag: number; cmode: 'solid' | 'dev' | 'map' };
   /** alineación de la pieza MEDIDA contra su nominal */
   datum: DatumMode;
   /** pestaña activa del panel derecho ('model' | 'points' | 'comp', ver TABS) */

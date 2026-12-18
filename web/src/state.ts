@@ -33,7 +33,9 @@ export const MARK_COLORS = ['#57C8D6', '#FFD166', '#C792EA', '#7FD8C4', '#FF8A65
 
 /* `held` nace apagada porque sin amarre no dibuja nada; se enciende sola al
    encender el amarre, igual que la capa del fixture al sembrar pedestales. */
-const OFF_BY_DEFAULT = ['fix', 'pred', 'pins', 'held'];
+/* `bow` = la sombra RECTA de los modelos pandeados: un modelo con lote ES la
+   pandeada, y su recta solo se ve si se pide. */
+const OFF_BY_DEFAULT = ['fix', 'pred', 'pins', 'held', 'bow'];
 
 export const ST: State = {
   variants: [], active: null, ref: null, anchor: 'pivot', datums: [],
@@ -89,18 +91,18 @@ export const REF = () => ST.variants.find(v => v.id === ST.ref) || ST.variants[0
  *  nominal**. Los pines están atornillados a la mesa y la pieza se coloca
  *  respecto de la referencia LIBRE; lo que el amarre cambia es la forma que la
  *  pieza toma ahí, no dónde se decide que va. */
-export const refModelFree = () => E.effectiveModel(REF());
+export const refModelFree = () => physModel(REF());
 
-/** La pieza FÍSICA de una variante: su modelo efectivo y, si «Pieza: con
- *  pandeo» está puesto y la variante tiene lote, el pandeo como dato
- *  TRANSITORIO (`_bow`, ver modelBow() en kinematics.ts). Es la que se coloca,
- *  se sujeta, se carga y se dibuja. La referencia de colocación (`refModelFree`)
- *  sigue siendo la recta: el fixture se monta contra el nominal. La medición
- *  (`boardModel`, `designOf`, `nominalModel`) tampoco la ve. */
+/** La pieza FÍSICA de una variante: su modelo efectivo y, si en Modelos se le
+ *  eligió un lote de pandeo («Material») y el pandeo está activo, ese pandeo
+ *  como dato TRANSITORIO (`_bow`, ver modelBow() en kinematics.ts). Es lo que
+ *  ESA variante es en la escena: se coloca, se sujeta, se carga, se dibuja y se
+ *  mide en cotas, cercanía y puntos como pandeada; las rectas, como rectas.
+ *  Vale también para la referencia (`refModelFree`). La medición contra el CAD
+ *  (`boardModel`, `designOf`, `nominalModel`) y el tablero no la ven. */
 export function physModel(v: Variant): Model {
   const m = E.effectiveModel(v);
-  if (!ST.bow.on || !ST.bow.piece) return m;
-  const items = E.bowItemsOf(E.bowProfileOf(ST.bow, v.id));
+  const items = v ? E.bowItemsOf(E.bowProfileOf(ST.bow, v.id)) : null;
   return items ? { ...m, _bow: items } : m;
 }
 /** La pieza física de la ACTIVA: `ST.model` (el tablero) con su pandeo. */
@@ -494,7 +496,7 @@ export const marksPis = (): Vector3[] =>
 export const shownBasis = (): [Vector3, Vector3, Vector3] => {
   const F = E.fk(shownModel()).frames;
   return E.stationBasis(
-    placeMatrix().multiply(E.anchorTransform(ST.model!, refModelFree(), ST.anchor, pivotK(), ST.datums))
+    placeMatrix().multiply(E.anchorTransform(physActive(), refModelFree(), ST.anchor, pivotK(), ST.datums))
       .premultiply(shownRigid()),
     F[E.clamp(ST.sel + 1, 0, F.length - 1)]);
 };
@@ -681,7 +683,7 @@ export function datumsFromFixture(): boolean {
  *  repintado sin recalcular. Null sin pieza. */
 export function datumResult(): E.DatumFit | null {
   if (!ST.model) return null;
-  return E.datumFit(ST.model, refModelFree(), ST.datums);
+  return E.datumFit(physActive(), refModelFree(), ST.datums);
 }
 
 /** La pieza tal como la dejan los pines, con caché.
@@ -723,7 +725,8 @@ function heldFor(slot: string, M: Model, refM: Model): Settled {
      sostiene nada y por eso el amarre lo ignora, pero con peso es lo único que
      hay debajo de la pieza. Sin esta clave, mover un pedestal dejaba en pantalla
      la forma calculada con el anterior. */
-  const key = JSON.stringify([M.bends, M.tail, M.section, (M as { _bow?: unknown })._bow ?? null, ST.pins, ST.restraint, ST.mat,
+  const key = JSON.stringify([M.bends, M.tail, M.section, (M as { _bow?: unknown })._bow ?? null,
+                              (refM as { _bow?: unknown })._bow ?? null, ST.pins, ST.restraint, ST.mat,
                               ST.load, ST.fixture,
                               ST.place, ST.anchor, ST.datums, refM.bends, refM.tail]);
   heldSlot.set(slot, key);
@@ -930,6 +933,17 @@ export const activeDataset = (): Dataset | null =>
  *  del CAD, no del tablero —el tablero ya se sabe que no es el plano: lleva el
  *  resorte compensado—. Donde el plano no da un ángulo se usa el de la BASE
  *  del tablero, igual que en el informe (`designOf()`). */
+/** La referencia FÍSICA de una pieza medida: su referencia de diseño `ref`
+ *  con el pandeo del modelo al que pertenece (el de su tablero; si es nube, la
+ *  activa). Sin lote, `ref` tal cual. La escena colorea contra esto. */
+export function physRefOf(ds: Dataset, ref?: Model): Model {
+  const base = ref || (ds.method === 'angles' && ST.model
+    ? E.planModel(designOf(ds) || boardModel(ds), ST.plan) : nominalModel());
+  const vid = ds.method === 'angles' && ds.board ? ds.board.vid : (V() ? V().id : '');
+  const items = E.bowItemsOf(E.bowProfileOf(ST.bow, vid));
+  return items ? { ...base, _bow: items } : base;
+}
+
 export function computeDev(ds: Dataset): Dataset {
   let ref: Model;
   if (ds.method === 'angles' && ST.model) {
@@ -937,17 +951,14 @@ export function computeDev(ds: Dataset): Dataset {
   } else ref = nominalModel();
   ds.dev = E.deviations(ref, ds.model, ST.datum, pivotK());
   ds.pis = ds.dev.pis;
-  /* Con «Pieza: con pandeo», la escena compara contra la PANDEADA: el mismo
-     diseño con el lote del tablero de la pieza (o de la activa, si es nube).
-     Solo colores y vectores: `dev` no se toca. */
+  /* Si el modelo de la pieza (su tablero; la activa, si es nube) es PANDEADO,
+     la escena la compara contra esa pandeada: el mismo diseño con su lote.
+     Solo colores y vectores: `dev` —tabla, informe, compensación— no se toca. */
+  const pr = physRefOf(ds, ref);
   ds.devBow = null;
-  if (ST.bow.on && ST.bow.piece) {
-    const vid = ds.method === 'angles' && ds.board ? ds.board.vid : (V() ? V().id : '');
-    const items = E.bowItemsOf(E.bowProfileOf(ST.bow, vid));
-    if (items) {
-      const d = E.deviations({ ...ref, _bow: items }, ds.model, ST.datum, pivotK());
-      ds.devBow = { point: d.point, pis: d.pis };
-    }
+  if (E.modelBow(pr)) {
+    const d = E.deviations(pr, ds.model, ST.datum, pivotK());
+    ds.devBow = { point: d.point, pis: d.pis };
   }
   return ds;
 }
@@ -1413,10 +1424,10 @@ export function applyAngleRecRows(rows: AngleSummary['rows'], src: Variant, base
 }
 
 /* ------------------------------------------------- la pieza CON PANDEO */
-/* La pieza que saldría con el material del lote. Como SOMBRA (capa `bow`) o,
-   con «Pieza: con pandeo», como la pieza física (ver physModel): entonces sí
-   entra en el amarre y la carga, porque buildPath() y fk() leen el `_bow`
-   transitorio. La medición sigue contra el diseño en los dos casos. */
+/* La pieza con el material de su lote. Un modelo con «Material: <lote>» ES la
+   pandeada (ver physModel) y entra en el amarre y la carga, porque buildPath()
+   y fk() leen el `_bow` transitorio. La capa `bow` solo añade, de sombra, su
+   versión RECTA. La medición sigue contra el diseño. */
 type BowPathResult = ReturnType<typeof E.buildPath>;
 const bowCache = new Map<string, BowPathResult>();
 /** buildPath con pandeo, cacheado por (modelo efectivo, pandeos). Integra a
@@ -1435,9 +1446,7 @@ export function bowedPath(m: Model, items: BowItem[]): BowPathResult {
 /** La trayectoria COLOCADA de la variante `vid` con el pandeo de su perfil
  *  (f = 1 tecleada; 1 ± spread/100 = bordes de la banda), LIBRE, colocada como
  *  la escena coloca la pieza pandeada: anclada contra la referencia libre por
- *  sus PI aparentes (ver fk() en kinematics.ts). Es la misma geometría con
- *  «Pieza: con pandeo» puesto o quitado: el interruptor solo cambia cuál de
- *  las dos es la sólida. Null si no hay perfil ligado, el pandeo está apagado
+ *  sus PI aparentes (ver fk() en kinematics.ts). Null si no hay perfil ligado, el pandeo está apagado
  *  o el perfil no tiene flechas. */
 export function shownBowPath(vid: string, f = 1): PathSample[] | null {
   const v = ST.variants.find(x => x.id === vid);

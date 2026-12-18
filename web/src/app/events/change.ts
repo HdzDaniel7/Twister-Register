@@ -130,27 +130,19 @@ function onChange(e: Event): void {
    exageración y la referencia no entran en el documento); `data-bi` + `data-k`
    = una celda de la tabla de pandeos; `data-bm` = el material de una variante
    en Modelos (vacío = recto). */
-/** Repinta tras tocar el pandeo. Si la pieza física es la pandeada (o se
- *  acaba de cambiar cuál es), lo que la mira —amarre, fixture, cotas— se
- *  recalcula entero. */
+/** Repinta tras tocar el pandeo. Un modelo con lote ES la pandeada, así que
+ *  lo que la mira —amarre, fixture, cotas, piezas medidas— se recalcula. Con
+ *  `full` en false (vistas del panel) basta con repintar. */
 function bowRedraw(full: boolean): void {
   if (full) recomputeAll();
   renderLeft(); renderRight(); renderStatus(); rebuildScene();
 }
 function onBow(t: HTMLInputElement, d: DOMStringMap): boolean {
-  /* «Pieza: con pandeo» desde Modelos (`data-bwp`) o desde el panel
-     (`data-bw="piece"`): cambia la pieza FÍSICA, así que se recalcula todo lo
-     que la mira —amarre, fixture, cotas, cercanía— como al cambiar de anclaje */
-  if (d.bwp !== undefined || d.bw === 'piece') {
-    ST.bow.piece = t.checked;
-    bowRedraw(true);
-    return true;
-  }
   if (d.bm !== undefined) {
     if (!variantById(d.bm)) return true;
     if (t.value && ST.bow.profiles.some(p => p.id === t.value)) ST.bow.link[d.bm] = t.value;
     else delete ST.bow.link[d.bm];
-    bowRedraw(ST.bow.piece);
+    bowRedraw(true);
     return true;
   }
   if (d.bi !== undefined) {
@@ -164,7 +156,7 @@ function onBow(t: HTMLInputElement, d: DOMStringMap): boolean {
     } else return true;
     Object.assign(it, E.normBowItem(raw));
     bowUI.item = +d.bi;
-    bowRedraw(ST.bow.piece);
+    bowRedraw(true);
     return true;
   }
   if (d.bw === undefined) return false;
@@ -178,7 +170,7 @@ function onBow(t: HTMLInputElement, d: DOMStringMap): boolean {
     case 'ref': bowUI.ref = t.value === 'tan' ? 'tan' : 'chord'; break;
     default: return true;
   }
-  bowRedraw(ST.bow.piece);
+  bowRedraw(true);
   return true;
 }
 

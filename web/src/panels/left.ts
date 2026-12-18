@@ -93,7 +93,7 @@ function bowLink(v: Variant): string {
   if (!P.length) return '';
   const cur = ST.bow.link[v.id] || '';
   const live = !!cur && ST.bow.on && P.some(p => p.id === cur);
-  return `<div class="bwlink"><label>${T('bwMat')}</label>
+  return `<div class="bwlink" title="${esc(T('bwPieceHint'))}"><label>${T('bwMat')}</label>
     <select data-bm="${v.id}"><option value="">${T('bwStraight')}</option>${P.map(p =>
       `<option value="${esc(p.id)}" ${cur === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
     ${live ? `<span class="bwbadge" title="${esc(T('bwLinked'))}">⌒</span>` : ''}</div>`;
@@ -212,8 +212,6 @@ const DRAWERS: Record<string, () => string> = {
   models: () => `
    <div class="grp"><div class="eyebrow">${T('variants')}<span class="n">${ST.variants.length}</span></div>
    <div class="body">
-     ${ST.bow.profiles.length ? `<div class="row"><label class="layer" title="${esc(T('bwPieceHint'))}"><input type="checkbox" data-bwp="1"
-       ${ST.bow.piece ? 'checked' : ''} ${ST.bow.on ? '' : 'disabled'}> ${T('bwPiece')}</label></div>` : ''}
      ${ST.variants.map(vcard).join('')}
      <div class="row mt6">
        <button class="btn sm grow" data-a="varnew">${T('addVar')}</button>
