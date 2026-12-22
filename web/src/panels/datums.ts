@@ -20,7 +20,7 @@ import { AXIS_LABEL } from '../i18n/axes.ts';
 import { ST, datumResult, datumRange } from '../state.ts';
 import { piName } from '../pivotlabel.ts';
 import * as E from '../engine.ts';
-import { fx, esc, cls } from './fmt.ts';
+import { fx, esc, cls, helpBtn, helpBox } from './fmt.ts';
 import type { I18nKey } from './fmt.ts';
 
 /** El nombre de cada índice según el tipo: P0..PE para un PI, B1..Bn para el
@@ -93,10 +93,10 @@ export function datumsPane(): string {
       <button class="btn sm" data-dtb="321" title="${esc(T('dt321Tip'))}">${T('dt321')}</button>
       <button class="btn sm" data-dtb="fix" title="${esc(T('dtFromFixTip'))}">${T('dtFromFix')}</button>
       <button class="btn sm" data-dtb="clear">${T('dtClear')}</button>
+      ${helpBtn('dthint')}
     </div>
+    ${helpBox('dthint', (hasPi ? T('dtPiNote') + '<br>' : '') + T('dtHint'))}
     ${status}
-    ${hasPi ? `<div class="hintline">${T('dtPiNote')}</div>` : ''}
-    <div class="hintline">${T('dtHint')}</div>
   </div>`;
 }
 

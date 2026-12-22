@@ -293,6 +293,50 @@ export function varDelete(id: string): void {
   syncModel(); syncCommand(); refresh();
 }
 
+/* ----------------------------------------- los interruptores de condiciones --
+   Los cuatro de la tira de condiciones (panels/conditions.ts) tienen un control
+   original en su pestaña. Los dos caminos —el control y el botón de la tira—
+   pasan por AQUÍ, para que cambien exactamente lo mismo y repinten lo mismo. */
+
+/** La carga (peso propio). Encenderla enciende las capas del amarre, como el
+ *  interruptor de la pestaña Pines: si no, se activa y en el 3D no cambia nada
+ *  visible, que se lee como que no funcionó. Los pedestales también, que con
+ *  peso pasan a ser parte del cálculo y no un adorno. */
+export function setLoadOn(on: boolean): void {
+  ST.load.on = on;
+  if (on) { ST.layers.held.on = true; ST.layers.fix.on = true; }
+}
+/** El amarre por pines. Encenderlo enciende sus dos capas, por lo mismo. */
+export function setRestraintOn(on: boolean): void {
+  ST.restraint.on = on;
+  if (on) { ST.layers.pins.on = true; ST.layers.held.on = true; }
+}
+/** Después de tocar el amarre, la carga o un pin: cambia la FORMA de la pieza,
+ *  así que se repinta la cabecera y la tira, la tabla, la barra de estado (que
+ *  lleva el aviso de sujeta y el peor esfuerzo), el cajón (la tarjeta del modelo
+ *  dice si choca), la escena y la cinta. */
+export function repaintHold(): void {
+  renderShell(); renderLeft(); renderRight(); renderStatus(); rebuildScene(); drawRibbon();
+}
+/** «Medir contra»: diseño recto o diseño con pandeo. Es estado de VISTA: cambia
+ *  lo que se mira (Medir y los colores de la escena) y no toca la compensación
+ *  ni apila un paso. */
+export function setCmp(v: string): void {
+  ST.view.cmp = v === 'bow' ? 'bow' : 'design';
+  renderAll(); rebuildScene(); drawRibbon();
+}
+/** Lleva a una pestaña de Modelar desde cualquier modo (el chip de la barra de
+ *  estado y la tira de condiciones). La pestaña se fija ANTES de cambiar de modo,
+ *  que es quien repinta. El resalte 3D del pandeo vive solo con su pestaña
+ *  abierta, así que entrar o salir de ella reconstruye la escena. */
+export function goTab(tab: string): void {
+  const antes = ST.tab;
+  ST.tab = tab;
+  if (ST.mode !== 'model') { setMode('model'); return; }
+  renderShell(); renderRight();
+  if (antes !== tab && (antes === 'bow' || tab === 'bow')) rebuildScene();
+}
+
 /* ------------------------------------------------------------- acciones */
 /** `predict()` guarda dos cifras de resumen sobre el modelo predicho que
  *  `Model` no declara (son de presentación, no del dominio): se tipan aquí,
@@ -557,7 +601,8 @@ export function action(a: string): void {
       if (!sb) { alert(T('noMeas')); return; }
       if (sb.W.stat.n) ST.proc.sbW = +sb.W.stat.med.toFixed(3);
       if (sb.T.stat.n) ST.proc.sbT = +sb.T.stat.med.toFixed(3);
-      renderSide(); renderRight(); return;
+      /* los deslizadores viven en el cajón Archivo › Datos inventados */
+      renderSide(); renderLeft(); renderRight(); return;
     }
     /* MEDIR POR ÁNGULOS. «Crear» convierte lo tecleado en una pieza medida
        más —queda activa y visible, y el panel se queda en su método— y deja el
@@ -601,7 +646,6 @@ export function action(a: string): void {
       angUI.inMode = angUI.inMode === 'adj' ? 'abs' : 'adj';
       angMode.literal = angUI.inMode === 'adj';
       renderPanels(); return;
-    case 'gocomp': if (ST.drawer) openDrawer(null); setMode('comp'); return;
     case 'angas': angUI.as = angUI.as === 'model' ? 'ds' : 'model'; renderPanels(); return;
     case 'angout': angUI.out = angUI.out === 'board' ? 'piece' : 'board'; renderPanels(); return;
     /* «Crear» en modo tablero: la recomendación de lo tecleado (o de lo que se
@@ -717,11 +761,14 @@ export function action(a: string): void {
     case 'gohold':
       /* el chip del amarre en la barra de estado: lleva a donde están los dos
          interruptores, también desde Compensar y Medir, que no tienen esa
-         pestaña. La pestaña se fija ANTES de cambiar de modo, que es quien
-         repinta. */
-      ST.tab = 'pins';
-      if (ST.mode !== 'model') { setMode('model'); return; }
-      renderShell(); renderRight(); return;
+         pestaña. */
+      return goTab('pins');
+    /* la tira de condiciones (panels/conditions.ts) */
+    case 'cdbow': return goTab('bow');
+    case 'cdpinsgo': return goTab('pins');
+    case 'cdload': setLoadOn(!ST.load.on); repaintHold(); return;
+    case 'cdpins': setRestraintOn(!ST.restraint.on); repaintHold(); return;
+    case 'cdvs': return setCmp(ST.view.cmp === 'bow' ? 'design' : 'bow');
     case 'zerotw':
       zeroTweak(); renderRight(); return;
 
@@ -739,7 +786,7 @@ export function action(a: string): void {
     case 'psapply': {
       /* todas las cotas al color de referencia: es del documento y el clic se apila */
       for (const mk of ST.marks) mk.color = ST.ptStyle.ref.color;
-      renderRight(); rebuildScene(); return;
+      renderLeft(); renderRight(); rebuildScene(); return;
     }
     case 'addmark': {
       /* Nace sobre el doblez seleccionado: es donde uno quiere acotar. Y sobre

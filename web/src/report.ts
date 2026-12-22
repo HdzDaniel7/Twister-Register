@@ -45,7 +45,7 @@ import { anchorLabel, datumLabel } from './pivotlabel.ts';
 import { captureViews } from './scene.ts';
 import { fx, esc, buildTag } from './panels.ts';
 import { download, safeName } from './io.ts';
-import { activeDataset, angleSummary, reportSummary, reportsOf, usedReports } from './state.ts';
+import { activeDataset, angleSummary, reportSummary, reportsOf, usedReports, simCount } from './state.ts';
 import { angleChart } from './panels/angles.ts';
 import type { ChartPal } from './panels/angles.ts';
 
@@ -166,6 +166,8 @@ export function reportHtml(): string {
     <div><span>${T('rcVs')}</span> ${T(ST.view.cmp === 'bow' && hasBowCmp() ? 'rcVsBow' : 'rcVsDesign')}</div>
     <div><span>${T('rcPhotos')}</span> ${T(heldOn() && (ST.layers.held.on || refHeldOn())
       ? 'rcPhotosHeld' : 'rcPhotosFree')}</div>
+    ${simCount() ? `<div class="inv"><span>${T('srcSim')}</span> ${
+      T('rcInvented').replace('{n}', String(simCount()))}</div>` : ''}
   </div>`;
 
   /* LOS MODELOS ENCENDIDOS, en el orden del documento. Es la misma lista que
@@ -404,6 +406,8 @@ export function reportHtml(): string {
   .kv{display:flex;gap:6px 20px;flex-wrap:wrap;border:1px solid var(--ln);
       padding:9px 12px;border-radius:5px;margin:0 0 16px}
   .kv span{color:var(--dim)}
+  .kv .inv{flex:1 1 100%;color:#c42133;font-weight:600}
+  .kv .inv span{color:#c42133;border:1px solid #c42133;border-radius:3px;padding:0 4px;margin-right:6px}
   .shots{display:flex;flex-wrap:wrap;gap:8px}
   figure{margin:0;flex:1 1 300px}
   figure.wide{flex:1 1 100%}

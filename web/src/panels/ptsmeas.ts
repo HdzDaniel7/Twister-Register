@@ -11,7 +11,7 @@ import type { Model } from '../types.ts';
 import { ST } from '../state.ts';
 import { ptUI, ptSync, ptResult, ptVariant, ptAllMeasured, ptFrameToTyped, ptEditTyped } from '../ptstate.ts';
 import { pivotName, piName, isCoin } from '../pivotlabel.ts';
-import { fx, esc, cls, sgn } from './fmt.ts';
+import { fx, esc, cls, sgn, eyebrowH } from './fmt.ts';
 import type { I18nKey } from './fmt.ts';
 import { safeColor } from '../safe.ts';
 
@@ -79,8 +79,10 @@ export function ptPane(M: Model): string {
   const name = ptUI.name || `${T('ptDefName')} ${ST.datasets.length + 1}`;
   const axHead = (): string => ord().map(a => `<th scope="col">${axL(a)}</th>`).join('');
   const hdr = (k: I18nKey, c: string): string => `<th scope="colgroup" colspan="3" class="ptg ${c}">${T(k)}</th>`;
-  return `<div class="grp"><div class="eyebrow">${T('ptTitle')}</div><div class="body">
-    <div class="hintline">${T('ptFlow')}</div>
+  const blk = (n: number, k: I18nKey, body: string, ayuda: string = ''): string =>
+    `<div class="grp angblk" data-blk="pt${n}">${ayuda
+      ? eyebrowH('ptflow', `${n} · ${T(k)}`, ayuda) : `<div class="eyebrow">${n} · ${T(k)}</div>`}<div class="body">${body}</div></div>`;
+  const datos = `
     <label class="tag" for="ptboard">${T('ptBoard')}</label>
     <div class="row"><select id="ptboard" class="grow" data-pbd="1">${opts}</select>${swatch}</div>
     <div class="hintline">${frame}</div>
@@ -104,26 +106,25 @@ export function ptPane(M: Model): string {
       <tr><th></th>${hdr('ptNominal', 'nom')}${hdr('ptEdit', 'ed')}${hdr('ptTarget', 'tg')}${hdr('ptMeasured', 'ms')}<th colspan="2"></th></tr>
       <tr><th scope="col">PI</th>${axHead()}${axHead()}${axHead()}${axHead()}
       <th scope="col" title="${esc(T('ptErrTip'))}">${T('ptErr')}</th>
-      <th scope="col" title="${esc(T('ptResidTip'))}">${T('ptResid')}</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="eyebrow" style="padding-left:0">${T('ptResBar')}</div>
+      <th scope="col" title="${esc(T('ptResidTip'))}">${T('ptResid')}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  const resultado = `${eyebrowH('ptreshint', T('ptResBar'), T('ptResHint'), 'style="padding-left:0"')}
     <div class="tw"><table class="angtab pttab"><thead><tr><th scope="col">${T('nBend')}</th>
       <th scope="col">${T('ptFeed')}</th><th scope="col">${T('ptRot')}</th><th scope="col">${T('ptAngle')}</th></tr></thead>
       <tbody>${brows}${tail}</tbody></table></div>
-    <div class="hintline">${T('ptResHint')}</div>
     ${R.changed && R.maxResid > tol ? `<div class="hintline v-warn">${T('ptUnreach')}</div>` : ''}
     <div class="stats">
       ${stat(T('ptStatResid'), fx(R.maxResid, 3) + '<span class="u">mm</span>', R.changed ? cls(R.maxResid, tol) : '')}
       ${stat(T('ptStatErr'), (R.nMeas ? fx(R.maxErr, 3) : '—') + '<span class="u">mm</span>', R.nMeas ? cls(R.maxErr, tol) : '')}
       ${stat(T('ptStatEdit'), `${R.nEdit}<span class="u">/${n}</span>`)}
       ${stat(T('ptStatMeas'), `${R.nMeas}<span class="u">/${n}</span>`)}
-    </div>
-    ${ptUI.note ? `<div class="hintline v-ok" role="status">${esc(ptUI.note)}</div>` : ''}
-    <div class="row mt6"><button class="btn sm grow pri" data-a="ptapply" ${R.changed ? '' : 'disabled'}>${T('ptApply')}</button>
+    </div>`;
+  const aplicar = `<div class="row"><button class="btn sm grow pri" data-a="ptapply" ${R.changed ? '' : 'disabled'}>${T('ptApply')}</button>
       <button class="btn sm grow" data-a="ptclredit" ${R.nEdit ? '' : 'disabled'}>${T('ptClrEdit')}</button>
       <button class="btn sm grow" data-a="ptclrmeas" ${R.nMeas ? '' : 'disabled'}>${T('ptClrMeas')}</button></div>
+    ${ptUI.note ? `<div class="hintline v-ok" role="status">${esc(ptUI.note)}</div>` : ''}
     <label class="tag" for="ptname">${T('angName')}</label>
     <input type="text" id="ptname" class="angname" data-pnm="1" value="${esc(name)}" maxlength="80">
     <div class="row mt6"><button class="btn sm grow" data-a="ptmeas" ${ptAllMeasured() ? '' : 'disabled'}
-      title="${esc(T('ptMeasTip'))}">${T('ptCreateMeas')}</button></div>
-  </div></div>`;
+      title="${esc(T('ptMeasTip'))}">${T('ptCreateMeas')}</button></div>`;
+  return blk(1, 'angB1', datos, T('ptFlow')) + blk(2, 'angB2', resultado) + blk(3, 'angB3', aplicar);
 }

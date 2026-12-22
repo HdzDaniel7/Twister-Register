@@ -16,7 +16,7 @@ import * as E from '../engine.ts';
 import { T } from '../i18n.ts';
 import type { Model, Lims } from '../types.ts';
 import { ST } from '../state.ts';
-import { esc, nfield } from './fmt.ts';
+import { esc, nfield, eyebrowH } from './fmt.ts';
 import type { I18nKey } from './fmt.ts';
 
 /** Una fila: qué es, cuánto vale, en qué unidad, cuánto trae de fábrica y qué
@@ -85,7 +85,8 @@ function row(r: Row): string {
   </tr>`;
 }
 
-const table = (head: string, rows: Row[]): string => `<div class="eyebrow">${head}</div>
+const table = (head: string, rows: Row[], ayuda: string = ''): string => `${ayuda
+  ? eyebrowH('limnote', head, ayuda) : `<div class="eyebrow">${head}</div>`}
   <div class="tw"><table class="marks"><thead><tr>
     <th scope="col">${T('limWhat')}</th><th scope="col">${T('limVal')}</th><th scope="col"></th>
     <th scope="col">${T('limDef')}</th><th scope="col">${T('limState')}</th><th scope="col">${T('limWait')}</th>
@@ -108,13 +109,12 @@ function effect(M: Model): string {
 export function paneLims(M: Model): string {
   const puros = E.limsAreDefault(ST.lims);
   return `<div class="pane on"><div class="grp"><div class="body">
-    ${table(T('limRead'), limRows())}
+    ${table(T('limRead'), limRows(), T('limNote'))}
     ${effect(M)}
     <div class="mt10">${table(T('limLoop'), loopRows())}</div>
     <div class="row mt6">
       <button class="btn sm" data-a="limsdef" ${puros ? 'disabled' : ''}>${T('limReset')}</button>
       <span class="grow"></span>
     </div>
-    <div class="hintline">${T('limNote')}</div>
   </div></div></div>`;
 }

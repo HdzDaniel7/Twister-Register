@@ -1,20 +1,22 @@
 /* =========================================================================
    PESTAÑA MEDICIÓN (lateral derecho) — estadísticas del dataset activo, la
-   tabla de desviación por doblez, y el simulador de proceso al final.
+   tabla de desviación por doblez y el resorte medido. El simulador de proceso
+   (deslizadores y «Generar pieza inventada») ya no vive aquí: está en el cajón
+   Archivo › Datos inventados, el único sitio con datos que no son medidas.
    ========================================================================= */
 import * as E from '../engine.ts';
 import { T } from '../i18n.ts';
-import type { Model, Proc, Deviations } from '../types.ts';
+import type { Model, Deviations } from '../types.ts';
 import { ST, activeDataset, measuredSpringback, simCount, devOf, hasBowCmp, cmpBowOn } from '../state.ts';
 import { pivotName } from '../pivotlabel.ts';
-import { fx, esc, cls, oriTag, sgn, srcTag, fold } from './fmt.ts';
+import { fx, esc, cls, oriTag, sgn, srcTag, eyebrowH } from './fmt.ts';
 import { angUI, angPane } from './angles.ts';
 import { ptPane } from './ptsmeas.ts';
 import type { I18nKey } from './fmt.ts';
 
 /* --- pestaña MEDICIÓN --------------------------------------------------- */
 export function paneMeas(M: Model): string {
-  const p = ST.proc, D = activeDataset(), ori = E.orientations(M);
+  const D = activeDataset(), ori = E.orientations(M);
   const redonda = M.section.kind === 'round';
   /* lo que SE MIRA de la pieza activa: contra el diseño recto o, si se eligió
      y tiene pandeo ligado, contra el diseño con pandeo. Ver `devOf()`. */
@@ -25,12 +27,10 @@ export function paneMeas(M: Model): string {
   const vis = ST.datasets.filter(d => d.visible);
   const lote = vis.length > 1;
   const st = lote ? E.bendStats(vis.map(d => d.model.bends)) : [];
-  const rr = (k: keyof Proc, lab: string, min: number, max: number, st: number, suf: string): string => `<label>${lab}</label><div class="rangerow">
-    <input type="range" data-pr="${k}" min="${min}" max="${max}" step="${st}" value="${p[k]}">
-    <span class="val">${p[k]}${suf || ''}</span></div>`;
-  /* EL RESORTE MEDIDO. Hasta ahora sbW/sbT eran dos deslizadores que solo
-     alimentaban la pieza virtual; con piezas medidas se pueden estimar. Se
-     enseña con dispersión y con n, porque un número solo no dice si vale. */
+  /* EL RESORTE MEDIDO. sbW/sbT son dos deslizadores de «Datos inventados»
+     (Archivo): alimentan las piezas inventadas y la predicción corregida del 3D.
+     Con piezas medidas se pueden estimar. Se enseña con dispersión y con n,
+     porque un número solo no dice si vale. */
   const sb = measuredSpringback();
   const sbSim = simCount();
   const sbLine = (k: 'W' | 'T', lab: string): string => {
@@ -60,22 +60,11 @@ export function paneMeas(M: Model): string {
         .replace('%s', fx(f.slope, 3)).replace('%r', fx(f.r, 2))}</span>` : ''}
       ${falta ? `<span class="n" title="${esc(falta.tip)}">${falta.txt}</span>` : ''}</div>`;
   };
-  const sbBlock = `<div class="grp"><div class="eyebrow">${T('sbMeas')}</div><div class="body">
+  const sbBlock = `<div class="grp">${eyebrowH('sbnote', T('sbMeas'), T('sbNote'))}<div class="body">
     ${redonda ? sbLine('T', T('sbOne')) : sbLine('W', T('sbW')) + sbLine('T', T('sbT'))}
     <div class="row mt6"><button class="btn sm grow" data-a="usesb"
       ${sb && (sb.W.stat.n || sb.T.stat.n) ? '' : 'disabled'}>${T('sbUse')}</button></div>
-    <div class="hintline">${sbSim
-      ? T('sbCircular').replace('%n', String(sbSim))
-      : T('sbNote')}</div>
-  </div></div>`;
-  const proc = `<div class="grp"><div class="body">${fold('proc', T('adv') + ' · ' + T('proc'), `
-    <div class="fgrid" style="grid-template-columns:1fr 1fr;gap:4px 8px">
-      ${redonda ? rr('sbT', T('sbOne'), 0, 4, .05, '%')
-        : rr('sbW', T('sbW'), 0, 4, .05, '%') + rr('sbT', T('sbT'), 0, 4, .05, '%')}
-      ${rr('slip', T('slip'), 0, 1, .01, '%')}${rr('biasRot', T('biasR'), -2, 2, .05, '°')}
-      ${rr('noiseA', T('noise') + ' °', 0, .3, .01, '')}${rr('seed', T('seed'), 1, 99, 1, '')}</div>
-    <button class="btn pri mt6" style="width:100%" data-a="sim">${T('simulate')}</button>
-    <div class="hintline">${T('formula')}</div>`)}
+    ${sbSim ? `<div class="hintline v-warn">${T('sbCircular').replace('%n', String(sbSim))}</div>` : ''}
   </div></div>`;
   /* EL MÉTODO DE MEDIDA. La nube/CSV es lo de siempre; «Por ángulos» es la
      pieza que se midió con goniómetro y solo tiene un número por doblez. El
@@ -96,8 +85,8 @@ export function paneMeas(M: Model): string {
         aria-pressed="${angUI.method === m.id}">${T(m.label as I18nKey)}</button>`).join('')}</div></div>${cmpRow}</div></div>`;
   if (angUI.method === 'angles') return `<div class="pane on">${selector}${angPane(M)}</div>`;
   if (angUI.method === 'points') return `<div class="pane on">${selector}${ptPane(M)}</div>`;
-  /* primero lo que se mira mientras se edita la tabla; el simulador, que se
-     ajusta una vez y luego se olvida, va al final del lateral. */
+  /* primero lo que se mira mientras se edita la tabla; el resorte medido, que
+     se consulta de vez en cuando, va al final del lateral. */
   return `<div class="pane on">
   ${selector}${!D ? `<div class="grp"><div class="body"><div class="emptynote">${T('dNone')}</div></div></div>` : `
   <div class="grp"><div class="eyebrow">${esc(D.name)} ${srcTag(D.src)}${D.devBow
@@ -124,5 +113,5 @@ export function paneMeas(M: Model): string {
         <td class="${cls(DV.feed[i], M.tol.feed)}">${sgn(DV.feed[i], 2)}</td>
         <td class="${cls(DV.point[i + 1], M.tol.point)}">${fx(DV.point[i + 1], 2)}</td></tr>`).join('')}
     </tbody></table></div>
-  </div></div>`}${sbBlock}${proc}</div>`;
+  </div></div>`}${sbBlock}</div>`;
 }

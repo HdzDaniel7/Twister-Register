@@ -16,7 +16,7 @@ import { T } from '../i18n.ts';
 import { shopAxisLabel, shopShow } from '../i18n/axes.ts';
 import type { Model } from '../types.ts';
 import { ST, shownPath, heldResult, heldOn, refHeldOn } from '../state.ts';
-import { fx, esc, cls, nfield, reacCell, th } from './fmt.ts';
+import { fx, esc, cls, nfield, reacCell, th, eyebrowH } from './fmt.ts';
 
 /** El rótulo de cada campo tecleable, que es también el de su columna. */
 const PIN_LBL = {
@@ -190,7 +190,7 @@ function carga(M: Model): string {
      `LOAD_SLOW_BENDS`. */
   const lento = M.bends.length > E.LOAD_SLOW_BENDS;
   return `<div class="grp">
-    <div class="eyebrow">${T('load')}</div><div class="body">
+    ${eyebrowH('loadnote', T('load'), T('loadNote'))}<div class="body">
     <div class="row">
       <label class="layer" title="${esc(T('loadOnTip'))}">
         <input type="checkbox" data-ld="on" ${on ? 'checked' : ''}>
@@ -243,7 +243,6 @@ function carga(M: Model): string {
     ${colgando ? `<div role="alert" class="warnbox mt6">${T('loadHang')}</div>` : ''}
     ${tira ? `<div role="alert" class="warnbox mt6">${
       T('loadRootDown').replace('{n}', fx(-R.root, 1))}</div>` : ''}`}` : ''}
-    <div class="hintline">${T('loadNote')}</div>
   </div></div>`;
 }
 
@@ -266,7 +265,7 @@ export function panePins(M: Model): string {
      las dos se quería medir. */
   const hay = heldOn();
   return `<div class="pane on"><div class="grp">
-    <div class="eyebrow">${T('pins')}<span class="n">${ST.pins.length}</span></div><div class="body">
+    ${eyebrowH('pinnote', `${T('pins')}<span class="n">${ST.pins.length}</span>`, T('pinNote'))}<div class="body">
     <div class="row">
       <label class="layer" title="${esc(T('pinOnTip'))}">
         <input type="checkbox" data-rs="on" ${on ? 'checked' : ''}>
@@ -304,6 +303,5 @@ export function panePins(M: Model): string {
       ${ST.pins.length ? `<button class="btn sm" data-a="clearpin">${T('clearPin')}</button>` : ''}
     </div>
     ${costo(M)}
-    <div class="hintline">${T('pinNote')}</div>
   </div></div>${carga(M)}</div>`;
 }

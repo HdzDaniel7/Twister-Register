@@ -16,7 +16,7 @@ import { T } from '../i18n.ts';
 import type { Model } from '../types.ts';
 import type { MachineCol } from '../engine.ts';
 import { ST, commandModel } from '../state.ts';
-import { esc, nfield } from './fmt.ts';
+import { esc, nfield, eyebrowH } from './fmt.ts';
 import type { I18nKey } from './fmt.ts';
 
 /** El rótulo de cada columna. Los que ya existen se reusan: son las mismas
@@ -95,7 +95,7 @@ export function paneMach(_M: Model): string {
      doblada, no. */
   const sucio = ST.tweak.some(t => t.angle || t.rot || t.feed);
   return `<div class="pane on"><div class="grp">
-    <div class="eyebrow">${T('machTitle')}</div><div class="body">
+    ${eyebrowH('machnote', T('machTitle'), T('machNote'))}<div class="body">
     <div class="eyebrow" style="padding-left:0">${T('machCols')}</div>
     <div class="row wrap">${colBoxes()}</div>
     ${controls()}
@@ -107,6 +107,5 @@ export function paneMach(_M: Model): string {
       <span class="grow"></span>
       <button class="btn sm" data-a="machdef">${T('limReset')}</button>
     </div>
-    <div class="hintline">${T('machNote')}</div>
   </div></div></div>`;
 }

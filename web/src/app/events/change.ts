@@ -33,6 +33,7 @@ import type { ProxAxis } from '../../engine/proximity.ts';
 import { ptUI, setPtEditTyped, setPtTarget, setPtMeas, setPtBoard } from '../../ptstate.ts';
 import {
   setPivot, variantById, editBend, editStraight, editStraightDelta, editTail, editTailDelta, editDelta, editPoint, editTweak,
+  setLoadOn, setRestraintOn, repaintHold,
 } from '../actions.ts';
 
 /* --- listas blancas ------------------------------------------------------
@@ -449,7 +450,7 @@ function onPin(t: HTMLInputElement, d: DOMStringMap): boolean {
   /* La barra de ESTADO también: lleva el aviso de que la pieza está sujeta y
      el peor esfuerzo. Sin esto, apagar el amarre dejaba el aviso puesto —lo
      cazó el banco— y un aviso que se queda cuando ya no toca deja de leerse. */
-  const pintar = () => { renderShell(); renderRight(); renderStatus(); rebuildScene(); };
+  const pintar = repaintHold;
   if (d.pn !== undefined) {
     const p = ST.pins.find(x => x.id === d.pn);
     if (!p || !d.k || !PIN_KEYS.has(d.k)) return true;
@@ -478,30 +479,15 @@ function onPin(t: HTMLInputElement, d: DOMStringMap): boolean {
     return true;
   }
   if (d.rs !== undefined) {
-    if (d.rs === 'on' || d.rs === 'doRot') {
-      (ST.restraint as unknown as Record<string, boolean>)[d.rs] = t.checked;
-      /* encender el amarre enciende sus dos capas: si no, se activa y en el 3D
-         no cambia nada visible, que se lee como que no funcionó */
-      if (d.rs === 'on' && t.checked) {
-        ST.layers.pins.on = true;
-        ST.layers.held.on = true;
-      }
-    } else if (!setNum(ST.restraint, RS_NUM, d.rs, t.value)) return true;
+    if (d.rs === 'on') setRestraintOn(t.checked);
+    else if (d.rs === 'doRot') ST.restraint.doRot = t.checked;
+    else if (!setNum(ST.restraint, RS_NUM, d.rs, t.value)) return true;
     pintar();
     return true;
   }
   if (d.ld !== undefined) {
-    if (d.ld === 'on') {
-      ST.load.on = t.checked;
-      /* Encender la carga enciende las capas del amarre, como el interruptor de
-         al lado: si no, se activa y en el 3D no cambia nada visible, que se lee
-         como que no funcionó. Los pedestales también, que con peso pasan a ser
-         parte del cálculo y no un adorno. */
-      if (t.checked) {
-        ST.layers.held.on = true;
-        ST.layers.fix.on = true;
-      }
-    } else if (d.ld === 'hold') {
+    if (d.ld === 'on') setLoadOn(t.checked);
+    else if (d.ld === 'hold') {
       /* Mordaza o libre: se sanea con la misma función que un archivo, así
          que lo que no sea exactamente 'free' es mordaza. */
       ST.load.hold = E.normLoad({ hold: t.value as 'clamp' | 'free' }).hold;
@@ -649,7 +635,7 @@ function onPtStyle(t: HTMLInputElement, d: DOMStringMap): boolean {
   const raw = { ...ST.ptStyle[who] } as Record<string, unknown>;
   raw[k] = t.type === 'checkbox' ? t.checked : t.value;
   ST.ptStyle = E.normPtStyle({ ...ST.ptStyle, [who]: raw });
-  renderRight(); rebuildScene();
+  renderLeft(); rebuildScene();
   return true;
 }
 

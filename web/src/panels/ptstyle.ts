@@ -1,21 +1,22 @@
 /* =========================================================================
-   PESTAÑA DISEÑO › PUNTOS — cómo se dibujan los puntos en el 3D: forma,
-   tamaño, rótulo y opacidad de los naturales (PI de la barra, color de la
-   barra) y de los de referencia (cotas, con color propio).
+   ESTILO DE PUNTOS — cómo se dibujan los puntos en el 3D: forma, tamaño,
+   rótulo y opacidad de los naturales (PI de la barra, color de la barra) y de
+   los de referencia (cotas, con color propio). Vive como bloque plegable del
+   cajón Vista (ya no es una pestaña de Modelar, fase 3 del plan 2026-12-22).
    Es de pantalla: ST.ptStyle viaja en `ui` del JSON y no entra en el deshacer.
    ========================================================================= */
 import { T } from '../i18n.ts';
 import { PT_SHAPES } from '../engine/ptstyle.ts';
 import type { PtShape } from '../types.ts';
 import { ST } from '../state.ts';
-import { esc, nfield } from './fmt.ts';
+import { esc, nfield, eyebrowH } from './fmt.ts';
 import type { I18nKey } from './fmt.ts';
 
 const SHAPE_KEY: Record<PtShape, I18nKey> = {
   sphere: 'shSphere', cube: 'shCube', octa: 'shOcta', cross: 'shCross', ring: 'shRing',
 };
 
-export function panePtStyle(): string {
+export function ptStyleBody(): string {
   const field = (who: 'nat' | 'ref'): string => {
     const s = ST.ptStyle[who];
     const a = (k: string): string => `data-ps="${who}.${k}"`;
@@ -35,12 +36,7 @@ export function panePtStyle(): string {
       <input type="color" class="sw" ${a('color')} value="${esc(ST.ptStyle.ref.color)}">` : ''}
     </div>`;
   };
-  return `<div class="pane on">
-    <div class="grp"><div class="eyebrow">${T('psNat')}</div><div class="body">
-      <div class="hintline">${T('psNatNote')}</div>${field('nat')}
-    </div></div>
-    <div class="grp"><div class="eyebrow">${T('psRef')}</div><div class="body">
-      <div class="hintline">${T('psRefNote')}</div>${field('ref')}
-      <div class="row mt6"><button class="btn sm" data-a="psapply">${T('psApplyAll')}</button></div>
-    </div></div></div>`;
+  return `${eyebrowH('psnat', T('psNat'), T('psNatNote'), 'style="padding-left:0"')}${field('nat')}
+    ${eyebrowH('psref', T('psRef'), T('psRefNote'), 'style="padding-left:0"')}${field('ref')}
+      <div class="row mt6"><button class="btn sm" data-a="psapply">${T('psApplyAll')}</button></div>`;
 }

@@ -13,7 +13,7 @@ import { shopAxisLabel, shopShow } from '../i18n/axes.ts';
 import type { Model } from '../types.ts';
 import type { PedFit } from '../engine.ts';
 import { ST, shownPath, shownModel, heldResult, heldOn, refHeldOn, pedCarrying } from '../state.ts';
-import { fx, esc, cls, nfield, reacCell, th } from './fmt.ts';
+import { fx, esc, cls, nfield, reacCell, th, eyebrowH } from './fmt.ts';
 
 /** El rótulo de cada campo tecleable, que es también el de su columna. */
 /** Con qué se pinta el desvío lateral de la cuna, mm.
@@ -129,7 +129,7 @@ export function paneFixture(M: Model): string {
   const peso = ST.load.on ? T('fixLoadOn').replace('{w}', fx(R.weight, 1)) : T('fixLoadOff');
 
   return `<div class="pane on"><div class="grp">
-    <div class="eyebrow">${T('fixture')}<span class="n">${ST.fixture.length}</span></div><div class="body">
+    ${eyebrowH('fixnote', `${T('fixture')}<span class="n">${ST.fixture.length}</span>`, (ST.fixture.length ? T('sagNote') + '<br>' : '') + T('fixNote'))}<div class="body">
     ${heldOn() && !refHeldOn() ? `<div role="alert" class="warnbox mt6">${T('pinMeasFree')}</div>` : ''}
     ${ST.fixture.length ? `<div class="tw"><table class="marks"><thead>${pedHead()}</thead>
       <tbody>${rows}</tbody></table></div>
@@ -142,13 +142,11 @@ export function paneFixture(M: Model): string {
             T('sag')}: ${fx(sag.worst, 3)} mm</span>`}
     </div>
     ${!sag.noMat && sag.worst > M.tol.point ? `<div role="alert" class="warnbox mt6">${T('sagBad')}</div>` : ''}
-    <div class="hintline">${T('sagNote')}</div>
     <div class="hintline">${peso}</div>` : `<div class="emptynote">${T('fixEmpty')}</div>`}
     <div class="row mt6"><button class="btn sm" data-a="addped">${T('addPed')}</button>
       <button class="btn sm" data-a="seedped">${T('seedPed').replace('{n}', String(E.PEDESTALS_DEFAULT))}</button>
       <span class="grow"></span>
       ${ST.fixture.length ? `<button class="btn sm" data-a="clearped">${T('clearPed')}</button>` : ''}
     </div>
-    <div class="hintline">${T('fixNote')}</div>
   </div></div></div>`;
 }

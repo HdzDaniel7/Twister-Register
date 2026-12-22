@@ -1729,7 +1729,7 @@ console.log('\n— idiomas —');
     en: new Set([...COMUNES, 'cmode', 'distPi', 'nearPi', 'stDatum', 'twist',
                  /* «pin» es la palabra del taller también en inglés, y «no» se
                     escribe igual en los dos idiomas. */
-                 'fixture', 'addPed', 'addPin', 'pinNo', 'rcNo',
+                 'fixture', 'addPed', 'addPin', 'pinNo', 'rcNo', 'cdNo',
                  /* «Rectangular» se escribe igual en español y en inglés. En
                     alemán es Rechteckig y ahí la prueba la sigue vigilando. */
                  'secRect',
@@ -4567,6 +4567,8 @@ console.log('\n— atributos de los paneles —');
     c: 'ST.comp: las guardas del lazo se editan desde Umbrales con el mismo manejador que en Compensar',
     t: 'pestañas (click, solo dentro de #tabs) y tolerancias (change, solo type=number): ni el evento ni el elemento coinciden',
     dr: 'abrir un cajón: shell.ts lo emite en la barra de menús y en el ☰, left.ts en el menú del teléfono y en su botón de volver. Un solo despachador y un solo significado: el valor es el cajón',
+    md: 'modos de trabajo: shell.ts los pinta en la cabecera y left.ts repite Compensar en el cajón ☰ del teléfono (donde no cabe en la cabecera). Un solo despachador y un solo significado: el valor es el modo',
+    blk: 'bloques numerados de Por ángulos (ang1..3) y Por puntos (pt1..3): solo marcan el bloque, nadie los despacha, y los dos métodos no se pintan a la vez',
   };
   const dir = new URL('./src/panels/', import.meta.url);
   const quien = {};

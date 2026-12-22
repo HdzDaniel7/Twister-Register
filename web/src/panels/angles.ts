@@ -17,7 +17,7 @@ import * as E from '../engine.ts';
 import { T } from '../i18n.ts';
 import type { AngleSummary, Model, Variant } from '../types.ts';
 import { ST, V, activeDataset, angleSummary, reportSummary, reportsOf, usedReports, syncPlan, nominalModel, angComp, boardModel } from '../state.ts';
-import { fx, esc, cls, sgn } from './fmt.ts';
+import { fx, esc, cls, sgn, eyebrowH } from './fmt.ts';
 import type { I18nKey } from './fmt.ts';
 
 /** Estado de interfaz del método por ángulos (ver el encabezado). `rep` es qué
@@ -318,15 +318,20 @@ export function angPane(M: Model): string {
      que se teclea en la dobladora. Así no hace falta ir a Modelar a leerlo. */
   const av = V(), fmtG = (x: number | undefined): string => fx(+(x ?? 0), 2);
   const dl = M.bends.map((b, i) => ({ i, d: +(av.deltas[i]?.angle || 0), a: b.angle })).filter(x => Math.abs(x.d) > 1e-9);
-  const mach = `<div class="eyebrow" style="padding-left:0">${T('angMachTitle').replace('{b}', esc(av.name))}</div>
+  const mach = `${eyebrowH('anggain', T('angMachTitle').replace('{b}', esc(av.name)), T('angGainLit'), 'style="padding-left:0"')}
     ${dl.length ? `<div class="angmach" title="${esc(T('angCorrTip'))}">${dl.map(x => `<span>${esc(ST.plan.names[x.i] || 'B' + (x.i + 1))}</span><b class="${x.d > 0 ? 'v-ok' : 'v-warn'}">Δ ${sgn(x.d, 2)}°</b><span>${fx(x.a, 2)}°</span>`).join('')}</div>`
-      : `<div class="hintline">${T('angMachNone')}</div>`}
-    <div class="hintline">${T('angGainLit')}</div>`;
-  return `<div class="grp"><div class="eyebrow">${T('angTitle')}</div><div class="body">
-    <details class="anghelp"><summary>${T('angHelp')}</summary>
-      <div class="angflow">${chip('plan', 'angPlan', 'angPlanTip')}<span>·</span>${chip('rep', 'angRep', 'angRepTip')}<span>→ Δ →</span>${chip('brd', 'angBoard', 'angBoardTip')}</div>
-      <div class="hintline">${T('angFlowHint')}</div>
-      <div class="hintline">${T('angAdjHint')}</div></details>
+      : `<div class="hintline">${T('angMachNone')}</div>`}`;
+  const flow = `<div class="angflow">${chip('plan', 'angPlan', 'angPlanTip')}<span>·</span>${chip('rep', 'angRep', 'angRepTip')}<span>→ Δ →</span>${chip('brd', 'angBoard', 'angBoardTip')}</div>
+      <div>${T('angFlowHint')}</div>
+      <div>${T('angAdjHint')}</div>`;
+  /* TRES BLOQUES, en el orden en que se trabaja: se teclean los DATOS, se mira
+     el RESULTADO, y solo entonces se APLICA al tablero. Antes eran una sola
+     columna de treinta controles y el botón que escribe en el tablero quedaba
+     entre el interruptor y las estadísticas. */
+  const blk = (n: number, k: I18nKey, body: string, ayuda: string = ''): string =>
+    `<div class="grp angblk" data-blk="ang${n}">${ayuda
+      ? eyebrowH('anghelp', `${n} · ${T(k)}`, ayuda) : `<div class="eyebrow">${n} · ${T(k)}</div>`}<div class="body">${body}</div></div>`;
+  const datos = `
     <label class="tag" for="angbrd">${T('angBoardSel')}</label>
     <select id="angbrd" class="angname" data-abd="1" title="${esc(T('angBoardSelTip'))}">${brdOpts}</select>
     <div class="hintline">${T('angBoardInfo').replace('{b}', `<b>${esc(boardName)}</b>`)}</div>
@@ -339,29 +344,29 @@ export function angPane(M: Model): string {
       <th scope="col" class="hrep" title="${esc(T('angRepTip') + ' · ' + T(angUI.inMode === 'adj' ? 'angInAdj' : 'angInAbs'))}">${angUI.inMode === 'adj' ? T(ds && rep < 0 ? 'angAdjMeanCol' : 'angAdjCol') : ds && rep < 0 ? T('angMeanCol') : T('angRep')}</th>
       <th scope="col" title="${esc(T(angUI.inMode === 'adj' ? 'angAdjOutTip' : 'angDeltaTip'))}">${T(angUI.inMode === 'adj' ? 'angAdjOut' : 'angDevCol')}</th>
       <th scope="col" class="hbrd" title="${esc(T('angBoardTip'))}">${T('angBoardNew')}</th></tr></thead><tbody>${body}</tbody></table></div>
+    <div class="row mt6"><button class="btn sm grow" data-a="angnom" title="${esc(T('angNomTip'))}">${T('angNom')}</button></div>
     ${S.planMissing > 0 ? `<div class="hintline v-warn">${T('angPlanMissing').replace('{n}', String(S.planMissing))}</div>` : ''}
     ${noisy ? `<div class="hintline v-warn">${T('angNoiseWarn').replace('{n}', String(noisy)).replace('{m}', String(nUsed))}</div>` : ''}
-    ${!ds || nUsed < 2 ? `<div class="hintline v-warn">${T('angOneNote')}</div>` : ''}
-    ${angUI.note ? `<div class="hintline v-ok" role="status">${esc(angUI.note)}</div>` : ''}
-    ${sw('angout', 'angOutMode', toBoard, 'angOutPiece', 'angOutBoard')}
-    <div class="hintline">${outHint}</div>
-    ${toBoard ? '' : `${sw('angas', 'angAsMode', angUI.as === 'model', 'angAsDs', 'angAsModel')}
-    <div class="hintline">${T(angUI.as === 'model' ? 'angAsModelHint' : 'angAsDsHint')}</div>`}
-    <div class="row mt6">${first}${second}${each}
-      <button class="btn sm grow" data-a="angnom" title="${esc(T('angNomTip'))}">${T('angNom')}</button>
-      <button class="btn sm grow" data-a="report">${T('bRep')}</button></div>
-    ${mach}
-    <div class="stats">
+    ${!ds || nUsed < 2 ? `<div class="hintline v-warn">${T('angOneNote')}</div>` : ''}`;
+  const resultado = `<div class="stats">
       ${stat(T('angMaxAbs'), fx(S.maxAbs, 3) + U, S.n ? cls(S.maxAbs, tol) : '')}
       ${stat(T('statRms'), fx(S.rms, 3) + U)}
       ${stat(T('angMean'), (S.n ? sgn(S.mean, 3) : '—') + U)}
       ${stat(T('statOut'), `${S.n ? S.out : '—'}<span class="u">/${S.n}</span>`, S.n ? (S.out ? 'v-bad' : 'v-ok') : '')}
       ${stat(T('angN'), `${S.n}<span class="u">/${S.rows.length}</span>`)}
     </div>
-    <div class="row mt6"><button class="btn sm grow" data-a="angbow" aria-expanded="${angUI.bow}"
-      title="${esc(T('angBowTip'))}">${T('angBow')}</button></div>
-    ${angUI.bow ? `<div class="angbowbox">${bowBlock(M, S)}</div>` : ''}
     <div class="eyebrow" style="padding-left:0">${T('angChart')}</div>
     ${angleChart(S.rows, tol, APP_PAL)}
-  </div></div>`;
+    <div class="row mt6"><button class="btn sm grow" data-a="angbow" aria-expanded="${angUI.bow}"
+      title="${esc(T('angBowTip'))}">${T('angBow')}</button></div>
+    ${angUI.bow ? `<div class="angbowbox">${bowBlock(M, S)}</div>` : ''}`;
+  const aplicar = `${sw('angout', 'angOutMode', toBoard, 'angOutPiece', 'angOutBoard')}
+    <div class="hintline">${outHint}</div>
+    ${toBoard ? '' : `${sw('angas', 'angAsMode', angUI.as === 'model', 'angAsDs', 'angAsModel')}
+    <div class="hintline">${T(angUI.as === 'model' ? 'angAsModelHint' : 'angAsDsHint')}</div>`}
+    <div class="row mt6">${first}${second}${each}
+      <button class="btn sm grow" data-a="report">${T('bRep')}</button></div>
+    ${angUI.note ? `<div class="hintline v-ok" role="status">${esc(angUI.note)}</div>` : ''}
+    ${mach}`;
+  return blk(1, 'angB1', datos, flow) + blk(2, 'angB2', resultado) + blk(3, 'angB3', aplicar);
 }

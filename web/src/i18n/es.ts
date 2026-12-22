@@ -17,7 +17,7 @@ export const es: Record<I18nKey, string> = {
  lMeas: 'Barra medida', lPred: 'Predicción corregida',
  lDev: 'Vectores de desviación', lPts: 'Puntos PI', lLbl: 'Etiquetas',
  lGrid: 'Rejilla', lFix: 'Pedestales',
- addSim: 'Simular pieza', del: 'Eliminar',
+ del: 'Eliminar',
  view: 'Vista',
  vIso: 'ISO', vTop: 'Planta', vFront: 'Frente', vSide: 'Lateral', vFit: 'Encuadrar',
  exag: 'Exageración', cmode: 'Color', cSolid: 'Sólido', cDev: 'Desviación', cMap: 'Entre modelos',
@@ -60,7 +60,7 @@ export const es: Record<I18nKey, string> = {
  proc: 'Proceso simulado (pieza virtual)',
  sbW: 'Recuperación canto', sbT: 'Recuperación plano', slip: 'Deslizamiento avance',
  biasR: 'Sesgo de rotación', noise: 'Ruido de escaneo', seed: 'Semilla',
- simulate: 'Generar pieza medida', dNone: 'Sin pieza medida. Simule una o importe un CSV.',
+ simulate: 'Generar pieza inventada', dNone: 'Sin pieza medida. Importa un CSV, mide por ángulos o crea datos inventados en Archivo.',
  deltas: 'Desviaciones por doblez',
  angSenseTip: '+ dobla más (cierra, más agudo) · − desdobla (abre, más obtuso). Va en sentido de doblez, sin importar el signo del ángulo base ni el rodado.',
  angDevTip: 'Desviación en sentido de doblez: + sobredoblado · − le faltó doblar (la compensación que pide es la contraria).',
@@ -107,7 +107,7 @@ export const es: Record<I18nKey, string> = {
  setRef: 'Usar como referencia', isRef: 'REF',
  /* Procedencia de una pieza: sin esto, una pieza inventada por el simulador y
     una medida de verdad se ven exactamente igual en pantalla. */
- srcSim: 'SIM', srcVerify: 'SIM ✓', srcMeas: 'MED', srcUnk: 'S/D',
+ srcSim: 'INVENTADA', srcVerify: 'INVENTADA ✓', srcMeas: 'MED', srcUnk: 'S/D',
  impCsv: 'Importar CSV',
  impTip: 'Piezas medidas: un CSV por pieza, con los PI en columnas x,y,z. '
    + 'Se pueden elegir varios archivos a la vez.',
@@ -311,20 +311,16 @@ export const es: Record<I18nKey, string> = {
  /* El resorte deja de teclearse a ojo: se estima de las piezas medidas y se
     enseña con su dispersión, que es lo que dice si el número vale. */
  sbMeas: 'Resorte medido',
- sbUse: 'Usar en el simulador',
- sbNote: 'sb = 1 − ángulo medido / ángulo comandado, por orientación. '
-   + 'Mediana ± σ robusta sobre los dobleces de las piezas visibles; '
-   + 'los casi rectos (<1°) no entran.',
- sbCircular: 'Aviso: %n de las piezas visibles son simuladas. Estimar el resorte '
-   + 'de una pieza inventada devuelve lo que ya está escrito abajo — es un '
-   + 'ciclo cerrado, no una medición.',
+ sbUse: 'Usar en los deslizadores',
+ sbNote: 'sb = 1 − ángulo medido / ángulo comandado, por orientación. Mediana ± σ robusta sobre los dobleces de las piezas visibles; los casi rectos (<1°) no entran. «Usar» lo copia a los deslizadores de Archivo › Datos inventados: ahí lo leen las piezas inventadas y la predicción corregida del 3D.',
+ sbCircular: 'Aviso: %n de las piezas visibles son inventadas. Estimar el resorte de una pieza inventada devuelve lo que ya está escrito en los deslizadores — es un ciclo cerrado, no una medición.',
  sbSpreadTip: 'Dispersión entre dobleces y entre piezas. Si es del tamaño del propio '
    + 'valor, ese resorte no está medido: está adivinado.',
  /* Los tres trabajos. Son verbos porque nombran lo que se está haciendo, no
     una pestaña donde mirar. */
  /* Los menús. Abren cajones que flotan sobre el 3D: la columna fija de 250 px
     se pagaba siempre, y lo que había dentro se toca una vez y se olvida. */
- mnRef: 'Referencia', tabHold: 'Sujeción', adv: 'Avanzado', advNote: 'Datos inventados para probar y lazo por lote de nubes. No hacen falta para medir por ángulos o por puntos.', advBatch: 'Compensar por lote (nubes)',
+ mnRef: 'Referencia', tabHold: 'Sujeción y carga', 
  mnFile: 'Archivo', mnModel: 'Modelos', mnView: 'Vista', mnPieces: 'Piezas',
  mnMenu: 'Menú', mnClose: 'Cerrar', signKey: 'Cambiar el signo',
  soloOn: 'Solo 3D', soloOff: 'Volver',
@@ -461,7 +457,6 @@ export const es: Record<I18nKey, string> = {
  angNameCol: 'Nombre',
  angApply: 'Crear tablero (media de {n})',
  angRecApplyTip: 'Crea un tablero nuevo con el ángulo recomendado en los dobleces medidos y lo activa; el actual se conserva.',
- angTitle: 'Medir por ángulos',
  angName: 'Nombre de la pieza medida',
  angDefName: 'Medición por ángulos',
  angMeasOf: 'Ángulo interno medido de {b}',
@@ -499,7 +494,6 @@ export const es: Record<I18nKey, string> = {
 
  /* --- medir por puntos --- */
  measPoints: 'Por puntos',
- ptTitle: 'Medir y corregir por puntos',
  ptFlow: 'Nominal + Edición = Objetivo. Con Medido: Comando = Objetivo + ganancia·(Nominal − Medido). La «Barra resultante» es la que llega al comando.',
  ptBoard: 'Barra (tablero)',
  ptFrameHint: 'Coordenadas en el marco del punto de coincidencia {p}: origen en ese PI, Y por el tramo que llega desde el amarre.',
@@ -656,10 +650,8 @@ export const es: Record<I18nKey, string> = {
  angNoiseTag: '≈ ruido',
  angNoiseTip: 'La desviación media no supera el ruido entre reportes (2·s/√n).',
  angNoiseWarn: '{n} doblez(es): la desviación media no se distingue del ruido entre los {m} reportes. Su Δ puede ser ruido: mida más barras o déjelo sin corregir.',
- angHelp: 'Ayuda: plano, reporte y tablero',
  tabDesign: 'Diseño',
  secCross: 'Sección transversal',
- psTab: 'Puntos',
  psNat: 'Puntos naturales',
  psNatNote: 'El color sale de la barra (o del modelo); el seleccionado va en blanco.',
  psRef: 'Puntos de referencia',
@@ -796,4 +788,48 @@ export const es: Record<I18nKey, string> = {
  rcPhotos: 'Fotos del 3D',
  rcPhotosFree: 'pieza libre',
  rcPhotosHeld: 'pieza sujeta o cargada',
+
+ /* fase 3: menús y entorno */
+ tabTable: 'Tabla',
+ tabCoords: 'Coordenadas',
+ tabMat: 'Material y pandeo',
+ tabPins: 'Pines y carga',
+ tabsAria: 'Pestañas',
+ subtabsAria: 'Pestañas del grupo',
+ modesAria: 'Modo de trabajo',
+ psTitle: 'Estilo de puntos',
+ helpBtn: 'Ayuda',
+ cdAria: 'Condiciones de trabajo',
+ cdBow: 'Pandeo',
+ cdBowTip: 'Pandeo del material que se aplica al modelo activo. Toca para abrir la pestaña Pandeo.',
+ cdLoad: 'Carga',
+ cdLoadTip: 'Peso propio de la barra. Toca para encenderlo o apagarlo; cambia la forma de la pieza que se mide.',
+ cdYes: 'sí',
+ cdNo: 'no',
+ cdPins: 'Pines',
+ cdPinsOnTip: 'Los pines sujetan la barra. Toca para soltarla.',
+ cdPinsOffTip: 'Hay pines pero no sujetan. Toca para que sujeten.',
+ cdPinsNoneTip: 'No hay pines. Toca para ir a la pestaña Pines y agregarlos.',
+ cdLoose: 'sueltos',
+ cdNone: 'ninguno',
+ cdVs: 'Midiendo contra',
+ cdVsShort: 'Contra',
+ cdVsDesign: 'diseño',
+ cdVsBow: 'diseño + pandeo',
+ cdVsTip: 'Contra qué se compara la pieza medida. Toca para cambiar entre el diseño recto y el diseño con pandeo.',
+ cdVsNoTip: 'Siempre contra el diseño: ningún modelo tiene un pandeo ligado y encendido (pestaña Material y pandeo).',
+ fakeTitle: 'Datos inventados (para practicar)',
+ fakeNote: 'No son medidas reales: sirven para aprender el programa. No compenses la máquina con ellos.',
+ angB1: 'Datos',
+ angB2: 'Resultado',
+ angB3: 'Aplicar al tablero',
+ ribLabel: 'Cinta de dobleces. Flechas izquierda y derecha cambian de doblez; Inicio y Fin van al primero y al último.',
+ ribAnn: 'Doblez {b} de {n}, desviación {d}°',
+ ribAnnNo: 'Doblez {b} de {n}, sin medir',
+
+ /* fase 3: menús y entorno */
+ cdBowOffTip: 'Hay un pandeo ligado a este modelo pero está apagado. Toca para abrir la pestaña Pandeo.',
+
+ /* fase 3: menús y entorno */
+ rcInvented: 'Hay {n} pieza(s) inventada(s) en el programa: no son medidas reales.',
 };

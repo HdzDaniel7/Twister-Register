@@ -167,7 +167,7 @@ export function paneComp(M: Model): string {
       `<label class="row" style="gap:4px"><input type="checkbox" data-c="${k}" ${C[k as 'doAngle' | 'doRot' | 'doFeed'] ? 'checked' : ''}>${T(l as I18nKey)}</label>`).join('')}</div>
     <label class="row" style="gap:4px;margin-top:4px" title="${T('batchTip')}">
       <input type="checkbox" data-c="batch" ${C.batch ? 'checked' : ''}>
-      ${T('batchUse')} <b>${vis.length}</b></label>
+      <span class="lbt">${T('batchUse').replace(/\s(\S+\s\S+)$/, ' <span class="nw">$1')}&nbsp;<b>${vis.length}</b></span></span></label>
     <div class="hintline">${T('formula')}</div>
     ${C.batch && piezas.length > 1
       ? `<div class="hintline">${T('batchOn').replace('%n', String(piezas.length))}</div>`

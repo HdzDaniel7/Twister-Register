@@ -10,7 +10,9 @@ import { shopShow, SHOP_ORDER } from '../i18n/axes.ts';
 import type { Frame } from '../types.ts';
 import { piName, pivotName } from '../pivotlabel.ts';
 import { ST, pivotK, LAYER_DEF, refModel, heldOfVariant, heldOn, pivotShown, plAtText, devOf } from '../state.ts';
-import { $, fx, esc, cls, nfield, srcTag, fold } from './fmt.ts';
+import type { Proc } from '../types.ts';
+import { $, fx, esc, cls, nfield, srcTag, fold, eyebrowH } from './fmt.ts';
+import { ptStyleBody } from './ptstyle.ts';
 import { saveFocus, restoreFocus, commitFocusIn } from './focus.ts';
 import { proxPane } from './prox.ts';
 import { datumsPane } from './datums.ts';
@@ -158,6 +160,38 @@ export function renderLeft(): void {
   restoreFocus(f);
 }
 
+/** DATOS INVENTADOS — lo único del programa que no viene de una medida. Antes
+ *  estaba repartido en tres sitios (Archivo › Cargar demo, Piezas › Avanzado ›
+ *  Simular pieza y Medir › Avanzado · Proceso) y no había forma de saber cuál
+ *  era «el de verdad». Ahora es UNA sección, la última del cajón Archivo.
+ *
+ *  Los deslizadores de proceso alimentan DOS cosas: las piezas inventadas que
+ *  crea el botón y la predicción corregida (capa «Predicción») que se dibuja
+ *  al aplicar una compensación. Por eso el bloque «Resorte medido» de Medir
+ *  puede copiar ahí su resultado (`usesb`). */
+function fakeBlock(): string {
+  const p: Proc = ST.proc;
+  const redonda = !!ST.model && ST.model.section.kind === 'round';
+  const rr = (k: keyof Proc, lab: string, min: number, max: number, st: number, suf: string): string =>
+    `<label>${lab}</label><div class="rangerow">
+    <input type="range" data-pr="${k}" min="${min}" max="${max}" step="${st}" value="${p[k]}"
+      aria-label="${esc(lab)}">
+    <span class="val">${p[k]}${suf || ''}</span></div>`;
+  return `<div class="grp fake">${eyebrowH('formula-fake', T('fakeTitle'), T('formula'))}<div class="body">
+    <div class="hintline v-warn">${T('fakeNote')}</div>
+    <div class="col mt6">
+      <button class="btn" data-a="demo">${T('bDemo')}</button>
+    </div>
+    ${fold('proc', T('proc'), `
+    <div class="fgrid" style="grid-template-columns:1fr 1fr;gap:4px 8px">
+      ${redonda ? rr('sbT', T('sbOne'), 0, 4, .05, '%')
+        : rr('sbW', T('sbW'), 0, 4, .05, '%') + rr('sbT', T('sbT'), 0, 4, .05, '%')}
+      ${rr('slip', T('slip'), 0, 1, .01, '%')}${rr('biasRot', T('biasR'), -2, 2, .05, '°')}
+      ${rr('noiseA', T('noise') + ' °', 0, .3, .01, '')}${rr('seed', T('seed'), 1, 99, 1, '')}</div>`)}
+    <button class="btn pri mt6" style="width:100%" data-a="sim">${T('simulate')}</button>
+  </div></div>`;
+}
+
 /** Los cajones, uno por entrada de menú. La clave es la misma que va en
  *  `data-dr` y en ST.drawer. */
 const DRAWERS: Record<string, () => string> = {
@@ -171,6 +205,10 @@ const DRAWERS: Record<string, () => string> = {
        aria-label="${esc(T('mnClose'))}">✕</button></div>
    <div class="body">
      <div class="col">
+       <!-- lo que en la cabecera de un teléfono no cabe -->
+       <button class="btn ${ST.mode === 'comp' ? 'pri' : ''}" data-md="comp" ${ST.mode === 'comp' ? 'aria-current="true"' : ''}
+         title="${esc(T('modeCompTip'))}">${T('modeComp')}</button>
+       <button class="btn" data-a="report">${T('bRep')}</button>
        ${MENUS.map(([k, lab]) => `<button class="btn" data-dr="${k}">${T(lab)}</button>`).join('')}
      </div>
      <div class="row mt10">${themeSeg()}${langSeg()}</div>
@@ -179,20 +217,18 @@ const DRAWERS: Record<string, () => string> = {
   file: () => `
    <div class="grp"><div class="eyebrow">${T('mnFile')}</div><div class="body">
      <div class="col">
-       <button class="btn" data-a="demo">${T('bDemo')}</button>
        <button class="btn" data-a="new">${T('bNew')}</button>
        <button class="btn" data-a="open">${T('bOpen')}</button>
        <button class="btn" data-a="save">${T('bSave')}</button>
        <button class="btn pri" data-a="report">${T('bRep')}</button>
      </div>
-     <div class="eyebrow" style="padding-left:0;margin-top:8px">${T('history')}</div>
+     ${eyebrowH('histnote', T('history'), T('histNote'), 'style="padding-left:0;margin-top:8px"')}
      <div class="row">
        <button class="btn sm grow" data-a="undo" ${ST.hist.undo ? '' : 'disabled'}
          title="Ctrl+Z">${T('undo')} <b>${ST.hist.undo}</b></button>
        <button class="btn sm grow" data-a="redo" ${ST.hist.redo ? '' : 'disabled'}
          title="Ctrl+Y">${T('redo')} <b>${ST.hist.redo}</b></button>
      </div>
-     <div class="hintline">${T('histNote')}</div>
      <div class="eyebrow" style="padding-left:0;margin-top:8px">CSV</div>
      <div class="col">
        <button class="btn sm" data-a="expts">${T('expPts')}</button>
@@ -207,7 +243,8 @@ const DRAWERS: Record<string, () => string> = {
        <button class="btn sm" data-a="expstp" title="${esc(T('expStepTip'))}">${T('expStep')}</button>
        ${stpAviso()}
      </div>
-   </div></div>`,
+   </div></div>
+   ${fakeBlock()}`,
 
   models: () => `
    <div class="grp"><div class="eyebrow">${T('variants')}<span class="n">${ST.variants.length}</span></div>
@@ -239,7 +276,7 @@ const DRAWERS: Record<string, () => string> = {
      ${datumsPane()}
    </div></div>
 
-   <div class="grp"><div class="eyebrow">${T('place')}</div><div class="body">
+   <div class="grp">${eyebrowH('plnote', T('place'), [T('pivotNote'), T('plNote'), T('frameNote')].join('<br>'))}<div class="body">
      <div class="fgrid" style="grid-template-columns:1fr 96px">
        <label title="${esc(T('pivotNote'))}">${T('pivot')}</label>
        <select data-plp title="${esc(T('pivotNote'))}">${pivotOptions()}</select>
@@ -254,15 +291,12 @@ const DRAWERS: Record<string, () => string> = {
      </div>
      <div class="row mt6"><button class="btn sm grow" data-a="placereset">${T('plReset')}</button></div>
      <div class="hintline" id="plAt">${esc(T('plAt'))}: ${esc(plAtText())}</div>
-     <div class="hintline">${T('pivotNote')}</div>
-     <div class="hintline">${T('plNote')}</div>
      <div class="fgrid" style="grid-template-columns:1fr 130px">
        <label title="${esc(T('markFrameNote'))}">${T('markFrame')}</label>
        <select data-mkf title="${esc(T('markFrameNote'))}">${frameOpts(ST.marksFrame)}</select>
        <label title="${esc(T('ptsFrameNote'))}">${T('ptsFrame')}</label>
        <select data-ptf title="${esc(T('ptsFrameNote'))}">${frameOpts(ST.ptsFrame)}</select>
      </div>
-     <div class="hintline">${T('frameNote')}</div>
    </div></div>`,
 
   view: () => `
@@ -273,7 +307,9 @@ const DRAWERS: Record<string, () => string> = {
       <span class="nm">${T(lab as I18nKey)}</span></div>`).join('')}
    </div></div>
 
-   ${proxPane()}`,
+   ${proxPane()}
+
+   <div class="grp"><div class="body">${fold('ptstyle', T('psTitle'), ptStyleBody())}</div></div>`,
 
   pieces: () => `
    <div class="grp"><div class="eyebrow">${T('datasets')}<span class="n">${ST.datasets.length}</span></div>
@@ -294,10 +330,5 @@ const DRAWERS: Record<string, () => string> = {
     <div class="row mt6">
       <button class="btn sm grow" data-a="impts" title="${T('impTip')}">${T('impCsv')}</button>
     </div>
-    ${fold('adv', T('adv'), `<div class="hintline">${T('advNote')}</div>
-      <div class="col">
-        <button class="btn sm" data-a="sim">+ ${T('addSim')}</button>
-        <button class="btn sm" data-a="gocomp">${T('advBatch')}</button>
-      </div>`)}
    </div></div>`,
 };

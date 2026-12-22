@@ -137,37 +137,40 @@ tbody tr[tabindex]:focus-visible{outline:2px solid var(--nominal);outline-offset
    donde se entienden; `--appH` es la misma medida puesta a mano desde el
    visualViewport, para donde no (ver app/phone.ts). La línea de 100vh se queda
    debajo como respaldo de un navegador sin dvh. */
-#app{display:grid;height:100vh;height:var(--appH,100dvh)}
-#hd{grid-area:hd}#ct{grid-area:ct}#rt{grid-area:rt}
+#app{display:grid;height:100vh;height:var(--appH,100dvh);--condH:32px}
+#hd{grid-area:hd}#cond{grid-area:cd}#ct{grid-area:ct}#rt{grid-area:rt}
 #rb{grid-area:rb}#bt{grid-area:bt}#st{grid-area:st}
 
 /* --- MODELAR: teclear ángulos sin desplazar --- */
 #app.m-model{
   grid-template-columns:minmax(320px,1fr) var(--btW);
-  grid-template-rows:var(--h) minmax(200px,1fr) var(--ribbon) var(--statusH);
-  grid-template-areas:"hd hd" "ct bt" "rb bt" "st st"}
+  grid-template-rows:var(--h) var(--condH) minmax(200px,1fr) var(--ribbon) var(--statusH);
+  grid-template-areas:"hd hd" "cd cd" "ct bt" "rb bt" "st st"}
 #app.m-model #rt{display:none}
 
 /* --- MEDIR: mirar la pieza --- */
 #app.m-meas{
   grid-template-columns:minmax(320px,1fr) var(--rtW);
-  grid-template-rows:var(--h) minmax(200px,1fr) calc(var(--ribbon) + 46px) var(--statusH);
-  grid-template-areas:"hd hd" "ct rt" "rb rb" "st st"}
+  grid-template-rows:var(--h) var(--condH) minmax(200px,1fr) calc(var(--ribbon) + 46px) var(--statusH);
+  grid-template-areas:"hd hd" "cd cd" "ct rt" "rb rb" "st st"}
 #app.m-meas #bt{display:none}
 
 /* --- COMPENSAR: la tabla de comandos manda, y no hay nada más --- */
 #app.m-comp{
   grid-template-columns:1fr;
-  grid-template-rows:var(--h) minmax(200px,1fr) var(--ribbon) var(--compVP) var(--statusH);
-  grid-template-areas:"hd" "bt" "rb" "ct" "st"}
+  grid-template-rows:var(--h) var(--condH) minmax(200px,1fr) var(--ribbon) calc(var(--compVP) - var(--condH)) var(--statusH);
+  grid-template-areas:"hd" "cd" "bt" "rb" "ct" "st"}
+/* En COMPENSAR la tabla de comandos es lo que ese modo existe para enseñar: lo
+   que cuesta la tira de condiciones se le quita a la banda 3D (que es solo de
+   comprobación) y no a la tabla. Con la tira puesta se ven las mismas filas. */
 #app.m-comp #rt{display:none}
 /* ---------- el 3D a pantalla completa ----------
    Pliega la tabla, el lateral y la cinta sin salir del modo: la tabla sigue
    donde estaba y el sitio en ella no se pierde. Es para mirar la pieza, que
    es la mitad del trabajo y la que peor llevaba compartir la pantalla. */
 #app.solo{grid-template-columns:1fr;
-  grid-template-rows:var(--h) 1fr var(--statusH);
-  grid-template-areas:"hd" "ct" "st"}
+  grid-template-rows:var(--h) var(--condH) 1fr var(--statusH);
+  grid-template-areas:"hd" "cd" "ct" "st"}
 #app.solo #bt,#app.solo #rt,#app.solo #rb,#app.solo #rtgrip{display:none}
 
 /* Los dos tiradores siguen ahí en los tres modos, pero cada modo les da otro
@@ -197,17 +200,17 @@ tbody tr[tabindex]:focus-visible{outline:2px solid var(--nominal);outline-offset
    `#rt` comparten área porque cada modo enseña UNO de los dos; el que sobra lo
    sigue apagando su regla de modo, que es la que manda. */
 #app.phone.m-model,#app.phone.m-meas,#app.phone.m-comp{
-  grid-template-columns:1fr;
-  grid-template-rows:var(--h) var(--vpPhone) minmax(0,1fr) var(--statusH);
-  grid-template-areas:"hd" "ct" "pn" "st"}
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:var(--h) var(--condH) calc(var(--vpPhone) - var(--condH)) minmax(0,1fr) var(--statusH);
+  grid-template-areas:"hd" "cd" "ct" "pn" "st"}
 #app.phone #bt,#app.phone #rt{grid-area:pn}
 /* La cinta mide 1 700 mm a lo ancho: en 390 px son cuatro píxeles por doblez y
    no se lee ninguno. Los dos tiradores tampoco: son de 7 px y se arrastran con
    el ratón — con un dedo encima no hay nada que agarrar. */
 #app.phone #rb,#app.phone #rtgrip,#app.phone #btgrip{display:none}
 /* después del bloque de arriba, y con la misma especificidad, para ganarle */
-#app.phone.solo{grid-template-rows:var(--h) minmax(0,1fr) var(--statusH);
-  grid-template-areas:"hd" "ct" "st"}
+#app.phone.solo{grid-template-rows:var(--h) var(--condH) minmax(0,1fr) var(--statusH);
+  grid-template-areas:"hd" "cd" "ct" "st"}
 
 /* Con el teclado abierto, el 3D se quita de en medio. De los 424 px que deja
    un teclado de 420, la cabecera se lleva 44, la barra de estado 26 y el 3D
@@ -222,16 +225,16 @@ tbody tr[tabindex]:focus-visible{outline:2px solid var(--nominal);outline-offset
    bandas dejaría la pantalla vacía. */
 #app.phone.kbd:not(.solo){grid-template-rows:var(--h) minmax(0,1fr) var(--statusH);
   grid-template-areas:"hd" "pn" "st"}
-#app.phone.kbd:not(.solo) #ct{display:none}
+#app.phone.kbd:not(.solo) #ct,#app.phone.kbd:not(.solo) #cond{display:none}
 
 /* --- la cabecera: marca corta, modos, y todo lo demás detrás del ☰ --- */
 #app.phone #hd{gap:8px;padding:0 8px}
 #app.phone .brand .v,#app.phone .brand .sub{display:none}
 #app.phone .brand b{font-size:12px;letter-spacing:.1em}
 #app.phone .seg.modes{margin-left:0}
-#app.phone .seg.modes button{padding:7px 7px;font-size:11px}
+#app.phone .seg.modes button{padding:4px 8px;font-size:11px}
 #app.phone .menubar,#app.phone #hd .thseg,#app.phone #hd .langseg{display:none}
-.burger{display:none;font-size:15px;line-height:1;padding:7px 11px}
+.burger{display:none;font-size:15px;line-height:1;padding:4px 11px}
 #app.phone .burger{display:block}
 
 /* --- el cajón, a todo el ancho, con su camino de vuelta --- */
@@ -263,10 +266,8 @@ tbody tr[tabindex]:focus-visible{outline:2px solid var(--nominal);outline-offset
 #app.phone .btn{padding:9px 12px;font-size:13px}
 #app.phone .btn.sm{padding:7px 9px;font-size:12px}
 #app.phone .seg button{padding:8px 10px}
-#app.phone #tabs button{padding:12px 14px;font-size:10.5px}
 #app.phone input[type=text],#app.phone input[type=number],#app.phone select,
 #app.phone td input{min-height:34px;font-size:13px}
-#app.phone input[type=checkbox],#app.phone .layer input[type=radio]{width:18px;height:18px}
 
 /* --- la tecla de signo ---
    El teclado de cifras de un teléfono no trae «-», así que una compensación
@@ -323,8 +324,8 @@ tbody tr[tabindex]:focus-visible{outline:2px solid var(--nominal);outline-offset
    Flota bajo la barra, encima del 3D. Está FUERA de la rejilla a propósito:
    así abrirlo no reparte la pantalla otra vez ni obliga a un onResize(), y el
    3D y la tabla no dan un salto cada vez que alguien mira las capas. */
-#lf{position:fixed;top:var(--h);left:0;width:var(--lfW);z-index:30;
-  max-height:calc(100vh - var(--h) - var(--statusH));
+#lf{position:fixed;top:calc(var(--h) + var(--condH));left:0;width:var(--lfW);z-index:30;
+  max-height:calc(100vh - var(--h) - var(--condH) - var(--statusH));
   background:var(--panel);border-right:1px solid var(--line2);
   border-bottom:1px solid var(--line2);
   box-shadow:6px 6px 18px #0006;overflow-y:auto;overflow-x:hidden}
@@ -355,11 +356,8 @@ tbody tr[tabindex]:focus-visible{outline:2px solid var(--nominal);outline-offset
    entera, y con 24 px de alto la casilla de 14 se puede pulsar con el dedo o
    con un raton impreciso. */
 .layer{min-height:24px}
-.layer input[type=checkbox]{accent-color:var(--nominal);width:14px;height:14px;cursor:pointer;
-  flex:none}
-.sw{width:15px;height:15px;border-radius:3px;border:1px solid #0006;cursor:pointer;
-  padding:0;flex:none;overflow:hidden}
-.sw::-webkit-color-swatch-wrapper{padding:0}.sw::-webkit-color-swatch{border:0;border-radius:2px}
+/* casillas, radios y muestras de color: su tamaño y su dibujo están en el
+   bloque «OBJETIVOS TÁCTILES» del final del archivo */
 /* Blanco de clic de 24x24, que es el minimo de WCAG 2.5.8 (AA). El glifo
    sigue siendo pequenio —la X y el simbolo de duplicar se leen mejor finos—
    pero la zona que responde es la caja entera: antes eran ~10x12 px, y fallar
@@ -367,7 +365,7 @@ tbody tr[tabindex]:focus-visible{outline:2px solid var(--nominal);outline-offset
    consecuencias. El ancho que esto le quita al nombre del modelo se recupera
    con min-width:0 en el campo, que ya estaba. */
 .xbtn{background:none;border:0;color:var(--dim2);cursor:pointer;padding:0;line-height:1;
-  min-width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;
+  min-width:var(--hit);height:var(--hit);display:inline-flex;align-items:center;justify-content:center;
   border-radius:3px;flex:none}
 .xbtn:hover{color:var(--bad);background:var(--panel3)}
 
@@ -538,10 +536,15 @@ tbody tr.clk{cursor:pointer}
    así que del min-width hay que descontar los 12 px de padding. Con la mono a
    12.5 px un dígito son ~7 px, y de ahí salen los números de abajo. */
 td input{padding:5px 6px;font-size:12.5px;border-color:transparent;background:transparent;
-  min-width:59px}
+  min-width:64px}
 /* la tabla de comandos aprieta dos dígitos más: sus celdas llevan cifras más
    cortas (un Δ, no una longitud de tres enteros y tres decimales) */
 table.cmd td input{min-width:52px}
+/* `input[type=number]` trae 8 px de relleno y le gana a la regla de arriba: con
+   él, «135.275» perdía el último decimal en la columna Recta. */
+#bt td input[type=number]{padding-left:5px;padding-right:5px}
+/* las coordenadas llevan signo: «-135.246» */
+#bt td input[data-p]{min-width:72px}
 td input:hover{border-color:var(--line2);background:var(--inputbg)}
 td input:focus{border-color:var(--nominal);background:var(--inputbg);box-shadow:0 0 0 2px var(--ring)}
 /* la tabla LRA no se comprime: si no cabe, el contenedor .tw desplaza en X
@@ -619,7 +622,7 @@ button.chip{font:inherit;font-size:10px;color:inherit;background:none;cursor:poi
 #st .ver b{color:var(--dim)}
 #st .ver.v-bad b{color:var(--bad)}
 
-.row{display:flex;gap:5px;align-items:center}
+.row{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
 .row.wrap{flex-wrap:wrap}
 .secwrap{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
 .secfig{flex:1 1 300px;min-width:240px;max-width:460px}
@@ -673,7 +676,6 @@ button.chip{font:inherit;font-size:10px;color:inherit;background:none;cursor:poi
 .linkbtn{background:none;border:0;color:var(--dim2);cursor:pointer;padding:3px 0 0;
   font-family:var(--sans);font-size:9.5px;letter-spacing:.06em;text-align:left;width:100%}
 .linkbtn:hover{color:var(--nominal);text-decoration:underline}
-.layer input[type=radio]{accent-color:var(--nominal);width:13px;height:13px;cursor:pointer}
 .ds .meta b{font-variant-numeric:tabular-nums}
 
 /* La columna Δ va PEGADA a su parámetro: la corrección se escribe al lado del
@@ -745,7 +747,7 @@ input[type=text].angin.plan::placeholder{color:var(--dim);opacity:.55}
 .reprow .repnm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .reprow input[type=text].repnm{min-width:0;width:auto;padding:2px 3px;font-size:11px;box-sizing:border-box}
 .reprow .rmx{flex:none;font-variant-numeric:tabular-nums;font-size:10.5px}
-.reprow .repx{flex:none;width:18px;height:18px;padding:0;line-height:1;border:0;background:transparent;color:var(--dim);cursor:pointer;border-radius:4px}
+.reprow .repx{flex:none;width:var(--hit);height:var(--hit);padding:0;line-height:1;border:0;background:transparent;color:var(--dim);cursor:pointer;border-radius:4px}
 .reprow .repx:hover:not(:disabled){color:var(--bad);background:var(--inputbg)}
 .reprow .repx:disabled{opacity:.3;cursor:default}
 .angtab td.angmc{text-align:right;font-variant-numeric:tabular-nums;line-height:1.15}
@@ -760,18 +762,16 @@ input[type=text].angin.plan::placeholder{color:var(--dim);opacity:.55}
 #tabs .subtabs{display:flex;margin-left:auto;border-left:1px solid var(--line)}
 #tabs .subtabs button{font-size:.92em;opacity:.85}
 /* blancos táctiles: la ✕ de 18 px junto a una casilla se fallaba con el dedo */
-#app.phone .reprow .repx,#app.phone .xbtn{min-width:34px;min-height:34px}
-#app.phone .fold>summary{padding:10px 0}
 .anghelp{margin:0 0 4px}.anghelp summary{cursor:pointer;font-size:11.5px;color:var(--dim)}
 button.lnk{background:none;border:0;padding:0;color:#6aa9ff;text-decoration:underline;cursor:pointer;font:inherit}
 .angsw{display:flex;align-items:center;gap:8px;margin:6px 0 2px;font-size:11.5px;color:var(--dim)}
 .angsw .swl{flex:1 1 0;min-width:0;line-height:1.25}.angsw .swl:first-child{text-align:right}
 .angsw .swl.on{color:var(--txt);font-weight:600}
-.angsw .swb{flex:none;position:relative;width:36px;height:20px;padding:0;border-radius:10px;cursor:pointer;
+.angsw .swb{flex:none;position:relative;width:calc(var(--hit) * 1.6);height:var(--hit);padding:0;border-radius:calc(var(--hit) / 2);cursor:pointer;
   border:1px solid var(--line2);background:var(--panel3)}
-.angsw .swb i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--dim);transition:left .15s}
+.angsw .swb i{position:absolute;top:50%;margin-top:calc((var(--hit) - 10px) / -2);left:4px;width:calc(var(--hit) - 10px);height:calc(var(--hit) - 10px);border-radius:50%;background:var(--dim);transition:left .15s}
 .angsw .swb[aria-checked=true]{border-color:var(--nominal)}
-.angsw .swb[aria-checked=true] i{left:18px;background:var(--nominal)}
+.angsw .swb[aria-checked=true] i{left:calc(100% - var(--hit) + 4px);background:var(--nominal)}
 .angsw .swb:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 
 /* Punto de coincidencia: la fila del PI fijo común a modelos, piezas, vista y
@@ -842,9 +842,9 @@ tr.bwsel td{background:var(--panel3)}
 .bwbadge{color:var(--warn);font-weight:700}
 
 /* --- Pandeo: asistente de cuatro pasos --------------------------------- */
-.btn.bwbtn{padding:6px 12px;font-size:12px;min-height:34px}
+.btn.bwbtn{padding:6px 12px;font-size:12px;min-height:var(--hit)}
 .bwchips{display:flex;flex-wrap:wrap;gap:6px}
-.bwchip{min-height:34px;padding:4px 12px;border:1px solid var(--line2);border-radius:17px;background:var(--panel3);cursor:pointer;font-size:12px;color:var(--txt)}
+.bwchip{min-height:var(--hit);padding:4px 12px;border:1px solid var(--line2);border-radius:17px;background:var(--panel3);cursor:pointer;font-size:12px;color:var(--txt)}
 .bwchip[aria-pressed="true"]{background:var(--sel);border-color:var(--selBd);color:var(--selTxt)}
 .bwsteps{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:8px;margin-top:8px}
 .bwstep.s4{grid-column:2;grid-row:2 / span 2}
@@ -861,7 +861,7 @@ tr.bwsel td{background:var(--panel3)}
 .bwn{width:20px;height:20px;border-radius:50%;background:var(--sel);color:var(--selTxt);display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
 .bwgrid4{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:4px}
 .bwgrid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px}
-button.bwbtn:not(.btn){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:34px;padding:5px 6px;border:1px solid var(--line2);border-radius:4px;background:var(--panel3);cursor:pointer;color:var(--txt);font-size:12px}
+button.bwbtn:not(.btn){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:var(--hit);padding:5px 6px;border:1px solid var(--line2);border-radius:4px;background:var(--panel3);cursor:pointer;color:var(--txt);font-size:12px}
 button.bwbtn:not(.btn)[aria-pressed="true"]{background:var(--sel);border-color:var(--selBd);color:var(--selTxt)}
 .bwstep input[type=text]{min-height:34px;width:78px;box-sizing:border-box}
 .bwstep select{min-height:34px;width:auto;max-width:100%}
@@ -889,3 +889,196 @@ button.bwbtn:not(.btn)[aria-pressed="true"]{background:var(--sel);border-color:v
 .bwres{margin-top:8px;padding:6px 8px;border:1px solid var(--selBd);background:var(--panel3);border-radius:4px;font-size:12px;line-height:1.5}
 #app.phone #bowwhere{overflow-x:auto}
 #app.phone .bwwhere{min-width:680px}
+
+/* =========================================================================
+   FASE 3 — MENÚS Y ENTORNO (plan 2026-12-22)
+   ========================================================================= */
+
+/* ---------- OBJETIVOS TÁCTILES ----------
+   `--hit` es la zona mínima que responde a un toque: 28 px en escritorio, 40 en
+   un teléfono (`.phone`) y en cualquier puntero grueso (`pointer: coarse`).
+   Se agranda la ZONA y no el dibujo: la casilla se sigue viendo de 14 px (20 en
+   teléfono) dentro de una caja de 28 (40) que es la que recibe el clic, y las
+   cajas no se solapan porque ocupan su sitio en el flujo. */
+:root{--hit:28px}
+@media (pointer:coarse){:root{--hit:40px}}
+#app.phone{--hit:40px;--condH:42px}
+
+.btn,.btn.sm,.seg button,.mn,.linkbtn,.cd,.helpbtn,button.lnk,.coinbtn,#tabs button,
+.fold>summary,.anghelp summary,button.chip{min-height:var(--hit)}
+.xbtn,.repx{min-width:var(--hit);min-height:var(--hit)}
+button.chip,.btn,.seg button,.mn,#tabs button,.coinbtn,.linkbtn,.fold>summary{display:inline-flex;align-items:center}
+.seg button,#tabs button,.btn{justify-content:center}
+.fold>summary{display:flex}
+.linkbtn{display:flex}
+button.lnk{display:inline-flex;align-items:center}
+.coinbtn{min-width:var(--hit);justify-content:center}
+.burger{min-width:var(--hit)}
+.mn.burger{display:none}
+#app.phone .mn.burger{display:inline-flex;align-items:center;justify-content:center}
+input[type=range]{min-height:var(--hit);height:var(--hit)}
+
+input[type=checkbox],input[type=radio]{-webkit-appearance:none;appearance:none;margin:0;flex:none;cursor:pointer;
+  width:var(--hit);height:var(--hit);display:inline-grid;place-content:center;background:transparent;border:0;
+  vertical-align:middle}
+input[type=checkbox]::before,input[type=radio]::before{content:"";box-sizing:border-box;width:14px;height:14px;
+  border:1.5px solid var(--dim);background:var(--inputbg);border-radius:3px;transition:.1s}
+#app.phone input[type=checkbox]::before,#app.phone input[type=radio]::before{width:20px;height:20px}
+@media (pointer:coarse){input[type=checkbox]::before,input[type=radio]::before{width:20px;height:20px}}
+input[type=radio]::before{border-radius:50%}
+input[type=checkbox]:hover::before,input[type=radio]:hover::before{border-color:var(--nominal)}
+input[type=checkbox]:checked::before{background:var(--nominal) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/></svg>") center/78% no-repeat;
+  border-color:var(--nominal)}
+input[type=radio]:checked::before{background:var(--nominal);border-color:var(--nominal);box-shadow:inset 0 0 0 3px var(--inputbg)}
+input[type=checkbox]:disabled,input[type=radio]:disabled{opacity:.4;cursor:default}
+.layer{min-height:var(--hit)}
+td input[type=checkbox]{margin:0 auto}
+
+input[type=color].sw,input.sw{-webkit-appearance:none;appearance:none;flex:none;cursor:pointer;
+  width:var(--hit);height:var(--hit);padding:calc((var(--hit) - 16px) / 2);border:0;border-radius:3px;background:transparent}
+.sw::-webkit-color-swatch-wrapper{padding:0}
+.sw::-webkit-color-swatch{border:1px solid #0006;border-radius:3px}
+
+/* ---------- la cabecera: Reporte ---------- */
+.hdrep{margin-left:2px}
+
+/* ---------- la tira de condiciones ----------
+   Una línea de alto fijo (--condH): 32 px en escritorio, 42 en teléfono, que es
+   el botón de 40 más el borde. Si no cabe se desplaza en horizontal; el relleno
+   de la derecha deja el último botón fuera del degradado que avisa de que hay más. */
+#cond{display:flex;align-items:center;gap:6px;padding:0 8px;min-width:0;
+  background:var(--panel2);border-bottom:1px solid var(--line);
+  overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;
+  overscroll-behavior-x:contain;font-family:var(--sans);font-size:11.5px}
+#cond::-webkit-scrollbar{display:none}
+#app.phone #cond{padding-right:26px;
+  -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 22px),transparent);
+  mask-image:linear-gradient(to right,#000 calc(100% - 22px),transparent)}
+.cd{--cdH:calc(var(--hit) - 2px);position:relative;flex:none;display:inline-flex;align-items:center;gap:5px;
+  padding:0 11px;border:0;background:none;color:var(--txt);cursor:pointer;font:inherit;font-size:11.5px}
+/* el dibujo del botón mide --cdH (32 px en teléfono) dentro de la zona tocable de --hit */
+.cd::before{content:"";position:absolute;left:0;right:0;top:50%;height:var(--cdH);transform:translateY(-50%);
+  border:1px solid var(--line2);border-radius:999px;background:var(--panel3);pointer-events:none}
+.cd>*{position:relative}
+.cd .cdl{color:var(--dim)}
+.cd b{font-weight:600}
+.cd .cdk{font-size:10px;line-height:1}
+.cd .cdg{margin-left:2px;color:var(--dim);font-size:14px;line-height:1}
+.cd .cds{display:none}
+.cd:hover::before{background:var(--btnHov);border-color:var(--btnHovBd)}
+/* encendido = lleno y borde continuo; apagado = vacío y borde de rayas. El color
+   ayuda, pero no es lo único que lo dice: el círculo y el trazo también. */
+.cd.tog.on::before{background:var(--sel);border-color:var(--selBd)}
+.cd.tog.on,.cd.tog.on .cdl{color:var(--selTxt)}
+.cd.tog.off::before{border-style:dashed;background:transparent}
+.cd.ro{cursor:help}
+.cd.ro::before{border-color:transparent;background:transparent}
+.cd.ro:hover::before{border-color:transparent;background:transparent}
+#app.phone .cd{--cdH:32px;padding:0 9px;gap:4px}
+#app.phone .cd .cdf:has(+ .cds){display:none}
+#app.phone .cd .cds{display:inline}
+#app.phone .cd .cdl{font-size:11px}
+
+/* ---------- las pestañas de Modelar en un teléfono ----------
+   Cuatro grupos y su selector no caben en una fila a 360 px. En dos filas de 40
+   caben los cuatro y las dos pestañas del grupo abierto SIN desplazar. */
+#tabs button{min-height:var(--hit)}
+#app.phone #tabs{flex-wrap:wrap;overflow:visible}
+#app.phone #tabs > button{flex:1 1 0;min-width:0;padding:3px 4px;font-size:10px;line-height:1.15;
+  letter-spacing:.06em;white-space:normal;text-align:center}
+#app.phone #tabs .subtabs{flex:1 0 100%;margin-left:0;border-left:0;border-top:1px solid var(--line)}
+#app.phone #tabs .subtabs button{flex:1 1 0;min-width:0;padding:3px 4px;font-size:10px;letter-spacing:.06em;opacity:1}
+
+/* ---------- ayuda detrás de «?» ---------- */
+.helpbtn{flex:none;display:inline-flex;align-items:center;justify-content:center;margin-left:auto;
+  min-width:var(--hit);padding:0;background:none;border:0;color:var(--dim);cursor:pointer;text-transform:none;letter-spacing:0}
+.helpbtn span{display:inline-grid;place-content:center;width:18px;height:18px;border-radius:50%;
+  border:1.5px solid currentColor;font:600 11px/1 var(--sans)}
+.helpbtn:hover{color:var(--nominal)}
+.helpbtn[aria-expanded=true]{color:var(--nominal)}
+.helpbtn[aria-expanded=true] span{background:var(--nominal);color:var(--panel);border-color:var(--nominal)}
+/* el «?» comparte línea con su título: el título mide lo que la zona táctil y no más */
+.eyebrow.hh{padding-top:0;padding-bottom:0;min-height:var(--hit)}
+.eyebrow.hh .eyt{flex:1;min-width:0}
+.eyebrow.hh .helpbtn{margin-left:0}
+.helptext{margin:0;padding:2px 11px 8px}
+.body .helptext{padding-left:0;padding-right:0}
+.helptext[hidden]{display:none}
+.lh{display:flex;align-items:center;gap:4px}
+.lh .lht{flex:1;min-width:0}
+
+/* ---------- Por ángulos y Por puntos en tres bloques ---------- */
+.angblk .eyebrow{color:var(--txt)}
+.angblk + .angblk{border-top:2px solid var(--line2)}
+
+/* ---------- la cinta con teclado ---------- */
+#rbc:focus-visible{outline:2px solid var(--nominal);outline-offset:-3px}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;
+  clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+
+/* El chip de esfuerzo de la barra de estado es un botón: con él puesto, la
+   barra mide lo que la zona táctil y no más. */
+#app:has(#st button){--statusH:max(26px,var(--hit))}
+#st button.chip{align-self:center}
+
+/* los plegables y su triángulo: con `display:flex` el navegador pierde el
+   marcador de <summary>, así que se dibuja aquí */
+.fold>summary,.anghelp summary{list-style:none}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::before{content:"\25B8";display:inline-block;width:14px;flex:none;color:var(--dim2)}
+.fold[open]>summary::before{content:"\25BE"}
+.angblk .row{flex-wrap:wrap}
+#app.m-comp #panes .grp .body > .lh{flex:1 1 100%}
+.seg button{min-width:var(--hit)}
+
+/* ---------- FASE 3, ajuste: dentro de una fila de tabla ----------
+   La zona tocable puede ser tan alta como la fila (35 px + el relleno = 39) con
+   tal de que el ANCHO siga en --hit. Es la única excepción a los 40 px del
+   teléfono; la auditoría táctil de tools/probe_ui.js la repite igual. */
+:root{--hitRow:28px}
+@media (pointer:coarse){:root{--hitRow:34px}}
+#app.phone{--hitRow:34px}
+td .coinbtn,td .xbtn,td .repx,td .swb,td .btn,td button.lnk,td .linkbtn,td .chip,
+td input[type=checkbox],td input[type=radio],td input.sw,td input[type=color]{
+  min-height:var(--hitRow);height:var(--hitRow)}
+td .btn,td .linkbtn,td .chip{height:auto}
+th .coinbtn{min-height:var(--hitRow);height:var(--hitRow)}
+#app.phone #bt table td{padding-top:0;padding-bottom:0}
+#app.phone #bt table th{padding-top:2px;padding-bottom:2px}
+/* la segunda fila de pestañas (los dos subgrupos): 36 px para no comerse filas de tabla */
+#app.phone #tabs .subtabs button{min-height:36px}
+#app.phone #bt table td input:not([type=checkbox]):not([type=radio]):not([type=color]){height:33px;min-height:33px}
+
+/* ---------- FASE 3, ajuste: barra de vistas, interruptores, espacios ---------- */
+/* «Deshacer 1»: un botón en línea-flex pierde el espacio entre el texto y el <b> */
+.btn,.seg button,.mn,.coinbtn,.linkbtn,button.chip,button.lnk{gap:.3em}
+/* barra de vistas del 3D en escritorio: junta las filas, no las zonas */
+#vptool{padding:3px 6px;gap:3px 5px}
+/* y en teléfono: una sola línea que se desliza, sin barra visible y con el mismo degradado de aviso que la tira */
+#app.phone #vptool{top:3px;left:0;right:0;padding:1px 24px 1px 4px;border-width:1px 0;border-radius:0;
+  scrollbar-width:none;
+  -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 22px),transparent);
+  mask-image:linear-gradient(to right,#000 calc(100% - 22px),transparent)}
+#app.phone #vptool::-webkit-scrollbar{display:none}
+/* interruptor de dos estados: el dibujo mide 40×22 dentro de una zona de --hit de alto */
+.angsw .swb{width:48px;height:var(--hit);min-height:var(--hit);border:0;background:none;border-radius:0}
+.angsw .swb::before{content:"";position:absolute;left:4px;top:50%;width:40px;height:22px;margin-top:-11px;box-sizing:border-box;
+  border:1px solid var(--line2);border-radius:11px;background:var(--panel3)}
+.angsw .swb[aria-checked=true]::before{border-color:var(--nominal)}
+.angsw .swb i{left:7px;top:50%;margin-top:-8px;width:16px;height:16px}
+.angsw .swb[aria-checked=true] i{left:25px}
+/* Por ángulos: columnas con el ancho que pide su contenido (antes se cortaban «+62.1…» y «TABLER…») */
+.angtab col.c0{width:13%}.angtab col.c1{width:24%}.angtab col.c2{width:20%}.angtab col.c3{width:20%}.angtab col.c4{width:23%}
+.angtab th{white-space:normal;line-height:1.15;overflow:visible;text-overflow:clip;vertical-align:bottom}
+.angtab td{position:relative}
+.angtab .nopl{position:absolute;left:5px;top:50%;transform:translateY(-50%);margin:0;font-size:12px;line-height:1}
+.angtab td.angrc{white-space:nowrap}
+.reprow{min-height:var(--hit)}
+.eyebrow.hh .eyt{display:flex;justify-content:space-between;gap:8px}
+label.row > .lbt{flex:1 1 0;min-width:0}
+/* alemán en 360 px: los rótulos largos parten en vez de empujar el campo fuera de la pantalla */
+#app.phone .fgrid.pair{grid-template-columns:minmax(0,1fr) 82px minmax(0,1fr) 82px;gap:5px 8px}
+#app.phone .row > .btn.grow{flex:1 1 auto}
+label.row > .lbt .nw{white-space:nowrap}
+/* las cifras de las tablas del teléfono caben enteras («140.000» se cortaba) */
+#app.phone #bt table td input:not([type=checkbox]):not([type=radio]):not([type=color]){padding-left:2px;padding-right:2px;font-size:12.5px}

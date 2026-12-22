@@ -20,7 +20,7 @@ import { T } from '../i18n.ts';
 import type { Model, BowProfile, BowItem, BowDir } from '../types.ts';
 import { ST } from '../state.ts';
 import { bowUI, bowCur, bowSel, bowDrafts, itemSign } from '../bowstate.ts';
-import { $, esc, nx, fx, fold } from './fmt.ts';
+import { $, esc, nx, fx, fold, eyebrowH, lineH } from './fmt.ts';
 
 export { bowUI, bowCur };
 
@@ -388,8 +388,7 @@ function effect(M: Model, p: BowProfile, mid: E.BowScan | null): string {
     <tr><td>${T('bwTip')}</td><td></td><td></td><td>${fx(mid.tipResid, 2)} ${rng(lo.tipResid, mid.tipResid, hi.tipResid, 2)}</td></tr>
     <tr><td>${T('bwMax')}</td><td></td><td></td><td>${fx(mid.maxResid, 2)} ${rng(lo.maxResid, mid.maxResid, hi.maxResid, 2)}</td></tr>
     </tbody></table></div>
-    <div class="hintline">${T('bwScanNote')}</div>
-    <div class="hintline">${T('bwSag')}: ${T('bwDirT')} ${sg2(sag.T)} mm · ${T('bwDirW')} ${sg2(sag.W)} mm</div>
+    ${lineH('bwscan', `${T('bwSag')}: ${T('bwDirT')} ${sg2(sag.T)} mm · ${T('bwDirW')} ${sg2(sag.W)} mm`, T('bwScanNote'))}
     ${fold('bowfixed', T('bwFixed'), `<div class="tw"><table><thead><tr><th scope="col">${T('bwColBend')}</th>
       <th scope="col">${T('bwFixedMid')} <span class="u">(mm)</span></th>
       <th scope="col">${T('bwFixedBand')} <span class="u">(mm)</span></th></tr></thead>
@@ -501,7 +500,7 @@ export function paneBow(M: Model): string {
   const chips = p ? p.items.map((q, i) =>
     `<button class="bwchip" data-bc="${i}" aria-pressed="${i === si}">${esc(bowChipLabel(q, i, Z))}</button>`).join('') : '';
   return `<div class="pane on">
-    <div class="grp"><div class="eyebrow">${T('bwProfiles')}<span class="n">${P.length}</span></div><div class="body">
+    <div class="grp">${eyebrowH('bwpiece', `${T('bwProfiles')}<span class="n">${P.length}</span>`, T('bwPieceHint'))}<div class="body">
       <div class="row wrap">
         <select data-bw="sel" class="grow" aria-label="${esc(T('bwProfiles'))}">${P.map(q =>
           `<option value="${esc(q.id)}" ${p && p.id === q.id ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}</select>
@@ -513,7 +512,6 @@ export function paneBow(M: Model): string {
         <div class="row mt6"><label class="layer"><input type="checkbox" data-bw="link" ${linked ? 'checked' : ''}>
           ${T('bwApply').replace('{n}', esc(act ? act.name : '—'))}</label></div>`
         : `<div class="hintline">${T('bwNoProf')}</div>`}
-      <div class="hintline">${T('bwPieceHint')}</div>
       ${notes}
     </div></div>
     ${p ? `<div class="grp"><div class="eyebrow">${T('bwItems')}<span class="n">${p.items.length}</span></div><div class="body">
@@ -522,10 +520,9 @@ export function paneBow(M: Model): string {
         ${it ? `<button class="btn bwbtn" data-bx="${si}">${T('bwDelItem')}</button>` : ''}</div>
       ${it ? stepsHtml(M, p, si, it, mid) : ''}
     </div></div>` : ''}
-    <div class="grp"><div class="eyebrow">${T('bwViews')}</div><div class="body">
+    <div class="grp">${eyebrowH('bwhelp', T('bwViews'), T('bwHelp'))}<div class="body">
       <div id="bowv"><div id="bowviews">${bowViewsHtml()}</div>
         <div id="bowsec" class="bwsec">${secHtml(null)}</div></div>
-      <div class="hintline">${T('bwHelp')}</div>
     </div></div>
     ${p ? `<div class="grp"><div class="eyebrow">${T('bwEffect')}</div><div class="body">
       ${fold('bowfx', T('bwEffectFold'), effect(M, p, mid))}</div></div>` : ''}

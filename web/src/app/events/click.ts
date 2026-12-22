@@ -10,10 +10,10 @@ import { renderShell, renderLeft, renderRight, renderStatus, renderPanels } from
 import type { DatumMode, Mode } from '../../types.ts';
 import type { ViewName } from '../../scene.ts';
 import { $ } from '../../dom.ts';
-import { setFold } from '../../panels/fmt.ts';
+import { setFold, setHelp } from '../../panels/fmt.ts';
 import { refresh, renderAll, selectBend, setMode, openDrawer } from '../render.ts';
 import { setTheme } from '../theme.ts';
-import { action, setPivot, variantById, varActivate, varDuplicate, varDelete, setSecKind, setKMode } from '../actions.ts';
+import { action, setPivot, variantById, varActivate, varDuplicate, varDelete, setSecKind, setKMode, setCmp } from '../actions.ts';
 import { commit } from '../history.ts';
 import { angUI, angleDs } from '../../panels/angles.ts';
 import { ptUI } from '../../ptstate.ts';
@@ -74,10 +74,20 @@ function onClick(e: MouseEvent): void {
       if (Object.keys(campo.dataset).length) return;
     }
     const t = (e.target as HTMLElement).closest(
-      '[data-a],[data-v],[data-dm],[data-l],[data-th],[data-md],[data-dr],[data-dx],[data-dsel],[data-cm],[data-cmp],[data-mx],[data-px],' +
+      '[data-help],[data-a],[data-v],[data-dm],[data-l],[data-th],[data-md],[data-dr],[data-dx],[data-dsel],[data-cm],[data-cmp],[data-mx],[data-px],' +
       '[data-mm],[data-pa],[data-pdof],[data-arv],[data-vsel],[data-vx],[data-vd],[data-vr],[data-r],[data-pnx],[data-hv],[data-sk],[data-km],[data-dtb],[data-bx],[data-bs],[data-bc],[data-bpd],[data-bph],[data-bpl]') as HTMLElement | null;
     if (!t) return;
     const d = t.dataset;
+    /* «?»: abre o cierra su ayuda EN SITIO, sin repintar (ver `help()` en
+       panels/fmt.ts): el foco se queda en el botón y el estado se recuerda. */
+    if (d.help !== undefined) {
+      const abre = t.getAttribute('aria-expanded') !== 'true';
+      t.setAttribute('aria-expanded', String(abre));
+      const txt = document.getElementById('hp-' + d.help);
+      if (txt) txt.hidden = !abre;
+      setHelp(d.help, abre);
+      return;
+    }
     /* los botones de la lista de varios puntos: `acción[:id[:valor]]`. Tocan el
        documento (anclaje), así que se recalcula todo y commit() lo apila. */
     if (d.dtb !== undefined) {
@@ -105,7 +115,11 @@ function onClick(e: MouseEvent): void {
     if (d.bph !== undefined) { bowShape(d.bph); return; }
     if (d.l !== undefined) { setLang(d.l); renderAll(); return; }
     if (d.th !== undefined) { setTheme(d.th); return; }
-    if (d.md !== undefined) { setMode(d.md as Mode); return; }
+    if (d.md !== undefined) {
+      /* en el teléfono Compensar vive en el cajón ☰: elegirlo lo cierra */
+      if (ST.drawer === 'menu') openDrawer(null);
+      setMode(d.md as Mode); return;
+    }
     /* el mismo menú abre y cierra su cajón */
     if (d.dr !== undefined) { openDrawer(ST.drawer === d.dr ? null : d.dr); return; }
     if (d.v !== undefined) { d.v === 'fit' ? fitView() : setView(d.v as ViewName); return; }
@@ -113,10 +127,7 @@ function onClick(e: MouseEvent): void {
     /* «Comparar contra»: solo cambia lo que se MIRA (Medir y colores de la
        escena). Es estado de vista, como `cmode`: ni toca la compensación ni
        apila un paso. */
-    if (d.cmp !== undefined) {
-      ST.view.cmp = d.cmp === 'bow' ? 'bow' : 'design';
-      renderAll(); rebuildScene(); drawRibbon(); return;
-    }
+    if (d.cmp !== undefined) { setCmp(d.cmp); return; }
     if (d.dm !== undefined) { ST.datum = d.dm as DatumMode; refresh(); return; }
     /* el método de medida: nube/CSV o por ángulos. Es estado de interfaz, no
        del documento, así que ni toca ST ni apila un paso. */
@@ -213,7 +224,12 @@ function onClick(e: MouseEvent): void {
       renderPanels(); rebuildScene(); drawRibbon(); return;
     }
     if (d.a === 'setpiv') { setPivot(+(d.i ?? 0)); return; }
-    if (d.a !== undefined) { action(d.a); return; }
+    if (d.a !== undefined) {
+      /* el reporte tapa todo: desde el cajón ☰ se cierra antes, para no
+         dejarlo abierto debajo */
+      if (d.a === 'report' && ST.drawer === 'menu') openDrawer(null);
+      action(d.a); return;
+    }
     if (d.r !== undefined) { selectBend(+d.r); return; }
   }
 }

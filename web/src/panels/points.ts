@@ -10,7 +10,7 @@ import { axisLabel, shopAxisLabel, shopShow, SHOP_ORDER } from '../i18n/axes.ts'
 import type { Model } from '../types.ts';
 import { ST, pivotK, refModel, marksPis, shownModel } from '../state.ts';
 import { piName, coinBtn, isCoin } from '../pivotlabel.ts';
-import { fx, esc, cls, nfield } from './fmt.ts';
+import { fx, esc, cls, nfield, eyebrowH } from './fmt.ts';
 
 /* --- pestaña PUNTOS ----------------------------------------------------- */
 export function panePoints(M: Model): string {
@@ -36,13 +36,12 @@ export function panePoints(M: Model): string {
       <td class="${dv > .01 ? 'dv' : 'v-dim'}">${fx(dv, 2)}</td></tr>`;
   }).join('');
   return `<div class="pane on"><div class="grp">
-    <div class="eyebrow">${T('points')}<span class="n">${n}</span></div><div class="body">
+    ${eyebrowH('ptnote', `${T('points')}<span class="n">${n}</span>`, T('ptNote'))}<div class="body">
     <div class="tw"><table><thead><tr><th scope="col">PI</th><th scope="col">${axisLabel(0)}</th><th scope="col">${axisLabel(1)}</th>
       <th scope="col">${axisLabel(2)}</th><th scope="col" title="${esc(T('dTipTip'))}">${T('dTip')}</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="row mt6"><button class="btn sm" data-a="insp">${T('insPt')}</button>
       <button class="btn sm" data-a="delp">${T('delPt')}</button>
       <span class="grow"></span><button class="btn sm" data-a="expts">CSV ↓</button></div>
-    <div class="hintline">${T('ptNote')}</div>
   </div></div>
   ${paneMarks(M)}</div>`;
 }
@@ -74,13 +73,12 @@ export function paneMarks(M: Model): string {
       <td><button class="xbtn" data-mx="${mk.id}" title="${T('del')}">✕</button></td></tr>`;
   }).join('');
   return `<div class="grp">
-    <div class="eyebrow">${T('marks')}<span class="n">${ST.marks.length}</span></div><div class="body">
+    ${eyebrowH('marknote', `${T('marks')}<span class="n">${ST.marks.length}</span>`, T('markNote'))}<div class="body">
     ${ST.marks.length ? `<div class="tw"><table class="marks"><thead><tr>
       <th scope="col"></th><th scope="col">${T('name')}</th>${SHOP_ORDER.map(i => `<th scope="col">${shopAxisLabel(i)}</th>`).join('')}
       <th scope="col">${T('nearPi')}</th><th scope="col">${T('distPi')}</th><th scope="col"></th></tr></thead>
       <tbody>${rows}</tbody></table></div>` : ''}
     <div class="row mt6"><button class="btn sm grow" data-a="addmark">${T('addMark')}</button>
 </div>
-    <div class="hintline">${T('markNote')}</div>
   </div></div>`;
 }

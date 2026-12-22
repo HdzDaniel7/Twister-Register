@@ -10,6 +10,7 @@ import { T } from '../i18n.ts';
    ámbito de este archivo y aquí también se usa. */
 import { esc } from '../safe.ts';
 import type { Mode, Orientation } from '../types.ts';
+import { ST } from '../state.ts';
 
 /** i18n.ts no exporta `I18nKey`: se deriva aquí del propio parámetro de T()
  *  para no duplicar la lista de 388 claves y para que tsc siga comprobando
@@ -30,24 +31,34 @@ export const MODES: Mode[] = ['model', 'meas', 'comp'];
 /* «Límites» vive SOLO en Modelar, y no en Compensar aunque cuatro de sus ocho
    números sean del lazo: en Compensar no hay fila de pestañas —sería una
    etiqueta de una sola opción— y añadirla le come una fila de comando a la
-   tabla, que es justo lo que ese modo existe para enseñar. Medido: con la barra
-   de pestañas puesta se ven 4 filas donde antes se veían 5. Los umbrales se
-   dejan puestos antes de doblar, no en mitad del lazo. */
+   tabla, que es justo lo que ese modo existe para enseñar. Los umbrales se
+   dejan puestos antes de doblar, no en mitad del lazo.
+   «Estilo de puntos» (`ptstyle`) ya no es pestaña: vive en el cajón Vista. */
 export const TABS_OF: Record<Mode, string[]> = {
-  model: ['model', 'section', 'ptstyle', 'bow', 'points', 'fixture', 'pins', 'lims', 'mach'],
+  model: ['model', 'points', 'section', 'bow', 'fixture', 'pins', 'mach', 'lims'],
   meas: [], comp: ['comp'],
 };
-/** Cómo se AGRUPAN en la barra (auditoría 2026-11-12, fase D). Siete pestañas
- *  no caben en un teléfono, y Fixture/Pines son la misma pregunta —cómo se
- *  sujeta la barra— igual que Máquina/Límites son lo que la dobladora puede
- *  hacer. Cada grupo es UN botón; si tiene más de una pestaña, la barra enseña
- *  al lado un selector con las suyas. `ST.tab` sigue guardando la pestaña real,
- *  así que un archivo viejo abre donde estaba. */
+/** Cómo se AGRUPAN en la barra: por PROCESO, en el orden en que se piensa una
+ *  pieza (fase 3 del plan 2026-12-22). Diseño = la tabla y sus coordenadas ·
+ *  Material y pandeo = de qué está hecha y cómo viene de torcida · Sujeción y
+ *  carga = cómo se apoya y qué la empuja · Máquina = lo que la dobladora puede.
+ *  Cada grupo es UN botón; la barra enseña al lado el selector con las
+ *  pestañas del grupo. `ST.tab` sigue guardando la pestaña real, así que un
+ *  archivo viejo abre donde estaba. */
 export const TAB_GROUPS: Record<Mode, [string, string[]][]> = {
-  model: [['model', ['model']], ['tabDesign', ['section', 'ptstyle', 'bow']], ['points', ['points']],
+  model: [['tabDesign', ['model', 'points']], ['tabMat', ['section', 'bow']],
           ['tabHold', ['fixture', 'pins']], ['mach', ['mach', 'lims']]],
   meas: [], comp: [['comp', ['comp']]],
 };
+
+/** Una pestaña que ya no existe (`ptstyle`, que se mudó al cajón Vista) o que
+ *  es de otro modo cae en la primera del modo. Se llama ANTES de pintar la
+ *  barra de pestañas: renderShell() corre antes que renderRight(), y con una
+ *  pestaña inválida la barra se pintaba sin grupo marcado. */
+export function normTab(): void {
+  const tabs = TABS_OF[ST.mode];
+  if (!tabs.includes(ST.tab)) ST.tab = tabs[0];
+}
 
 /* Bloques plegables que RECUERDAN si están abiertos. Un <details> a secas se
    cierra en cada repintado, porque el panel se reconstruye entero; el estado
@@ -57,11 +68,42 @@ export const setFold = (id: string, open: boolean): void => { if (open) openFold
 export const fold = (id: string, title: string, body: string): string =>
   `<details class="fold" data-fold="${id}" ${openFolds.has(id) ? 'open' : ''}><summary>${title}</summary>${body}</details>`;
 
+/* AYUDA DETRÁS DE «?». Los párrafos largos y fijos que explican un panel se
+   quedan escondidos hasta que se piden, y RECUERDAN si estaban abiertos (el
+   panel se reconstruye entero, y el estado vive aquí, fuera de ST). Siguen
+   siempre a la vista los avisos, los resultados, los estados y las frases cortas
+   que dicen qué hacer ahora: esos NO pasan por aquí.
+   El texto va en el DOM aunque esté cerrado (atributo `hidden`), así que un
+   lector de pantalla o una búsqueda lo encuentra. El clic se atiende en
+   app/events/click.ts SIN repintar: cambia `aria-expanded` y `hidden` en sitio. */
+const openHelps = new Set<string>();
+export const setHelp = (id: string, open: boolean): void => { if (open) openHelps.add(id); else openHelps.delete(id); };
+export const helpIsOpen = (id: string): boolean => openHelps.has(id);
+/** El botón «?». Nunca gasta una línea propia: va a la derecha de un título
+ *  (`eyebrowH`) o de una línea que ya existe (`lineH`). */
+export const helpBtn = (id: string): string =>
+  `<button type="button" class="helpbtn" data-help="${id}" aria-expanded="${openHelps.has(id)}"
+    aria-controls="hp-${id}" aria-label="${esc(T('helpBtn'))}" title="${esc(T('helpBtn'))}"><span aria-hidden="true">?</span></button>`;
+/** El texto que despliega, justo debajo de lo que explica. */
+export const helpBox = (id: string, text: string): string =>
+  `<div class="hintline helptext" id="hp-${id}" ${openHelps.has(id) ? '' : 'hidden'}>${text}</div>`;
+/** ÚNICO ayudante de ayuda: un título (`.eyebrow`) con su «?» a la derecha y el
+ *  texto desplegado justo debajo. `title` puede llevar el contador `.n`;
+ *  `attrs` va al título (p. ej. el relleno cuando está dentro de un cuerpo). */
+export const eyebrowH = (id: string, title: string, text: string, attrs: string = ''): string =>
+  `<div class="eyebrow hh" ${attrs}><span class="eyt">${title}</span>${helpBtn(id)}</div>${helpBox(id, text)}`;
+/** Lo mismo para una línea o fila que no tiene título: el «?» comparte su línea. */
+export const lineH = (id: string, line: string, text: string, cls: string = 'hintline'): string =>
+  `<div class="${cls} lh"><div class="lht">${line}</div>${helpBtn(id)}</div>${helpBox(id, text)}`;
+
 /** Rótulo de una sub-pestaña cuando no es la clave de su id. */
-export const SUB_LABEL: Record<string, string> = { section: 'secCross', ptstyle: 'psTab', bow: 'bwTab' };
+export const SUB_LABEL: Record<string, string> = {
+  model: 'tabTable', points: 'tabCoords', section: 'secCross', bow: 'bwTab',
+  fixture: 'fixture', pins: 'tabPins', mach: 'mach', lims: 'lims',
+};
 
 /** Compatibilidad: la lista plana que usaba renderRight() antes de los modos. */
-export const TABS = ['model', 'section', 'ptstyle', 'bow', 'points', 'fixture', 'pins', 'lims', 'mach', 'comp'];
+export const TABS = ['model', 'points', 'section', 'bow', 'fixture', 'pins', 'mach', 'lims', 'comp'];
 export const fx = (v: number | null | undefined, n: number = 2): string =>
   (v === null || v === undefined || !isFinite(v)) ? '—' : v.toFixed(n);
 /** Valor para un campo EDITABLE. Al menos `min` decimales y hasta `max`, sin

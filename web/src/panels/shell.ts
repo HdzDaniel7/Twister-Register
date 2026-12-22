@@ -5,14 +5,18 @@
    ========================================================================= */
 import { T, LANG, LANGS } from '../i18n.ts';
 import { ST, V, REF } from '../state.ts';
-import { $, MODES, TAB_GROUPS, SUB_LABEL, fx, esc } from './fmt.ts';
+import { $, MODES, TAB_GROUPS, SUB_LABEL, normTab, fx, esc } from './fmt.ts';
 import type { I18nKey } from './fmt.ts';
 import type { Mode } from '../types.ts';
+import { renderConditions } from './conditions.ts';
 
-/* Compensar (lazo por lote de nubes) no sale en la cabecera salvo que se esté
-   en él: en el taller no se usa y le quitaba un tercio del ancho a los otros
-   dos en el teléfono. Se entra desde Piezas · Avanzado, o desde «Cambiar» en
-   la línea de ganancia de Medir. */
+/* CABECERA: Modelar, Medir, Compensar y el botón Reporte, por ese orden. En
+   escritorio se ven los cuatro. En el TELÉFONO no caben al lado de la marca y
+   el ☰: Compensar solo sale en la cabecera si se está en él (para no perder el
+   modo en que uno está) y, con Reporte, vive siempre como botón del cajón ☰
+   (ver `menu` en panels/left.ts). Antes Compensar se escondía en todas partes
+   por la misma razón de ancho, y se llegaba a él por Piezas › Avanzado, un
+   sitio que nadie buscaba. */
 /* Las etiquetas del selector de modo, escritas una por una a propósito: con
    `T(('mode' + m) as I18nKey)` el tipo dejaría de comprobar que la clave
    existe, que es justo la red que hace que falte una traducción sea un error
@@ -50,11 +54,13 @@ const MODE_TIP: Record<Mode, I18nKey> = {
 
 /* ============================================================== armazón == */
 export function renderShell(): void {
+  normTab();
   $('#hd')!.innerHTML = `
    <div class="brand"><b>BARCOMP</b><span class="v">α</span><span class="sub">${T('sub')}</span></div>
-   <div class="seg modes" style="margin-left:14px">
-     ${MODES.filter(m => m !== 'comp' || ST.mode === 'comp').map(m => `<button data-md="${m}" title="${T(MODE_TIP[m])}"
-       class="${ST.mode === m ? 'on' : ''}">${T(MODE_LAB[m])}</button>`).join('')}</div>
+   <div class="seg modes" role="group" aria-label="${esc(T('modesAria'))}" style="margin-left:14px">
+     ${MODES.filter(m => m !== 'comp' || ST.mode === 'comp' || !ST.phone).map(m => `<button data-md="${m}" title="${T(MODE_TIP[m])}"
+       class="${ST.mode === m ? 'on' : ''}" ${ST.mode === m ? 'aria-current="true"' : ''}>${T(MODE_LAB[m])}</button>`).join('')}</div>
+   ${ST.phone ? '' : `<button class="btn hdrep" data-a="report">${T('bRep')}</button>`}
    <div class="hspace"></div>
    <div class="menubar">
      ${MENUS.map(([k, lab]) => `<button class="mn ${ST.drawer === k ? 'on' : ''}"
@@ -118,12 +124,14 @@ export function renderShell(): void {
     /* Un botón por grupo. El del grupo abierto lleva la pestaña real, y a su
        derecha sale el selector de las pestañas del grupo si hay más de una. */
     const cur = groups.find(([, ts]) => ts.includes(ST.tab));
+    bar.setAttribute('aria-label', T('tabsAria'));
     bar.innerHTML = groups.map(([lab, ts]) => {
       const on = ts.includes(ST.tab);
-      return `<button data-t="${on ? ST.tab : ts[0]}" class="${on ? 'on' : ''}">${T(lab as I18nKey)}</button>`;
+      return `<button data-t="${on ? ST.tab : ts[0]}" class="${on ? 'on' : ''}" ${on ? 'aria-current="true"' : ''}>${T(lab as I18nKey)}</button>`;
     }).join('') + (cur && cur[1].length > 1
-      ? `<span class="subtabs">${cur[1].map(t =>
-          `<button data-t="${t}" class="${ST.tab === t ? 'on' : ''}">${T((SUB_LABEL[t] || t) as I18nKey)}</button>`).join('')}</span>`
+      ? `<span class="subtabs" role="group" aria-label="${esc(T('subtabsAria'))}">${cur[1].map(t =>
+          `<button data-t="${t}" class="${ST.tab === t ? 'on' : ''}" ${ST.tab === t ? 'aria-current="true"' : ''}>${T((SUB_LABEL[t] || t) as I18nKey)}</button>`).join('')}</span>`
       : '');
   }
+  renderConditions();
 }

@@ -17,7 +17,7 @@ export const en: Record<I18nKey, string> = {
  lMeas: 'Measured bar', lPred: 'Corrected prediction',
  lDev: 'Deviation vectors', lPts: 'PI points', lLbl: 'Labels',
  lGrid: 'Grid', lFix: 'Pedestals',
- addSim: 'Simulate part', del: 'Delete',
+ del: 'Delete',
  view: 'View',
  vIso: 'ISO', vTop: 'Top', vFront: 'Front', vSide: 'Side', vFit: 'Fit',
  exag: 'Exaggeration', cmode: 'Color', cSolid: 'Solid', cDev: 'Deviation', cMap: 'Between models',
@@ -60,7 +60,7 @@ export const en: Record<I18nKey, string> = {
  proc: 'Simulated process (virtual part)',
  sbW: 'Springback hard way', sbT: 'Springback easy way', slip: 'Feed slip',
  biasR: 'Rotation bias', noise: 'Scan noise', seed: 'Seed',
- simulate: 'Generate measured part', dNone: 'No measured part. Simulate one or import a CSV.',
+ simulate: 'Generate invented part', dNone: 'No measured part. Import a CSV, measure by angles or make invented data under File.',
  deltas: 'Per-bend deviations',
  angSenseTip: '+ bends more (closes, sharper) · − unbends (opens, more obtuse). In bend sense, whatever the sign of the base angle or the roll.',
  angDevTip: 'Deviation in bend sense: + overbent · − underbent (the compensation it asks for is the opposite).',
@@ -105,7 +105,7 @@ export const en: Record<I18nKey, string> = {
    + ' X the width.',
  variants: 'Models', addVar: '+ Model', dupVar: 'Duplicate',
  setRef: 'Use as reference', isRef: 'REF',
- srcSim: 'SIM', srcVerify: 'SIM ✓', srcMeas: 'MEAS', srcUnk: 'N/A',
+ srcSim: 'INVENTED', srcVerify: 'INVENTED ✓', srcMeas: 'MEAS', srcUnk: 'N/A',
  impCsv: 'Import CSV',
  impTip: 'Measured parts: one CSV per part, with the PIs in x,y,z columns. '
    + 'Several files can be picked at once.',
@@ -304,16 +304,12 @@ export const en: Record<I18nKey, string> = {
  spreadTip: 'Angle scatter across the visible parts (scaled MAD). Large next to a large '
    + 'deviation means poor repeatability, not a mis-set bend.',
  sbMeas: 'Measured springback',
- sbUse: 'Use in the simulator',
- sbNote: 'sb = 1 − measured angle / commanded angle, per orientation. '
-   + 'Median ± robust σ over the bends of the visible parts; '
-   + 'near-straight ones (<1°) are left out.',
- sbCircular: 'Warning: %n of the visible parts are simulated. Estimating springback '
-   + 'from an invented part returns what is already written below — that is a '
-   + 'closed loop, not a measurement.',
+ sbUse: 'Use in the sliders',
+ sbNote: 'sb = 1 − measured angle / commanded angle, per orientation. Median ± robust σ over the bends of the visible parts; near-straight ones (<1°) are left out. "Use" copies it to the sliders under File › Invented data: the invented parts and the corrected prediction in the 3D read it from there.',
+ sbCircular: 'Warning: %n of the visible parts are invented. Estimating springback from an invented part returns what is already set in the sliders — that is a closed loop, not a measurement.',
  sbSpreadTip: 'Scatter across bends and parts. If it is as large as the value itself, '
    + 'that springback is not measured: it is guessed.',
- mnRef: 'Reference', tabHold: 'Holding', adv: 'Advanced', advNote: 'Made-up data for trials and the batch loop over clouds. Not needed to measure by angles or by points.', advBatch: 'Batch compensation (clouds)',
+ mnRef: 'Reference', tabHold: 'Holding & load', 
  mnFile: 'File', mnModel: 'Models', mnView: 'View', mnPieces: 'Parts',
  mnMenu: 'Menu', mnClose: 'Close', signKey: 'Flip the sign',
  soloOn: '3D only', soloOff: 'Back',
@@ -446,7 +442,6 @@ export const en: Record<I18nKey, string> = {
  angNameCol: 'Name',
  angApply: 'Create board (mean of {n})',
  angRecApplyTip: 'Creates a new board with the recommended angle on the measured bends and activates it; the current one is kept.',
- angTitle: 'Measure by angles',
  angName: 'Measured part name',
  angDefName: 'Angle measurement',
  angMeasOf: 'Measured internal angle of {b}',
@@ -484,7 +479,6 @@ export const en: Record<I18nKey, string> = {
 
  /* --- medir por puntos --- */
  measPoints: 'By points',
- ptTitle: 'Measure and correct by points',
  ptFlow: 'Nominal + Edit = Target. With Measured: Command = Target + gain·(Nominal − Measured). The "Resulting bar" is the one that reaches the command.',
  ptBoard: 'Bar (board)',
  ptFrameHint: 'Coordinates in the frame of coincidence point {p}: origin at that PI, Y along the segment coming from the clamp.',
@@ -641,10 +635,8 @@ export const en: Record<I18nKey, string> = {
  angNoiseTag: '≈ noise',
  angNoiseTip: 'The mean deviation does not exceed the noise between reports (2·s/√n).',
  angNoiseWarn: '{n} bend(s): the mean deviation cannot be told from the noise across the {m} reports. Its Δ may be noise: measure more bars or leave it uncorrected.',
- angHelp: 'Help: drawing, report and board',
  tabDesign: 'Design',
  secCross: 'Cross-section',
- psTab: 'Points',
  psNat: 'Natural points',
  psNatNote: 'Color comes from the bar (or the model); the selected one is white.',
  psRef: 'Reference points',
@@ -781,4 +773,48 @@ export const en: Record<I18nKey, string> = {
  rcPhotos: '3D pictures',
  rcPhotosFree: 'free part',
  rcPhotosHeld: 'held or loaded part',
+
+ /* fase 3: menús y entorno */
+ tabTable: 'Table',
+ tabCoords: 'Coordinates',
+ tabMat: 'Material & bow',
+ tabPins: 'Pins & load',
+ tabsAria: 'Tabs',
+ subtabsAria: 'Tabs in this group',
+ modesAria: 'Work mode',
+ psTitle: 'Point style',
+ helpBtn: 'Help',
+ cdAria: 'Working conditions',
+ cdBow: 'Bow',
+ cdBowTip: 'Bow of the material applied to the active model. Tap to open the Bow tab.',
+ cdLoad: 'Load',
+ cdLoadTip: 'Own weight of the bar. Tap to switch it on or off; it changes the shape of the part being measured.',
+ cdYes: 'yes',
+ cdNo: 'no',
+ cdPins: 'Pins',
+ cdPinsOnTip: 'The pins hold the bar. Tap to release it.',
+ cdPinsOffTip: 'There are pins but they are not holding. Tap to make them hold.',
+ cdPinsNoneTip: 'There are no pins. Tap to go to the Pins tab and add them.',
+ cdLoose: 'loose',
+ cdNone: 'none',
+ cdVs: 'Measuring against',
+ cdVsShort: 'Vs',
+ cdVsDesign: 'design',
+ cdVsBow: 'design + bow',
+ cdVsTip: 'What the measured part is compared with. Tap to switch between the straight design and the design with bow.',
+ cdVsNoTip: 'Always against the design: no model has a bow linked and switched on (Material & bow tab).',
+ fakeTitle: 'Invented data (for practice)',
+ fakeNote: 'These are not real measurements: they are for learning the program. Do not compensate the machine with them.',
+ angB1: 'Data',
+ angB2: 'Result',
+ angB3: 'Apply to the board',
+ ribLabel: 'Bend ribbon. Left and right arrows change the bend; Home and End go to the first and the last.',
+ ribAnn: 'Bend {b} of {n}, deviation {d}°',
+ ribAnnNo: 'Bend {b} of {n}, not measured',
+
+ /* fase 3: menús y entorno */
+ cdBowOffTip: 'A bow is linked to this model but switched off. Tap to open the Bow tab.',
+
+ /* fase 3: menús y entorno */
+ rcInvented: 'There are {n} invented part(s) in the program: they are not real measurements.',
 };

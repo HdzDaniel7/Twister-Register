@@ -35,7 +35,7 @@ import * as E from '../engine.ts';
 import { T } from '../i18n.ts';
 import type { Model, Section } from '../types.ts';
 import { ST } from '../state.ts';
-import { esc, nfield, fx } from './fmt.ts';
+import { esc, nfield, fx, eyebrowH } from './fmt.ts';
 import type { I18nKey } from './fmt.ts';
 
 /** Las medidas interiores que el dibujo necesita y las cuentas no. */
@@ -150,8 +150,7 @@ export function paneSection(M: Model): string {
   const fueraDin = sec.kMode === 'din'
     ? E.fibreInfo(M).filter(f => f.rt < 0.65).length : 0;
   return `<div class="pane on"><div class="grp">
-    <div class="eyebrow">${T('section')}</div><div class="body">
-    <div class="hintline">${T('secTip')}</div>
+    ${eyebrowH('sectip', T('section'), T('secTip'))}<div class="body">
     <div class="secwrap mt6">
       <div class="secfig">${sectionFigure(sec)}
         <div class="hintline">${T(redonda ? 'secChamNone' : 'secChamNote')}</div></div>

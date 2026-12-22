@@ -50,17 +50,28 @@ function drawer(k) {
 const motivoStp = bl => !bl ? 'null'
   : typeof bl === 'string' ? bl : bl.code + ' / ' + bl.why;
 
-/* Fase D (auditoría 2026-11-12): Pines y Límites cuelgan de un grupo de la
-   barra, y Compensar se abre desde Piezas · Avanzado. Los pasos viejos siguen
+/* Fase 3 (plan 2026-12-22): las pestañas de Modelar cuelgan de CUATRO grupos
+   (Diseño, Material y pandeo, Sujeción y carga, Máquina), y Compensar vive en la
+   cabecera de escritorio y en el cajón ☰ del teléfono. Los pasos viejos siguen
    pidiendo el destino; aquí se recorre el camino nuevo hasta él. */
+const GRUPO_DE = { model: 'model', points: 'model', section: 'section', bow: 'section',
+                   fixture: 'fixture', pins: 'fixture', mach: 'mach', lims: 'mach' };
 const click = sel => {
   if (!document.querySelector(sel)) {
-    const m = /^#tabs \[data-t="(pins|lims)"\]$/.exec(sel);
-    if (m) q(`#tabs [data-t="${m[1] === 'pins' ? 'fixture' : 'mach'}"]`).click();
-    else if (sel === '[data-md="comp"]') { drawer('pieces'); q('[data-a="gocomp"]').click(); return; }
+    const m = /^#tabs(?: >| \.subtabs)? \[data-t="(\w+)"\]$/.exec(sel);
+    if (m && GRUPO_DE[m[1]]) q(`#tabs > [data-t="${GRUPO_DE[m[1]]}"]`).click();
+    else if (sel === '[data-md="comp"]') { drawer('menu'); q('#lf [data-md="comp"]').click(); return; }
   }
   q(sel).click();
 };
+/* «Generar pieza inventada»: vive SOLO en Archivo › Datos inventados. Abre el
+   cajón, pulsa y deja el cajón como estaba. */
+function simular() {
+  const antes = window.BARCOMP.ST.drawer;
+  drawer('file');
+  q('#lf [data-a="sim"]').click();
+  if (antes !== 'file') { if (antes) drawer(antes); else q('[data-dr="file"]').click(); }
+}
 const setval = (sel, v) => {
   const el = q(sel);
   el.value = v;
@@ -1369,7 +1380,7 @@ step('  una K fija por encima del centro se topa en 0.5', () => {
 });
 
 /* ------------------------------------------------------- compensación --- */
-step('simular desde el lateral de desviación', () => { drawer('pieces'); click('[data-a="sim"]'); });
+step('simular desde Archivo › Datos inventados', () => simular());
 /* Una pieza inventada por el simulador y una medida se veían igual: el
    distintivo es lo único que lo dice, y por eso se comprueba en los dos
    sitios donde sale (la tarjeta del lateral izquierdo y el lateral derecho). */
@@ -1748,9 +1759,11 @@ step('la cota lleva su color en un punto y el texto legible', () => {
   const bg = getComputedStyle(sw).backgroundColor;
   if (!bg || bg === 'rgba(0, 0, 0, 0)') throw new Error('el punto no lleva el color de la cota');
 });
-step('Modelar y Medir están arriba, Compensar solo mientras se usa, y la medición no es pestaña', () => {
-  const modos = [...document.querySelectorAll('[data-md]')].map(b => b.dataset.md);
-  if (modos.join(',') !== 'model,meas') throw new Error('modos: ' + modos.join(','));
+step('Modelar, Medir, Compensar y Reporte están arriba (escritorio), y la medición no es pestaña', () => {
+  const modos = [...document.querySelectorAll('#hd [data-md]')].map(b => b.dataset.md);
+  if (modos.join(',') !== 'model,meas,comp') throw new Error('modos: ' + modos.join(','));
+  const orden = [...document.querySelectorAll('#hd .modes [data-md], #hd .hdrep')].map(b => b.dataset.md || b.dataset.a);
+  if (orden.join(',') !== 'model,meas,comp,report') throw new Error('orden de la cabecera: ' + orden.join(','));
   if (document.querySelector('#tabs [data-t="meas"]')) throw new Error('sigue habiendo pestaña');
 });
 step('en Medir no hay bloque de abajo y el lateral manda', () => {
@@ -1767,7 +1780,11 @@ step('el lateral derecho trae las estadísticas y la desviación por doblez', ()
   if (side.querySelectorAll('.stat').length !== 4) throw new Error('faltan estadísticas');
   const filas = side.querySelectorAll('table tbody tr').length;
   if (filas !== S().model.bends.length) throw new Error('tabla de desviación con ' + filas);
-  if (!side.querySelector('input[data-pr="seed"]')) throw new Error('falta el proceso simulado');
+  /* el simulador de proceso ya no está aquí: vive en Archivo › Datos inventados */
+  if (side.querySelector('input[data-pr]') || side.querySelector('[data-a="sim"]')) throw new Error('el proceso simulado sigue en el lateral');
+  drawer('file');
+  if (!document.querySelector('#lf input[data-pr="seed"]')) throw new Error('falta el proceso simulado en Archivo');
+  q('[data-dr="file"]').click();
 });
 /* Con dos piezas o mas, la dispersion por doblez es lo que dice si un doblez
    esta sistematicamente fuera o solo tuvo mala punteria. */
@@ -1790,7 +1807,7 @@ step('el resorte medido sale del lateral con su dispersión', () => {
   const txt = side.textContent;
   if (!/n=\d+/.test(txt)) throw new Error('no dice cuántas muestras tiene');
   if (!side.querySelector('[data-a="usesb"]')) throw new Error('no se puede adoptar');
-  if (!/simulad/i.test(txt)) throw new Error('no avisa de que las piezas son simuladas');
+  if (!/inventad/i.test(txt)) throw new Error('no avisa de que las piezas son inventadas');
 });
 step('cada pieza recuerda el comando con el que se fabricó', () => {
   const ds = S().datasets;
@@ -1865,11 +1882,9 @@ step('con el lote puesto y suficientes piezas visibles, Aplicar vuelve', () => {
   for (const d of S().datasets) d.visible = true;
   /* el lazo pide tres y el banco llega aquí con dos: se simulan las que falten,
      que es el camino que de verdad usa el taller para llenar el lote */
-  drawer('pieces');
   for (let i = 0; S().datasets.filter(d => d.visible).length < window.BARCOMP.E.LOOP_MIN_N && i < 5; i++) {
-    click('[data-a="sim"]');
+    simular();
   }
-  if (S().drawer === 'pieces') click('[data-dr="pieces"]');   // y se cierra el cajón
   check('input[data-c="batch"]', true);
   const vis = S().datasets.filter(d => d.visible).length;
   if (vis < window.BARCOMP.E.LOOP_MIN_N) throw new Error('solo hay ' + vis + ' piezas visibles');
@@ -4111,15 +4126,17 @@ step('con la barra redonda, la tabla deja de inventarse una cara', () => {
 step('y el retorno elástico pasa de dos deslizadores a uno', () => {
   const antes = { ...S().model.section };
   try {
-    click('[data-md="meas"]');
-    if (!document.querySelector('[data-pr="sbW"]')) throw new Error('faltaba el de canto');
+    /* los deslizadores viven en Archivo › Datos inventados */
+    drawer('file');
+    if (!document.querySelector('#lf [data-pr="sbW"]')) throw new Error('faltaba el de canto');
     click('[data-md="model"]');
     pestSeccion();
     click('#panes [data-sk="round"]');
-    click('[data-md="meas"]');
-    if (document.querySelector('[data-pr="sbW"]')) throw new Error('sigue el de canto');
-    if (!document.querySelector('[data-pr="sbT"]')) throw new Error('no queda ninguno');
+    drawer('file');
+    if (document.querySelector('#lf [data-pr="sbW"]')) throw new Error('sigue el de canto');
+    if (!document.querySelector('#lf [data-pr="sbT"]')) throw new Error('no queda ninguno');
   } finally {
+    if (S().drawer) q(`[data-dr="${S().drawer}"]`).click();
     click('[data-md="model"]');
     ponSeccion(antes);
   }
@@ -4257,7 +4274,7 @@ step('Compensar avisa de que corrige contra la pieza LIBRE aunque el 3D enseñe 
     check('#panes [data-ld="on"]', false);
     if (S().load.on || S().restraint.on) throw new Error('algún interruptor nació puesto');
     /* hace falta una pieza medida o Compensar no pinta la tabla */
-    if (!S().datasets.length) { drawer('pieces'); click('[data-a="sim"]'); }
+    if (!S().datasets.length) simular();
 
     click('[data-md="comp"]');
     if (avisos().includes(txt.compHeld.trim())) {
@@ -5659,12 +5676,28 @@ step('por ángulos: en teléfono la tecla ± sale sobre el ajuste (campo de text
 });
 
 /* --- fase D de la auditoría 2026-11-12: menús --- */
-step('menús: Modelar enseña 5 grupos, y Sujeción/Máquina abren su selector con las pestañas de antes', () => {
+step('menús: Modelar enseña 4 grupos por proceso, cada uno con su selector de pestañas', () => {
   q('[data-md="model"]').click();
   q('#tabs [data-t="model"]').click();
+  /* el botón del grupo abierto lleva la pestaña real; el resto, la primera de su grupo */
   const cab = [...document.querySelectorAll('#tabs > button')].map(b => b.dataset.t);
-  if (cab.join(',') !== 'model,section,points,fixture,mach') throw new Error('grupos: ' + cab.join(','));
-  if (document.querySelector('#tabs .subtabs')) throw new Error('hay selector con una pestaña sola');
+  if (cab.join(',') !== 'model,section,fixture,mach') throw new Error('grupos: ' + cab.join(','));
+  const rot = [...document.querySelectorAll('#tabs > button')].map(b => b.textContent.trim());
+  const T_ = k => BC().I18N[BC().LANG.cur][k];
+  if (rot.join('|') !== [T_('tabDesign'), T_('tabMat'), T_('tabHold'), T_('mach')].join('|')) throw new Error('rótulos: ' + rot.join('|'));
+  /* contenido de cada grupo, en el orden de la fase 3 */
+  const grupos = [['model', 'model,points'], ['section', 'section,bow'], ['fixture', 'fixture,pins'], ['mach', 'mach,lims']];
+  for (const [g, esperado] of grupos) {
+    q(`#tabs > [data-t="${g}"]`).click();
+    const subs = [...document.querySelectorAll('#tabs .subtabs button')].map(b => b.dataset.t);
+    if (subs.join(',') !== esperado) throw new Error(g + ': selector ' + subs.join(',') + ' y debía ser ' + esperado);
+    const marcado = q('#tabs > button.on');
+    if (marcado.getAttribute('aria-current') !== 'true') throw new Error('el grupo abierto no lleva aria-current');
+    if (q('#tabs .subtabs button.on').getAttribute('aria-current') !== 'true') throw new Error('la pestaña abierta no lleva aria-current');
+  }
+  /* y las pestañas de modo y de grupo cerrado NO lo llevan */
+  if (document.querySelectorAll('#tabs > button[aria-current]').length !== 1) throw new Error('más de un grupo marcado');
+  if (q('[data-md].on').getAttribute('aria-current') !== 'true') throw new Error('el modo activo no lleva aria-current');
   q('#tabs > [data-t="mach"]').click();
   const sub = [...document.querySelectorAll('#tabs .subtabs button')].map(b => b.dataset.t);
   if (sub.join(',') !== 'mach,lims') throw new Error('selector: ' + sub.join(','));
@@ -5673,19 +5706,40 @@ step('menús: Modelar enseña 5 grupos, y Sujeción/Máquina abren su selector c
   if (!q('#tabs > button.on') || q('#tabs > button.on').dataset.t !== 'lims') throw new Error('el grupo no queda marcado');
   q('#tabs [data-t="model"]').click();
 });
-step('Diseño: dos sub-pestañas y cambiar la forma de los puntos reconstruye sin fallar', () => {
+step('Material y pandeo: dos sub-pestañas, y el estilo de puntos ya no es pestaña sino un plegable de Vista', () => {
   q('[data-md="model"]').click();
   q('#tabs > [data-t="section"]').click();
   const sub = [...document.querySelectorAll('#tabs .subtabs button')].map(b => b.dataset.t);
-  if (sub.join(',') !== 'section,ptstyle,bow') throw new Error('selector: ' + sub.join(','));
-  q('#tabs .subtabs [data-t="ptstyle"]').click();
-  if (!q('#panes [data-ps="nat.shape"]')) throw new Error('no está el selector de forma');
-  for (const f of ['cube', 'cross', 'ring', 'octa', 'sphere']) {
-    const sel = q('#panes [data-ps="nat.shape"]');
-    sel.value = f; sel.dispatchEvent(new Event('change', { bubbles: true }));
-    if (BC().ST.ptStyle.nat.shape !== f) throw new Error('no guardó ' + f);
+  if (sub.join(',') !== 'section,bow') throw new Error('selector: ' + sub.join(','));
+  if (document.querySelector('#tabs [data-t="ptstyle"]')) throw new Error('ptstyle sigue siendo pestaña');
+  drawer('view');
+  const f = q('#lf details[data-fold="ptstyle"]');
+  if (f.open) throw new Error('el estilo de puntos arranca abierto');
+  f.open = true; f.dispatchEvent(new Event('toggle'));
+  if (!q('#lf [data-ps="nat.shape"]')) throw new Error('no está el selector de forma');
+  for (const forma of ['cube', 'cross', 'ring', 'octa', 'sphere']) {
+    const sel = q('#lf [data-ps="nat.shape"]');
+    sel.value = forma; sel.dispatchEvent(new Event('change', { bubbles: true }));
+    if (BC().ST.ptStyle.nat.shape !== forma) throw new Error('no guardó ' + forma);
   }
+  /* el plegable recuerda que estaba abierto tras repintar el cajón */
+  q('[data-dr="view"]').click(); drawer('view');
+  if (!q('#lf details[data-fold="ptstyle"]').open) throw new Error('el plegable no recordó que estaba abierto');
+  q('[data-dr="view"]').click();
   q('#tabs [data-t="model"]').click();
+});
+step('una pestaña vieja «ptstyle» abre en una pestaña válida del modo, con su grupo marcado', () => {
+  q('[data-md="model"]').click();
+  BC().ST.tab = 'ptstyle';
+  BC().renderAll();
+  if (BC().ST.tab !== 'model') throw new Error('cayó en ' + BC().ST.tab);
+  if (!document.querySelector('#tabs > button.on')) throw new Error('la barra se pintó sin grupo marcado');
+  if (!document.querySelector('#panes .pane, #panes .grp')) throw new Error('el panel quedó vacío');
+  /* y desde otro modo: ptstyle no vale en Compensar */
+  BC().ST.tab = 'ptstyle'; click('[data-md="comp"]');
+  if (BC().ST.tab !== 'comp') throw new Error('en Compensar cayó en ' + BC().ST.tab);
+  click('[data-md="model"]');
+  if (BC().ST.tab === 'ptstyle') throw new Error('volvió ptstyle');
 });
 step('Pandeo: perfil nuevo, pandeo desde la tabla, vistas y efecto', () => {
   q('[data-md="model"]').click();
@@ -5884,7 +5938,7 @@ step('Pandeo (asistente): tocar una zona vacía no crea nada, las asas arrastran
     if (ST.bow.profiles[0].items[0].dev !== d1) throw new Error('rehacer no repuso el arrastre');
     /* exageración, referencia y lote mostrado: repintan, no recalculan (computeDev crea un `dev` nuevo en cada recálculo) */
     drawer('pieces');
-    if (!ST.datasets.length) click('[data-a="sim"]');
+    if (!ST.datasets.length) simular();
     goBow();
     const ds = ST.datasets[0], ref0 = ds.dev;
     setval('#panes [data-bw="exag"]', '50');
@@ -6011,19 +6065,44 @@ step('menús: coincidencia y colocación viven juntas en Referencia y ya no en M
   if (document.querySelector('#lf [data-pl]')) throw new Error('la colocación sigue en Vista');
   q('[data-dr="view"]').click();
 });
-step('menús: Compensar no ocupa la cabecera; se entra por Piezas · Avanzado y el plegable recuerda que se abrió', () => {
-  if (document.querySelector('[data-md="comp"]')) throw new Error('Compensar sigue en la cabecera');
-  drawer('pieces');
-  const d = q('#lf details[data-fold="adv"]');
-  if (d.open) throw new Error('Avanzado arranca abierto');
+step('menús: Compensar y Reporte se alcanzan en escritorio (cabecera) y en teléfono (cajón ☰); el plegable de «Datos inventados» recuerda que se abrió', () => {
+  const ST = BC().ST, modo = ST.mode;
+  try {
+    /* escritorio: los dos en la cabecera, y el cajón ☰ no se usa */
+    telOff(); click('[data-md="model"]');
+    if (!document.querySelector('#hd [data-md="comp"]')) throw new Error('Compensar falta en la cabecera de escritorio');
+    if (!document.querySelector('#hd [data-a="report"]')) throw new Error('Reporte falta en la cabecera de escritorio');
+    /* teléfono: ninguno de los dos en la cabecera (salvo Compensar si se está en él)... */
+    telOn(); click('[data-md="model"]');
+    if (document.querySelector('#hd [data-md="comp"]')) throw new Error('Compensar sigue en la cabecera del teléfono');
+    if (document.querySelector('#hd [data-a="report"]')) throw new Error('Reporte sigue en la cabecera del teléfono');
+    /* ...pero sí como botones del cajón ☰ */
+    drawer('menu');
+    if (!document.querySelector('#lf [data-md="comp"]')) throw new Error('Compensar falta en el cajón ☰');
+    if (!document.querySelector('#lf [data-a="report"]')) throw new Error('Reporte falta en el cajón ☰');
+    q('#lf [data-md="comp"]').click();
+    if (ST.mode !== 'comp' || ST.drawer) throw new Error('modo ' + ST.mode + ', cajón ' + ST.drawer);
+    if (!q('#hd [data-md="comp"]').classList.contains('on')) throw new Error('en Compensar no se ve dónde se está');
+    drawer('menu');
+    q('#lf [data-md="model"], [data-md="model"]').click();
+    drawer('menu');
+    q('#lf [data-a="report"]').click();
+    if (ST.drawer === 'menu') throw new Error('el cajón ☰ sigue abierto debajo del reporte');
+    const ov = document.getElementById('repov');
+    if (ov) ov.remove();
+    telOff(); click('[data-md="model"]');
+    if (document.querySelector('[data-md="comp"]').closest('#lf')) throw new Error('Compensar quedó en el cajón');
+  } finally { telOff(); if (ST.drawer) q(`[data-dr="${ST.drawer}"]`).click(); click(`[data-md="${modo}"]`); }
+  /* el plegable del proceso inventado recuerda su estado, como el de Avanzado */
+  drawer('file');
+  const d = q('#lf details[data-fold="proc"]');
+  if (d.open) throw new Error('el proceso arranca abierto');
   d.open = true; d.dispatchEvent(new Event('toggle'));
-  q('[data-dr="pieces"]').click(); drawer('pieces');
-  if (!q('#lf details[data-fold="adv"]').open) throw new Error('no recordó que estaba abierto');
-  q('[data-a="gocomp"]').click();
-  if (BC().ST.mode !== 'comp' || BC().ST.drawer) throw new Error('modo ' + BC().ST.mode + ', cajón ' + BC().ST.drawer);
-  if (!q('[data-md="comp"]').classList.contains('on')) throw new Error('en Compensar no se ve dónde se está');
-  q('[data-md="model"]').click();
-  if (document.querySelector('[data-md="comp"]')) throw new Error('al salir sigue en la cabecera');
+  q('[data-dr="file"]').click(); drawer('file');
+  if (!q('#lf details[data-fold="proc"]').open) throw new Error('no recordó que estaba abierto');
+  d.open = false; q('#lf details[data-fold="proc"]').open = false;
+  q('#lf details[data-fold="proc"]').dispatchEvent(new Event('toggle'));
+  q('[data-dr="file"]').click();
 });
 
 /* --- por ángulos: el interruptor manda (pieza/tablero), «una por reporte» y pieza real sobre el diseño --- */
@@ -6339,7 +6418,7 @@ step('Comparar contra: el selector cambia la tabla y la escena a la vez y no toc
   let linked = false;
   try {
     click('[data-md="meas"]'); q('[data-mm="cloud"]').click();
-    if (!ST.datasets.some(d => d.method !== 'angles')) { drawer('pieces'); click('[data-a="sim"]'); click('[data-md="meas"]'); }
+    if (!ST.datasets.some(d => d.method !== 'angles')) { simular(); click('[data-md="meas"]'); }
     ST.layers.meas.on = true; ST.view.cmp = 'design';
     const vid = ST.active;
     ST.bow = { on: true, profiles: [{ id: 'b1', name: 'Lote P', spread: 30,
@@ -6378,5 +6457,496 @@ step('Comparar contra: el selector cambia la tabla y la escena a la vez y no toc
     ST.bow = JSON.parse(saved); BC().renderAll(); BC().rebuildScene();
   }
 });
+
+/* ===========================================================================
+   FASE 3 (plan 2026-12-22): menús y entorno
+   =========================================================================== */
+const T3 = k => BC().I18N[BC().LANG.cur][k];
+const cdBtn = a => document.querySelector(`#cond [data-a="${a}"]`);
+const estadoHold = () => { const X = S(); return JSON.stringify({
+  l: X.load.on, r: X.restraint.on, ly: [X.layers.pins.on, X.layers.held.on, X.layers.fix.on], u: X.hist.undo }); };
+/* deshacer devuelve el documento, no las capas (son de pantalla): se compara sin ellas */
+const sinCapas = j => { const o = JSON.parse(j); delete o.ly; delete o.u; return JSON.stringify(o); };
+const capas0 = () => { const X = S(); return [X.layers.pins.on, X.layers.held.on, X.layers.fix.on]; };
+const ponCapas = c => { const X = S(); [X.layers.pins.on, X.layers.held.on, X.layers.fix.on] = c; };
+const undoCtrlZ = () => hotkey('z', { ctrlKey: true });
+
+step('la tira de condiciones: una línea con cuatro botones, en los tres modos, en escritorio y en teléfono', () => {
+  const modo = S().mode;
+  try {
+    for (const tel of [false, true]) {
+      if (tel) telOn(); else telOff();
+      for (const m of ['model', 'meas', 'comp']) {
+        click(`[data-md="${m}"]`);
+        const c = q('#cond');
+        if (getComputedStyle(c).display === 'none') throw new Error((tel ? 'teléfono ' : 'escritorio ') + m + ': la tira está oculta');
+        const bs = [...c.querySelectorAll('button')];
+        if (bs.length !== 4) throw new Error(m + ': ' + bs.length + ' botones');
+        const h = c.getBoundingClientRect().height;
+        if (tel && Math.abs(h - 42) > 1) throw new Error('en teléfono la tira mide ' + h + ' px y debían ser 42');
+        if (!tel && Math.abs(h - 32) > 1) throw new Error('en escritorio la tira mide ' + h + ' px y debían ser 32');
+        if (!['auto', 'scroll'].includes(getComputedStyle(c).overflowX)) throw new Error('la tira no se desplaza en horizontal');
+        if (bs.some(b => b.getBoundingClientRect().height < (tel ? 40 : 28) - .5)) throw new Error('un botón de la tira baja del mínimo táctil');
+        const txt = c.textContent;
+        for (const k of ['cdBow', 'cdLoad', 'cdPins', 'cdVs']) if (!txt.includes(T3(k))) throw new Error(m + ': falta «' + T3(k) + '»');
+        if (c.getAttribute('aria-label') !== T3('cdAria')) throw new Error('la tira no tiene nombre accesible');
+        const tog = bs.filter(b => b.hasAttribute('aria-pressed')), nav = bs.filter(b => b.textContent.includes('›'));
+        if (!tog.length || !nav.length) throw new Error('hay que distinguir los que conmutan (aria-pressed) y los que navegan (›)');
+        if (tog.some(b => nav.includes(b))) throw new Error('un botón es a la vez de conmutar y de navegar');
+      }
+    }
+  } finally { telOff(); click(`[data-md="${modo}"]`); }
+});
+
+step('tira: «Carga» cambia lo mismo que el interruptor de Pines, se ve activo/inactivo sin depender del color, y sigue al control original y a deshacer', () => {
+  const X = S(), modo = X.mode;
+  try {
+    click('[data-md="model"]'); click('#tabs [data-t="pins"]');
+    if (X.load.on) { check('#panes [data-ld="on"]', false); }
+    const base = estadoHold(), capasBase = capas0();
+    /* camino A: el botón de la tira */
+    const b = cdBtn('cdload');
+    if (b.getAttribute('aria-pressed') !== 'false') throw new Error('apagado debía llevar aria-pressed=false');
+    const apagado = b.textContent;
+    b.click();
+    const A = estadoHold(), Au = sinCapas(A);
+    if (cdBtn('cdload').getAttribute('aria-pressed') !== 'true') throw new Error('encendido debía llevar aria-pressed=true');
+    if (cdBtn('cdload').textContent === apagado) throw new Error('encendido y apagado se ven iguales sin color: ' + apagado);
+    if (!q('#panes [data-ld="on"]').checked) throw new Error('el interruptor de la pestaña no refleja el botón de la tira');
+    /* deshacer devuelve el interruptor y la tira */
+    undoCtrlZ();
+    if (X.load.on || sinCapas(estadoHold()) !== sinCapas(base)) throw new Error('deshacer no devolvió el estado: ' + estadoHold());
+    if (cdBtn('cdload').getAttribute('aria-pressed') !== 'false') throw new Error('la tira no siguió a deshacer');
+    ponCapas(capasBase);
+    /* camino B: el interruptor original, que debe dejar EXACTAMENTE lo mismo */
+    check('#panes [data-ld="on"]', true);
+    if (sinCapas(estadoHold()) !== Au) throw new Error('el control original y la tira no dejan lo mismo:\n' + estadoHold() + '\n' + A);
+    if (cdBtn('cdload').getAttribute('aria-pressed') !== 'true') throw new Error('la tira no refleja el control original');
+    check('#panes [data-ld="on"]', false);
+    if (cdBtn('cdload').getAttribute('aria-pressed') !== 'false') throw new Error('la tira no refleja que se apagó');
+  } finally { if (X.load.on) check('#panes [data-ld="on"]', false); click(`[data-md="${modo}"]`); }
+});
+
+step('tira: «Pines» conmuta el amarre con pines y navega a la pestaña Pines sin ellos', () => {
+  const X = S(), modo = X.mode, pins0 = JSON.stringify(X.pins);
+  try {
+    click('[data-md="meas"]');
+    X.pins = []; X.restraint.on = false; BC().renderAll();
+    if (cdBtn('cdpins')) throw new Error('sin pines el botón no debía conmutar');
+    const nav = cdBtn('cdpinsgo');
+    if (!nav.textContent.includes('›') || nav.hasAttribute('aria-pressed')) throw new Error('sin pines debe ser de navegar');
+    if (!nav.textContent.includes(T3('cdNone'))) throw new Error('debía decir «ninguno»: ' + nav.textContent);
+    nav.click();
+    if (X.mode !== 'model' || X.tab !== 'pins') throw new Error('no llevó a Pines: ' + X.mode + '/' + X.tab);
+    /* con pines: conmuta, y es el mismo camino que la casilla de la pestaña */
+    click('#panes [data-a="seedpin"]');
+    if (!X.pins.length) throw new Error('no hay pines sembrados');
+    if (X.restraint.on) check('#panes [data-rs="on"]', false);
+    const base = estadoHold(), capasBase = capas0();
+    const b = cdBtn('cdpins');
+    if (!b || b.getAttribute('aria-pressed') !== 'false') throw new Error('con pines apagado debía conmutar con aria-pressed=false: ' + (b ? b.outerHTML : 'sin botón ' + document.querySelector('#cond').innerHTML) + ' rs=' + X.restraint.on);
+    if (!b.textContent.includes(T3('cdLoose'))) throw new Error('apagado debía decir «sueltos»: ' + b.textContent);
+    b.click();
+    const A = estadoHold(), Au = sinCapas(A);
+    if (!X.restraint.on) throw new Error('la tira no encendió el amarre');
+    if (!cdBtn('cdpins').textContent.includes(String(X.pins.length))) throw new Error('encendido debía decir cuántos pines: ' + cdBtn('cdpins').textContent);
+    if (!X.layers.pins.on || !X.layers.held.on) throw new Error('encender el amarre debía encender sus dos capas');
+    undoCtrlZ();
+    if (sinCapas(estadoHold()) !== sinCapas(base)) throw new Error('deshacer: ' + estadoHold());
+    if (cdBtn('cdpins').getAttribute('aria-pressed') !== 'false') throw new Error('la tira no siguió a deshacer');
+    ponCapas(capasBase);
+    check('#panes [data-rs="on"]', true);
+    if (sinCapas(estadoHold()) !== Au) throw new Error('el control original y la tira no dejan lo mismo:\n' + estadoHold() + '\n' + A);
+    if (cdBtn('cdpins').getAttribute('aria-pressed') !== 'true') throw new Error('la tira no refleja el control original');
+  } finally {
+    X.restraint.on = false; X.pins = JSON.parse(pins0); BC().renderAll(); BC().rebuildScene();
+    click(`[data-md="${modo}"]`);
+  }
+});
+
+step('tira: «Pandeo» muestra el lote ligado o «no», y lleva a la pestaña Pandeo desde cualquier modo', () => {
+  const X = S(), modo = X.mode, saved = JSON.stringify(X.bow);
+  try {
+    X.bow = BC().E.bowStateDefault(); BC().renderAll();
+    click('[data-md="comp"]');
+    const b = cdBtn('cdbow');
+    if (!b.textContent.includes('›')) throw new Error('debía navegar (›)');
+    if (!b.textContent.includes(T3('cdNo'))) throw new Error('sin lote debía decir «no»: ' + b.textContent);
+    b.click();
+    if (X.mode !== 'model' || X.tab !== 'bow') throw new Error('no llevó a Pandeo: ' + X.mode + '/' + X.tab);
+    click('#panes [data-a="bowadd"]');
+    const nombre = X.bow.profiles[0].name;
+    if (!cdBtn('cdbow').textContent.includes(nombre)) throw new Error('debía decir el lote «' + nombre + '»: ' + cdBtn('cdbow').textContent);
+    /* cambiar de idioma repinta la tira */
+    click('[data-l="en"]');
+    if (!q('#cond').textContent.includes(BC().I18N.en.cdLoad)) throw new Error('la tira no cambió de idioma');
+    click('[data-l="es"]');
+    /* deshacer quita el lote y la tira lo sabe */
+    undoCtrlZ();
+    if (X.bow.profiles.length) throw new Error('deshacer no quitó el lote');
+    if (!cdBtn('cdbow').textContent.includes(T3('cdNo'))) throw new Error('la tira no siguió a deshacer: ' + cdBtn('cdbow').textContent);
+  } finally { X.bow = JSON.parse(saved); BC().renderAll(); BC().rebuildScene(); click(`[data-md="${modo}"]`); }
+});
+
+step('tira: «Midiendo contra» dice «diseño» y no conmuta sin pandeo ligado; con él, conmuta por el mismo camino que data-cmp', () => {
+  const X = S(), modo = X.mode, cmp0 = X.view.cmp;
+  const dsAll = X.datasets.map(d => d.devBow);
+  try {
+    if (!X.datasets.length) simular();
+    for (const d of X.datasets) d.devBow = null;
+    X.view.cmp = 'design'; BC().renderAll();
+    const ro = [...document.querySelectorAll('#cond button')].find(b => b.textContent.includes(T3('cdVs')));
+    if (ro.hasAttribute('aria-pressed') || ro.dataset.a) throw new Error('sin pandeo no debe conmutar');
+    if (ro.getAttribute('aria-disabled') !== 'true') throw new Error('debe marcarse aria-disabled');
+    if (!ro.textContent.includes(T3('cdVsDesign'))) throw new Error('debía decir «diseño»: ' + ro.textContent);
+    if (!ro.title) throw new Error('sin title que explique por qué');
+    ro.click();
+    if (X.view.cmp !== 'design') throw new Error('cambió el estado sin poder');
+    /* con una pieza que trae su devBow: conmuta */
+    X.datasets[0].devBow = X.datasets[0].dev; BC().renderAll();
+    const b = cdBtn('cdvs');
+    if (!b || b.getAttribute('aria-pressed') !== 'false') throw new Error('con pandeo debía conmutar');
+    b.click();
+    if (X.view.cmp !== 'bow') throw new Error('no cambió a diseño + pandeo');
+    if (!cdBtn('cdvs').textContent.includes(T3('cdVsBow'))) throw new Error('debía decir «diseño + pandeo»: ' + cdBtn('cdvs').textContent);
+    if (cdBtn('cdvs').getAttribute('aria-pressed') !== 'true') throw new Error('aria-pressed no sigue');
+    /* el control original (data-cmp, en Medir) deja lo mismo y la tira lo refleja */
+    click('[data-md="meas"]'); q('[data-mm="cloud"]').click();
+    q('[data-cmp="design"]').click();
+    if (X.view.cmp !== 'design' || cdBtn('cdvs').getAttribute('aria-pressed') !== 'false') throw new Error('la tira no refleja el control original');
+    q('[data-cmp="bow"]').click();
+    if (X.view.cmp !== 'bow' || cdBtn('cdvs').getAttribute('aria-pressed') !== 'true') throw new Error('la tira no refleja el control original (bow)');
+  } finally {
+    X.datasets.forEach((d, i) => { d.devBow = dsAll[i]; }); X.view.cmp = cmp0; BC().renderAll(); BC().rebuildScene();
+    click(`[data-md="${modo}"]`);
+  }
+});
+
+step('datos inventados: la simulación está en UN solo sitio (Archivo), con su aviso, y las piezas inventadas se marcan', () => {
+  const X = S(), modo = X.mode;
+  const sitios = () => document.querySelectorAll('[data-a="sim"], [data-pr], [data-a="demo"]').length;
+  try {
+    if (!X.datasets.some(d => d.src === 'sim')) simular();
+    X.datasets.filter(d => d.src === 'sim').forEach(d => { d.visible = true; });
+    /* fuera del cajón Archivo no hay ni un botón ni un deslizador de simulación */
+    for (const d of ['models', 'ref', 'view', 'pieces', 'menu']) {
+      drawer(d);
+      if (sitios()) throw new Error('el cajón ' + d + ' trae controles de datos inventados');
+    }
+    for (const m of ['model', 'meas', 'comp']) {
+      click(`[data-md="${m}"]`);
+      if (S().drawer) q(`[data-dr="${S().drawer}"]`).click();
+      if (m === 'meas') for (const mm of ['cloud', 'angles', 'points']) { q(`[data-mm="${mm}"]`).click(); if (sitios()) throw new Error('Medir › ' + mm + ' trae controles de datos inventados'); }
+      else if (sitios()) throw new Error(m + ' trae controles de datos inventados');
+    }
+    click('[data-md="model"]');
+    for (const t of ['model', 'points', 'section', 'bow', 'fixture', 'pins', 'mach', 'lims']) {
+      click(`#tabs [data-t="${t}"]`);
+      if (sitios()) throw new Error('la pestaña ' + t + ' trae controles de datos inventados');
+    }
+    /* y en Archivo, cada uno una vez, al final y bajo un título */
+    drawer('file');
+    const secs = [...document.querySelectorAll('#lf .grp')];
+    const ult = secs[secs.length - 1];
+    if (!ult.querySelector('[data-a="sim"]') || !ult.querySelector('[data-a="demo"]') || !ult.querySelector('[data-pr]')) throw new Error('la última sección de Archivo no trae demo, deslizadores y simular');
+    if (document.querySelectorAll('[data-a="sim"]').length !== 1 || document.querySelectorAll('[data-a="demo"]').length !== 1) throw new Error('repetidos');
+    if (!ult.querySelector('.eyebrow').textContent.includes(T3('fakeTitle'))) throw new Error('sin el título «Datos inventados (para practicar)»');
+    if (!ult.textContent.includes(T3('fakeNote'))) throw new Error('falta la línea que dice que no son medidas reales');
+    q('[data-dr="file"]').click();
+    /* la marca de INVENTADA, en la lista de piezas, en Medir y en el reporte */
+    drawer('pieces');
+    const sim = X.datasets.find(d => d.src === 'sim');
+    const tarj = q(`#lf [data-dv="${sim.id}"]`).closest('.ds').querySelector('.srcbadge');
+    if (!tarj.classList.contains('sim') || tarj.textContent.trim() !== T3('srcSim')) throw new Error('la lista de piezas no dice «' + T3('srcSim') + '»: ' + tarj.textContent);
+    q('[data-dr="pieces"]').click();
+    click('[data-md="meas"]'); q('[data-mm="cloud"]').click(); X.dsActive = sim.id; BC().renderAll();
+    if (!q('#side .srcbadge.sim')) throw new Error('Medir no marca la pieza inventada');
+    const rep = BC().reportHtml();
+    if (!rep.includes('class="inv"')) throw new Error('el reporte no avisa de las piezas inventadas');
+    const vis = X.datasets.map(d => d.visible); X.datasets.forEach(d => { if (d.src === 'sim' || d.src === 'verify') d.visible = false; });
+    if (BC().reportHtml().includes('class="inv"')) throw new Error('el reporte avisa de piezas inventadas que no se ven');
+    X.datasets.forEach((d, i) => { d.visible = vis[i]; });
+  } finally { if (S().drawer) q(`[data-dr="${S().drawer}"]`).click(); click(`[data-md="${modo}"]`); }
+});
+
+step('Por ángulos y Por puntos se reparten en tres bloques numerados, con todos sus controles', () => {
+  const modo = S().mode;
+  try {
+    click('[data-md="meas"]'); q('[data-mm="angles"]').click();
+    const bl = [...document.querySelectorAll('#side .angblk')];
+    if (bl.map(b => b.dataset.blk).join(',') !== 'ang1,ang2,ang3') throw new Error('bloques: ' + bl.map(b => b.dataset.blk).join(','));
+    const tit = bl.map(b => (b.firstElementChild.querySelector('.eyt') || b.firstElementChild).textContent.trim());
+    if (tit.join('|') !== ['1 · ' + T3('angB1'), '2 · ' + T3('angB2'), '3 · ' + T3('angB3')].join('|')) throw new Error('títulos: ' + tit.join('|'));
+    const dentro = (i, sel, que) => { if (!bl[i].querySelector(sel)) throw new Error('el bloque ' + (i + 1) + ' no trae ' + que + ' (' + sel + ')'); };
+    dentro(0, '#angbrd', 'el tablero de referencia'); dentro(0, '#angname', 'el nombre'); dentro(0, '[data-a="anginmode"]', 'el modo de entrada');
+    dentro(0, 'table.angtab', 'la tabla'); dentro(0, '[data-a="angnom"]', 'copiar nominal');
+    dentro(1, '.stats', 'las estadísticas'); dentro(1, 'svg.angchart', 'la gráfica'); dentro(1, '[data-a="angbow"]', '«¿lo explica el pandeo?»');
+    dentro(2, '[data-a="angout"]', 'el interruptor pieza/tablero'); dentro(2, '[data-a="report"]', 'Reporte');
+    if (!bl[2].textContent.includes(T3('angMachTitle').split('{b}')[0].trim())) throw new Error('el bloque 3 no trae «Δ para máquina»');
+    /* ninguno de los controles de otro bloque se coló */
+    for (const [i, sel] of [[1, 'table.angtab'], [2, 'table.angtab'], [0, '.stats'], [0, '[data-a="angout"]'], [1, '[data-a="angout"]']]) {
+      if (bl[i].querySelector(sel)) throw new Error('el bloque ' + (i + 1) + ' trae ' + sel + ', que es de otro bloque');
+    }
+    /* la nota del resultado de una acción vive en el bloque 3 */
+    BC().angUI.note = 'nota de prueba'; BC().renderAll();
+    const bl2 = [...document.querySelectorAll('#side .angblk')];
+    if (!bl2[2].querySelector('[role="status"]') || !bl2[2].querySelector('[role="status"]').textContent.trim()) throw new Error('la nota de resultado no está en el bloque 3');
+    if (bl2[0].querySelector('[role="status"]') || bl2[1].querySelector('[role="status"]')) throw new Error('la nota de resultado está fuera del bloque 3');
+    BC().angUI.note = '';
+    /* Por puntos: los mismos tres títulos, sin forzar */
+    q('[data-mm="points"]').click();
+    const bp = [...document.querySelectorAll('#side .angblk')];
+    if (bp.map(b => b.dataset.blk).join(',') !== 'pt1,pt2,pt3') throw new Error('Por puntos: ' + bp.map(b => b.dataset.blk).join(','));
+    if (!bp[0].querySelector('table.pttab') || !bp[1].querySelector('.stats') || !bp[2].querySelector('[data-a="ptapply"]')) throw new Error('Por puntos: contenido mal repartido');
+  } finally { q('[data-mm="cloud"]').click(); click(`[data-md="${modo}"]`); }
+});
+
+step('ayuda «?»: botón accesible que despliega el texto, recuerda si está abierto y vuelve a cerrarse', () => {
+  const modo = S().mode;
+  try {
+    click('[data-md="meas"]'); q('[data-mm="angles"]').click();
+    const hb = () => q('#side .angblk [data-help="anghelp"]');
+    const b0 = hb();
+    if (b0.tagName !== 'BUTTON' || b0.type !== 'button') throw new Error('«?» no es un <button type=button>');
+    if (!b0.getAttribute('aria-label')) throw new Error('«?» sin nombre accesible');
+    if (b0.getAttribute('aria-expanded') !== 'false') throw new Error('arranca abierto');
+    const txt = () => document.getElementById(hb().getAttribute('aria-controls'));
+    if (!txt() || !txt().hidden) throw new Error('el texto debía estar oculto');
+    b0.focus(); if (document.activeElement !== b0) throw new Error('«?» no recibe foco (teclado)');
+    b0.click();
+    if (hb().getAttribute('aria-expanded') !== 'true' || txt().hidden) throw new Error('no se desplegó');
+    if (document.activeElement !== b0) throw new Error('desplegar le quitó el foco al botón');
+    /* repintar el panel (el panel se reconstruye entero) no lo cierra */
+    BC().renderAll();
+    if (hb().getAttribute('aria-expanded') !== 'true' || txt().hidden) throw new Error('no recordó que estaba abierto');
+    /* ni cambiar de modo y volver */
+    click('[data-md="model"]'); click('[data-md="meas"]');
+    if (hb().getAttribute('aria-expanded') !== 'true') throw new Error('no recordó tras cambiar de modo');
+    hb().click();
+    if (hb().getAttribute('aria-expanded') !== 'false' || !txt().hidden) throw new Error('no volvió a cerrarse');
+    /* los avisos NO se esconden detrás de «?»: un v-warn nunca está en una ayuda */
+    for (const w of document.querySelectorAll('.helptext')) {
+      if (w.querySelector('.v-warn,.v-bad') || w.classList.contains('v-warn') || w.classList.contains('v-bad')) throw new Error('un aviso quedó escondido detrás de «?»');
+    }
+  } finally { q('[data-mm="cloud"]').click(); click(`[data-md="${modo}"]`); }
+});
+
+step('la cinta de dobleces se usa con teclado: foco, nombre, ←/→, Inicio/Fin y anuncio, sin chocar con los atajos', () => {
+  const X = S(), modo = X.mode, sel0 = X.sel;
+  try {
+    click('[data-md="model"]');
+    const cv = q('#rbc'), n = X.model.bends.length;
+    if (cv.tabIndex !== 0) throw new Error('la cinta no es enfocable');
+    if (!cv.getAttribute('aria-label')) throw new Error('la cinta no tiene nombre accesible');
+    const desc = document.getElementById(cv.getAttribute('aria-describedby'));
+    if (!desc || !desc.textContent.trim()) throw new Error('la cinta no tiene descripción de teclado');
+    cv.focus(); if (document.activeElement !== cv) throw new Error('no recibió el foco');
+    const tecla = (k, o) => { const e = new KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true, cancelable: true }, o || {})); cv.dispatchEvent(e); return e; };
+    let llegoAlBody = 0;
+    const esp = () => { llegoAlBody++; };
+    document.body.addEventListener('keydown', esp);
+    try {
+      tecla('Home'); if (X.sel !== 0) throw new Error('Inicio: sel = ' + X.sel);
+      tecla('ArrowRight'); if (X.sel !== 1) throw new Error('→: sel = ' + X.sel);
+      tecla('ArrowRight'); if (X.sel !== 2) throw new Error('→ otra vez: sel = ' + X.sel);
+      tecla('ArrowLeft'); if (X.sel !== 1) throw new Error('←: sel = ' + X.sel);
+      tecla('End'); if (X.sel !== n - 1) throw new Error('Fin: sel = ' + X.sel);
+      tecla('ArrowRight'); if (X.sel !== n - 1) throw new Error('→ en el último debía quedarse');
+      tecla('Home'); tecla('ArrowLeft'); if (X.sel !== 0) throw new Error('← en el primero debía quedarse');
+      if (llegoAlBody) throw new Error('las teclas de la cinta subieron hasta los atajos globales: ' + llegoAlBody);
+      const e = tecla('a'); if (e.defaultPrevented) throw new Error('una tecla ajena se tragó');
+      if (document.activeElement !== cv) throw new Error('el foco se salió de la cinta al elegir doblez');
+    } finally { document.body.removeEventListener('keydown', esp); }
+    tecla('End');
+    const ann = q('#rbann');
+    if (ann.getAttribute('aria-live') !== 'polite') throw new Error('sin región aria-live');
+    if (!new RegExp('\\b' + n + '\\b.*\\b' + n + '\\b').test(ann.textContent)) throw new Error('el anuncio no dice qué doblez: «' + ann.textContent + '»');
+    if (getComputedStyle(cv).outlineStyle === 'none' && !document.querySelector('#rbc:focus-visible')) { /* el foco visible lo da :focus-visible */ }
+    /* Ctrl+Z dentro de la cinta sigue llegando a su atajo */
+    const ez = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }); cv.dispatchEvent(ez);
+    if (!ez.defaultPrevented) throw new Error('Ctrl+Z ya no llega al atajo global');
+  } finally { X.sel = sel0; BC().renderAll(); click(`[data-md="${modo}"]`); }
+});
+
+step('objetivos táctiles: nada por debajo de 28 px en escritorio ni de 40 en teléfono (botones, casillas, muestras de color)', () => {
+  const modo = S().mode;
+  const bajos = min => {
+    const out = [];
+    for (const el of document.querySelectorAll('button, input[type=checkbox], input[type=radio], input[type=color], summary, [role=switch]')) {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden' || el.closest('[hidden], #signk')) continue;
+      /* ÚNICA EXCEPCIÓN a los 40 px del teléfono: dentro de una fila de tabla la zona puede medir lo que la
+         fila (34 px en teléfono; 28 en escritorio) con tal de que el ANCHO siga en el mínimo (40 / 28). */
+      const enFila = !!el.closest('td, th');
+      /* y la segunda fila de pestañas del teléfono (los dos subgrupos): 36 px de alto, a todo lo ancho */
+      const alto = enFila ? (min >= 40 ? 34 : 28) : (el.closest('.subtabs') && min >= 40 ? 36 : min);
+      if (r.width < min - .5 || r.height < alto - .5) out.push((el.tagName.toLowerCase() + (el.dataset ? '[' + Object.keys(el.dataset).map(k => 'data-' + k).join(' ') + ']' : '')) + ' ' + Math.round(r.width) + '×' + Math.round(r.height));
+    }
+    return out;
+  };
+  const pasadas = [];
+  try {
+    for (const tel of [false, true]) {
+      if (tel) telOn(); else telOff();
+      const min = tel ? 40 : 28;
+      for (const t of ['model', 'section', 'fixture', 'pins', 'mach']) {
+        click('[data-md="model"]'); click(`#tabs [data-t="${t}"]`);
+        pasadas.push(...bajos(min).map(x => (tel ? 'tel ' : 'esc ') + t + ': ' + x));
+      }
+      click('[data-md="meas"]');
+      for (const mm of ['cloud', 'angles', 'points']) { q(`[data-mm="${mm}"]`).click(); pasadas.push(...bajos(min).map(x => (tel ? 'tel ' : 'esc ') + 'medir ' + mm + ': ' + x)); }
+      q('[data-mm="cloud"]').click();
+      click('[data-md="comp"]'); pasadas.push(...bajos(min).map(x => (tel ? 'tel ' : 'esc ') + 'comp: ' + x));
+      click('[data-md="model"]');
+      for (const d of ['file', 'models', 'ref', 'view', 'pieces', 'menu']) {
+        drawer(d);
+        document.querySelectorAll('#lf details.fold').forEach(f => { f.open = true; });
+        pasadas.push(...bajos(min).map(x => (tel ? 'tel ' : 'esc ') + 'cajón ' + d + ': ' + x));
+      }
+      if (S().drawer) q(`[data-dr="${S().drawer}"]`).click();
+    }
+    /* las filas de la lista de reportes (no son <button>) también son pulsables */
+    if (pasadas.length) throw new Error(pasadas.length + ' bajo el mínimo: ' + [...new Set(pasadas)].slice(0, 8).join(' · '));
+  } finally { telOff(); document.querySelectorAll('#lf details.fold').forEach(f => { f.open = false; }); if (S().drawer) q(`[data-dr="${S().drawer}"]`).click(); click(`[data-md="${modo}"]`); }
+});
+
+
+/* ===========================================================================
+   FASE 3, ajuste visual (plan 2026-12-22)
+   =========================================================================== */
+step('teléfono: las tablas de Modelar y Compensar siguen enseñando filas (altura ≤39 px, la tira se la quita al 3D) ', () => {
+  const modo = S().mode, app = q('#app');
+  const antes = app.getAttribute('style');
+  try {
+    telOn();
+    /* la altura y el ancho de un teléfono de 360×740 (el banco corre en una ventana mayor) */
+    document.documentElement.style.setProperty('--appH', '740px'); app.style.width = '360px';
+    const visibles = (host, tabla) => {
+      host.scrollTop = 0; tabla.scrollIntoView({ block: 'start' });
+      const hb = host.getBoundingClientRect(), th = tabla.querySelector('thead');
+      let top = hb.top;
+      const tabs = q('#tabs'); if (tabs && getComputedStyle(tabs).display !== 'none') top = Math.max(top, tabs.getBoundingClientRect().bottom);
+      if (th) top = Math.max(top, th.getBoundingClientRect().bottom);
+      const rows = [...tabla.querySelectorAll('tbody tr')];
+      return { n: rows.filter(r => { const b = r.getBoundingClientRect(); return b.top >= top - 1 && b.bottom <= hb.bottom + 1; }).length,
+        h: Math.max(...rows.map(r => r.getBoundingClientRect().height)) };
+    };
+    const grande = host => [...host.querySelectorAll('table')].find(x => x.querySelectorAll('tbody tr').length > 3);
+    click('[data-md="model"]'); click('#tabs [data-t="model"]');
+    /* la tira le cuesta al 3D, no al panel: 3D + tira = la fracción de siempre */
+    const hd = q('#hd').getBoundingClientRect(), ct = q('#ct').getBoundingClientRect(), cd = q('#cond').getBoundingClientRect();
+    if (Math.abs((ct.bottom - hd.bottom) - 740 * 0.4) > 1.5) throw new Error('el 3D + la tira no suman el 40 %: ' + Math.round(ct.bottom - hd.bottom));
+    if (cd.height < 40) throw new Error('la tira del teléfono bajó de 40 px: ' + cd.height);
+    let r = visibles(q('#bt'), grande(q('#bt')));
+    if (r.n < 7) throw new Error('Modelar, tabla: ' + r.n + ' filas visibles (≥7)');
+    if (r.h > 39.5) throw new Error('Modelar, tabla: fila de ' + r.h + ' px (≤39)');
+    click('#tabs [data-t="points"]');
+    const tp = q('#bt table'); if (tp) { const hh = Math.max(...[...tp.querySelectorAll('tbody tr')].map(x => x.getBoundingClientRect().height)); if (hh > 39.5) throw new Error('Coordenadas: fila de ' + hh + ' px (≤39)'); }
+    click('[data-md="comp"]');
+    r = visibles(q('#bt'), grande(q('#bt')));
+    if (r.n < 8) throw new Error('Compensar: ' + r.n + ' filas visibles (≥8)');
+    if (r.h > 39.5) throw new Error('Compensar: fila de ' + r.h + ' px (≤39)');
+  } finally { app.style.width = ''; document.documentElement.style.removeProperty('--appH'); if (antes === null) app.removeAttribute('style'); else app.setAttribute('style', antes); telOff(); click(`[data-md="${modo}"]`); }
+});
+
+step('«?»: cerrado no gasta línea propia; comparte línea con su título (o con la fila que explica) y el texto va justo debajo', () => {
+  const modo = S().mode, malos = [];
+  const mira = nombre => {
+    if (document.querySelector('.helpwrap')) malos.push(nombre + ': quedan «?» con fila propia (.helpwrap)');
+    for (const b of document.querySelectorAll('.helpbtn')) {
+      if (b.closest('[hidden]')) continue;
+      const rb = b.getBoundingClientRect(); if (!rb.width) continue;
+      { const t = document.elementFromPoint(rb.left + rb.width / 2, rb.top + rb.height / 2); if (!t || !b.contains(t)) continue; } /* tapado por un cajón: no se ve ni se pulsa */
+      const casa = b.closest('.eyebrow.hh, .lh, .row');
+      if (!casa) { malos.push(nombre + ': «?» suelto ' + b.dataset.help); continue; }
+      const rc = casa.getBoundingClientRect(), cy = rb.top + rb.height / 2;
+      if (cy < rc.top - .5 || cy > rc.bottom + .5) malos.push(nombre + ': «?» fuera de su línea ' + b.dataset.help);
+      /* título y línea: ocupan una sola fila (el título no crece más que la zona táctil) */
+      if (casa.matches('.eyebrow.hh') && rc.height > rb.height + 1) malos.push(nombre + ': título más alto que el «?» ' + b.dataset.help + ' ' + Math.round(rc.height));
+      const box = document.getElementById(b.getAttribute('aria-controls'));
+      if (!box) { malos.push(nombre + ': sin texto ' + b.dataset.help); continue; }
+      if (casa.matches('.eyebrow.hh, .lh') && casa.nextElementSibling !== box) malos.push(nombre + ': el texto no va justo debajo ' + b.dataset.help);
+      const otros = [...document.querySelectorAll('button, input, select, textarea, summary, [role=switch]')].filter(o => o !== b && !o.closest('[hidden]'));
+      for (const o of otros) {
+        const ro = o.getBoundingClientRect(); if (!ro.width || !ro.height) continue;
+        { const t2 = document.elementFromPoint(ro.left + ro.width / 2, ro.top + ro.height / 2); if (!t2 || !o.contains(t2)) continue; }
+        if (ro.left < rb.right - 1 && ro.right > rb.left + 1 && ro.top < rb.bottom - 1 && ro.bottom > rb.top + 1) { malos.push(nombre + ': la zona de «?» ' + b.dataset.help + ' se solapa con ' + o.tagName.toLowerCase() + '[' + o.className + ' ' + Object.keys(o.dataset).join(',') + ']'); break; }
+      }
+    }
+  };
+  try {
+    for (const tel of [false, true]) {
+      if (tel) telOn(); else telOff();
+      const n = tel ? 'tel ' : 'esc ';
+      click('[data-md="model"]');
+      for (const t of ['model', 'points', 'section', 'bow', 'fixture', 'pins', 'mach', 'lims']) { click(`#tabs [data-t="${t}"]`); mira(n + t); }
+      click('[data-md="meas"]');
+      for (const mm of ['cloud', 'angles', 'points']) { q(`[data-mm="${mm}"]`).click(); mira(n + 'medir ' + mm); }
+      q('[data-mm="cloud"]').click(); click('[data-md="model"]');
+      for (const d of ['file', 'models', 'ref', 'view', 'pieces']) { drawer(d); document.querySelectorAll('#lf details.fold').forEach(f => { f.open = true; }); mira(n + 'cajón ' + d); }
+      if (S().drawer) q(`[data-dr="${S().drawer}"]`).click();
+    }
+    if (malos.length) throw new Error(malos.length + ' fallos: ' + [...new Set(malos)].slice(0, 6).join(' · '));
+  } finally { telOff(); document.querySelectorAll('#lf details.fold').forEach(f => { f.open = false; }); if (S().drawer) q(`[data-dr="${S().drawer}"]`).click(); click(`[data-md="${modo}"]`); }
+});
+
+step('texto + número en un botón: siempre hay un espacio visible («Deshacer 1», no «Deshacer1»)', () => {
+  const modo = S().mode, malos = [];
+  const revisa = nombre => {
+    for (const el of document.querySelectorAll('button, .chip, .btn, label, summary')) {
+      const r0 = el.getBoundingClientRect(); if (!r0.width || el.closest('[hidden]')) continue;
+      for (const hijo of el.children) {
+        const prev = hijo.previousSibling;
+        if (!prev || prev.nodeType !== 3 || !prev.textContent.trim()) continue;
+        const rg = document.createRange(); const tx = prev.textContent, k = tx.replace(/\s+$/, '').length;
+        rg.setStart(prev, Math.max(0, k - 1)); rg.setEnd(prev, k);
+        const rt = rg.getBoundingClientRect(), rh = hijo.getBoundingClientRect();
+        if (!rt.width || !rh.width) continue;
+        if (Math.abs((rt.top + rt.bottom) / 2 - (rh.top + rh.bottom) / 2) > rt.height) continue; /* en otra línea: no se pega */
+        if (rh.left - rt.right < 2) malos.push(nombre + ': «' + el.textContent.replace(/\s+/g, ' ').trim().slice(0, 40) + '»');
+      }
+    }
+  };
+  try {
+    for (const tel of [false, true]) {
+      if (tel) telOn(); else telOff();
+      const n = tel ? 'tel ' : 'esc ';
+      click('[data-md="model"]');
+      for (const d of ['file', 'models', 'ref', 'view', 'pieces']) { drawer(d); document.querySelectorAll('#lf details.fold').forEach(f => { f.open = true; }); revisa(n + 'cajón ' + d); }
+      if (S().drawer) q(`[data-dr="${S().drawer}"]`).click();
+      for (const t of ['model', 'points', 'pins', 'fixture']) { click(`#tabs [data-t="${t}"]`); revisa(n + t); }
+      click('[data-md="meas"]'); revisa(n + 'medir'); click('[data-md="comp"]'); revisa(n + 'comp');
+    }
+    /* y el caso concreto que se vio roto */
+    telOff(); click('[data-md="model"]'); drawer('file');
+    const u = q('#lf [data-a="undo"]'), b = u.querySelector('b'), rg = document.createRange(); { const tx = u.firstChild.textContent, k = tx.replace(/\s+$/, '').length; rg.setStart(u.firstChild, k - 1); rg.setEnd(u.firstChild, k); }
+    if (b.getBoundingClientRect().left - rg.getBoundingClientRect().right < 2) throw new Error('«Deshacer» pegado a su número');
+    if (malos.length) throw new Error(malos.length + ' pegados: ' + [...new Set(malos)].slice(0, 6).join(' · '));
+  } finally { telOff(); document.querySelectorAll('#lf details.fold').forEach(f => { f.open = false; }); if (S().drawer) q(`[data-dr="${S().drawer}"]`).click(); click(`[data-md="${modo}"]`); }
+});
+
+
+step('las tablas de Modelar enseñan las cifras enteras: 888.888 cabe en Recta y -888.888 en Coordenadas', () => {
+  const modo = S().mode, malos = [];
+  const ctx = document.createElement('canvas').getContext('2d');
+  try {
+    for (const tel of [false, true]) {
+      if (tel) telOn(); else telOff();
+      click('[data-md="model"]');
+      for (const [t, sel, cifra] of [['model', 'input[data-st]', '888.888'], ['points', 'input[data-p]', '-888.888']]) {
+        click(`#tabs [data-t="${t}"]`);
+        const campos = [...document.querySelectorAll('#bt ' + sel)];
+        if (!campos.length) throw new Error('no hay campos en ' + t);
+        for (const i of campos) {
+          const cs = getComputedStyle(i); ctx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+          const hueco = i.offsetWidth - ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((a, k) => a + parseFloat(cs[k]), 0);
+          if (ctx.measureText(cifra).width > hueco + .5) { malos.push((tel ? 'tel ' : 'esc ') + t + ': ' + hueco.toFixed(0) + ' px'); break; }
+        }
+      }
+    }
+    if (malos.length) throw new Error('cifras cortadas: ' + malos.join(' · '));
+  } finally { telOff(); click(`[data-md="${modo}"]`); }
+});
+
 
 return log.join('\n');

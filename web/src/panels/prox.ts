@@ -13,7 +13,7 @@ import { ST } from '../state.ts';
 import { proxUI, proxResult } from '../proxstate.ts';
 import { PROX_AXES } from '../engine/proximity.ts';
 import { SHOP_ORDER } from '../i18n/axes.ts';
-import { fx, esc } from './fmt.ts';
+import { fx, esc, eyebrowH } from './fmt.ts';
 import type { I18nKey } from './fmt.ts';
 
 const AX_KEY: Record<string, I18nKey> = {
@@ -64,7 +64,7 @@ export function proxPane(): string {
         ${s.nPaired < s.n ? `<div class="hintline">${T('prxUnpaired')}</div>` : ''}`;
     }
   }
-  return `<div class="grp"><div class="eyebrow">${T('prxTitle')}</div><div class="body">
+  return `<div class="grp">${eyebrowH('prxhint', T('prxTitle'), T('prxHint'))}<div class="body">
     <label class="layer"><input type="checkbox" data-prxon ${proxUI.on ? 'checked' : ''}>
       <span class="nm">${T('prxOn')}</span></label>
     <div class="fgrid" style="grid-template-columns:1fr 1.4fr">
@@ -73,6 +73,5 @@ export function proxPane(): string {
       <label>${T('prxAxis')}</label><select data-prxx>${axes}</select>
     </div>
     ${body}
-    <div class="hintline">${T('prxHint')}</div>
   </div></div>`;
 }

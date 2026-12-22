@@ -7,6 +7,7 @@ import { T } from '../i18n.ts';
 import { ST, activeDataset, activeShift, heldResult, heldOn, devOf } from '../state.ts';
 import { anchorLabel, datumLabel } from '../pivotlabel.ts';
 import { $, fx, cls, esc } from './fmt.ts';
+import { renderConditions } from './conditions.ts';
 
 /* ---------------------------------------------------------------- versión --
    El sello lo escribe build.mjs en <script id="ver">. Se lee UNA vez: no
@@ -74,4 +75,5 @@ export function renderStatus(): void {
    ${held()}
    <div class="c">${D ? `<span class="chip ${devOf(D)!.out ? 'bad' : 'ok'}">${devOf(D)!.out ? T('bad') : T('ok')}</span>` : ''}</div>
    <div class="c ver${BUILD.sucio ? ' v-bad' : ''}" title="${esc(T('stVerTip') + (BUILD.fecha ? ' — ' + BUILD.fecha : ''))}">${T('stVer')} <b>${esc(buildTag())}</b></div>`;
+  renderConditions();
 }

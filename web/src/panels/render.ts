@@ -4,12 +4,11 @@
    cuatro renders de golpe.
    ========================================================================= */
 import { ST } from '../state.ts';
-import { $, TABS_OF } from './fmt.ts';
+import { $, normTab } from './fmt.ts';
 import { saveFocus, restoreFocus, commitFocusIn } from './focus.ts';
 import { paneModel } from './model.ts';
 import { paneSection } from './section.ts';
 import { panePoints } from './points.ts';
-import { panePtStyle } from './ptstyle.ts';
 import { paneBow, bowAfterRender } from './bow.ts';
 import { paneFixture } from './fixture.ts';
 import { paneLims } from './lims.ts';
@@ -19,6 +18,7 @@ import { paneMeas } from './meas.ts';
 import { paneComp } from './comp.ts';
 import { renderLeft } from './left.ts';
 import { renderStatus } from './status.ts';
+import { renderConditions } from './conditions.ts';
 
 /* ====================================== lateral derecho: la desviación ==== */
 /* No es una pestaña: es lo que hay que tener delante mientras se edita la
@@ -41,6 +41,8 @@ export function renderSide(): void {
 
 /* ================================= bloque de abajo: la tabla a todo ancho = */
 export function renderRight(): void {
+  /* la tira de condiciones lee pines, carga y pandeo: se repinta con lo que los cambie */
+  renderConditions();
   /* Medir no tiene bloque de abajo: lo suyo vive en el lateral. */
   if (ST.mode === 'meas') return;
   const host = $('#panes'), keep = host ? host.scrollTop : 0;
@@ -73,12 +75,11 @@ export function renderRight(): void {
   const M = ST.model;
   /* la sub-pestaña tiene que existir DENTRO del modo: un archivo guardado en
      'meas', o en 'comp' mientras se modela, cae en la primera del modo */
-  const tabs = TABS_OF[ST.mode];
-  if (!tabs.includes(ST.tab)) ST.tab = tabs[0];
-  const pane = { model: paneModel, section: paneSection, ptstyle: panePtStyle, bow: paneBow, points: panePoints,
+  normTab();
+  const pane = { model: paneModel, section: paneSection, bow: paneBow, points: panePoints,
                  fixture: paneFixture, pins: panePins, lims: paneLims,
                  mach: paneMach, comp: paneComp
-               }[ST.tab as 'model' | 'section' | 'ptstyle' | 'bow' | 'points' | 'fixture' | 'pins'
+               }[ST.tab as 'model' | 'section' | 'bow' | 'points' | 'fixture' | 'pins'
                  | 'lims' | 'mach' | 'comp'];
   $('#panes')!.innerHTML = pane(M!);
   if (ST.tab === 'bow') bowAfterRender();

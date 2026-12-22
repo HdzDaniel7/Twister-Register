@@ -8,7 +8,7 @@ import { T } from '../i18n.ts';
 import type { DeltaKey, Model } from '../types.ts';
 import { coinBtn, isCoin } from '../pivotlabel.ts';
 import { ST, V } from '../state.ts';
-import { fx, esc, nfield, oriTag } from './fmt.ts';
+import { fx, esc, nfield, oriTag, eyebrowH } from './fmt.ts';
 
 /** Lo que impide fabricar la pieza, dicho con palabras y con los dobleces
  *  nombrados. Cadena vacía si no hay nada que decir, que es el caso normal.
@@ -165,7 +165,7 @@ export function paneModel(M: Model): string {
       <label>${T('tolF')} (mm)</label>${nfield('.05', 'data-t="feed"', M.tol.feed)}
       <label>${T('tolP')} (mm)</label>${nfield('.05', 'data-t="point"', M.tol.point)}</div></div>
   </div></div>
-  <div class="grp"><div class="eyebrow">${T('bends')}<span class="n">${M.bends.length}</span></div><div class="body">
+  <div class="grp">${eyebrowH('modelnotes', `${T('bends')}<span class="n">${M.bends.length}</span>`, [T('lenNote'), T('kbdNote'), T('note'), T('twnote')].join('<br>'))}<div class="body">
     <div id="fabnote">${fab}</div>
     <div class="tw"><table class="lra"><thead><tr>
       <th scope="col">${coinBtn(0, M.bends.length + 2)}${T('nBend')}</th><th scope="col">${T('ori')}</th>
@@ -197,9 +197,5 @@ export function paneModel(M: Model): string {
       <span class="grow"></span>
       <button class="btn sm" data-a="bake">${T('bake')}</button>
       <button class="btn sm" data-a="zerod">${T('zeroD')}</button></div>
-    <div class="hintline">${T('lenNote')}</div>
-    <div class="hintline">${T('kbdNote')}</div>
-    <div class="hintline">${T('note')}</div>
-    <div class="hintline">${T('twnote')}</div>
   </div></div></div>`;
 }

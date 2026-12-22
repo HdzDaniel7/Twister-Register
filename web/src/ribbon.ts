@@ -19,6 +19,9 @@ import { $ } from './dom.ts';
 type RibbonCanvas = HTMLCanvasElement & {
   _pos?: number[];
   _X?: (s: number) => number;
+  /** la desviación de cada doblez tal como se pintó (null = sin medir): es lo
+   *  que se anuncia al elegir uno con el teclado */
+  _dev?: (number | null)[];
 };
 
 
@@ -130,14 +133,50 @@ export function drawRibbon(): void {
         : null);
   drawColumns(g, C, F, pos, dev, E.orientations(M));
 
-  cv._pos = pos; cv._X = F.X;
+  cv._pos = pos; cv._X = F.X; cv._dev = dev;
   const title = $('#rbtitle');
   if (title) title.textContent = refB ? T('vsRef') : T('ribbon');
+  /* nombre accesible y la ayuda de teclado: se reescriben aquí porque es lo que
+     corre al cambiar de idioma */
+  cv.setAttribute('aria-label', T('ribbon'));
+  const hint = $('#rbhint');
+  if (hint) hint.textContent = T('ribLabel');
+}
+
+/** Dice en voz alta (región `aria-live`) qué doblez quedó elegido. */
+function announce(cv: RibbonCanvas, i: number): void {
+  const live = $('#rbann');
+  if (!live) return;
+  const n = cv._pos ? cv._pos.length : 0;
+  const d = cv._dev ? cv._dev[i] : null;
+  live.textContent = (d === null || d === undefined || !isFinite(d)
+    ? T('ribAnnNo') : T('ribAnn').replace('{d}', fx(d, 2)))
+    .replace('{b}', String(i + 1)).replace('{n}', String(n));
 }
 
 export function bindRibbon(): void {
   const cv = $<RibbonCanvas>('#rbc');
   if (!cv) return;
+  /* CON TECLADO. La cinta es un lienzo y un lienzo no es enfocable ni se lee:
+     se le da foco, nombre y una descripción, y las teclas que cambian de
+     doblez. Solo se atienden ←/→/Inicio/Fin y se detienen ahí (stopPropagation)
+     para no cruzarse con los atajos de app/events/keyboard.ts. */
+  cv.tabIndex = 0;
+  cv.setAttribute('role', 'group');
+  cv.setAttribute('aria-describedby', 'rbhint');
+  cv.addEventListener('keydown', (ev: KeyboardEvent) => {
+    const n = cv._pos ? cv._pos.length : 0;
+    if (!n || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    let i = -1;
+    if (ev.key === 'ArrowRight') i = Math.min(n - 1, ST.sel + 1);
+    else if (ev.key === 'ArrowLeft') i = Math.max(0, ST.sel - 1);
+    else if (ev.key === 'Home') i = 0;
+    else if (ev.key === 'End') i = n - 1;
+    else return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (i !== ST.sel) onSelect(i);
+    announce(cv, i);
+  });
   cv.addEventListener('click', (ev: MouseEvent) => {
     if (!cv._pos || !cv._pos.length) return;
     let best = -1, bd = Infinity;
