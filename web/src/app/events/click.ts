@@ -15,6 +15,7 @@ import { refresh, renderAll, selectBend, setMode, openDrawer } from '../render.t
 import { setTheme } from '../theme.ts';
 import { action, setPivot, variantById, varActivate, varDuplicate, varDelete, setSecKind, setKMode, setCmp } from '../actions.ts';
 import { commit } from '../history.ts';
+import { runEdit } from '../busy.ts';
 import { angUI, angleDs } from '../../panels/angles.ts';
 import { ptUI } from '../../ptstate.ts';
 import { bowUI, bowCur } from '../../panels/bow.ts';
@@ -52,7 +53,12 @@ export function bindClick(): void {
      quitar un modelo, aplicar la compensación—, así que se apila DESPUÉS del
      despachador entero y no dentro de una rama. commit() no hace nada si el
      documento no cambió, así que un clic en una pestaña no gasta un paso. */
-  document.body.addEventListener('click', e => { onClick(e); commit(); });
+  document.body.addEventListener('click', e => {
+    /* los dos interruptores de la tira también resuelven: mismo aviso */
+    const a = (e.target as HTMLElement).closest<HTMLElement>('[data-a]')?.dataset.a;
+    if (a === 'cdload' || a === 'cdpins') { runEdit(() => { onClick(e); commit(); }); return; }
+    onClick(e); commit();
+  });
 }
 
 function onClick(e: MouseEvent): void {

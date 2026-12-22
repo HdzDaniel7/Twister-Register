@@ -243,6 +243,25 @@ export function throughBox(samples: PathSample[], sec: Section, box: OBB): numbe
   return peor;
 }
 
+/** La búsqueda por tercios en [0,1]: cuarenta vueltas, quedándose con el lado que
+ *  diga `izq`. Devuelve también los dos puntos de la última comparación, que son
+ *  los que dicen si el mínimo está pegado a una punta (ver `nearestToBox()`). */
+function tercios(izq: (m1: number, m2: number) => boolean): { t: number; m1: number; m2: number } {
+  let lo = 0, hi = 1, m1 = 0, m2 = 1;
+  for (let it = 0; it < 40; it++) {
+    m1 = lo + (hi - lo) / 3; m2 = hi - (hi - lo) / 3;
+    if (izq(m1, m2)) hi = m2; else lo = m1;
+  }
+  return { t: (lo + hi) / 2, m1, m2 };
+}
+/** Lo que un tramo que va de `a` a `b` en un eje queda fuera de [−h, h]; 0 si lo
+ *  pisa o lo cruza. */
+const aparte = (a: number, b: number, h: number): number =>
+  Math.max(0, Math.min(a, b) - h, -h - Math.max(a, b));
+const PUNTA_0 = tercios(() => true), PUNTA_1 = tercios(() => false);
+/** mm: por debajo de esto, una diferencia entre dos medidas es redondeo */
+const SUBE = 1e-11;
+
 /** El punto de la barra que menos hueco deja contra la CARA DE APOYO, y ese
  *  hueco, en mm.
  *
@@ -289,11 +308,24 @@ export function nearestToBox(samples: PathSample[], sec: Section, box: OBB):
   const rSec = sec.kind === 'round'
     ? sec.width / 2
     : Math.sqrt((sec.width / 2) ** 2 + (sec.thickness / 2) ** 2);
+  /* EN ESCALARES, como `closest()` y por lo mismo: es la función que más se
+     llama de todo el programa —por pedestal, por columna del jacobiano y por
+     vuelta del solver, con ochenta evaluaciones por tramo que sobrevive—. Son
+     las MISMAS operaciones en el mismo orden que hacían los vectores de three,
+     así que el hueco sale idéntico bit a bit. `D` solo se rellena cuando hay
+     que preguntarle a la sección en una dirección que no es la normal. */
   const D = new Vector3();
-  const hueco = (q: PathSample): number => {
-    D.copy(q.p).sub(box.c);
-    const a = u.dot(D), b = v.dot(D), c = n.dot(D);
-    if (Math.abs(a) <= box.h[0] && Math.abs(b) <= box.h[1]) {
+  const ux = u.x, uy = u.y, uz = u.z, vx = v.x, vy = v.y, vz = v.z;
+  const nx = n.x, ny = n.y, nz = n.z, cx = box.c.x, cy = box.c.y, cz = box.c.z;
+  const h0 = box.h[0], h1 = box.h[1];
+  /** El hueco de un punto de la barra. `hn` es lo que asoma la sección hacia la
+   *  normal de la cara: depende del marco y no del punto, así que en un tramo
+   *  entero es una sola cuenta. */
+  const hueco = (q: PathSample, px: number, py: number, pz: number, hn: number): number => {
+    let dx = px - cx, dy = py - cy, dz = pz - cz;
+    const a = ux * dx + uy * dy + uz * dz, b = vx * dx + vy * dy + vz * dz;
+    if (Math.abs(a) <= h0 && Math.abs(b) <= h1) {
+      const c = nx * dx + ny * dy + nz * dz;
       /* Y SOLO SI LA SECCIÓN LLEGA. Pasado su propio radio por debajo de la
          cara, la barra ya no está apoyada en la cuna: está debajo de ella, y
          eso es un choque contra el pedestal, no un hueco de apoyo. Sin este
@@ -301,15 +333,23 @@ export function nearestToBox(samples: PathSample[], sec: Section, box: OBB):
          SEIS milímetros por debajo de la cuna a cincuenta de distancia, y el
          apoyo empujaba por algo que no estaba tocando. Quién avisa del choque
          es `clashes()`, que es otra pregunta. */
-      return c < -rSec ? Infinity : c - sectionHalf(q, sec, n);
+      return c < -rSec ? Infinity : c - hn;
     }
-    const ca = Math.max(-box.h[0], Math.min(box.h[0], a));
-    const cb = Math.max(-box.h[1], Math.min(box.h[1], b));
-    D.addScaledVector(u, -ca).addScaledVector(v, -cb);
-    const L = D.length();
-    if (!(L > 1e-12)) return -sectionHalf(q, sec, n);
-    D.divideScalar(L);
+    const ca = -Math.max(-h0, Math.min(h0, a));
+    const cb = -Math.max(-h1, Math.min(h1, b));
+    dx += ux * ca; dy += uy * ca; dz += uz * ca;
+    dx += vx * cb; dy += vy * cb; dz += vz * cb;
+    const L = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (!(L > 1e-12)) return -hn;
+    const inv = 1 / L;
+    D.set(dx * inv, dy * inv, dz * inv);
     return L - sectionHalf(q, sec, D);
+  };
+  /** ¿la sombra del punto cae en la huella, y no más hondo de lo que se mide? */
+  const pisa = (px: number, py: number, pz: number): boolean => {
+    const dx = px - cx, dy = py - cy, dz = pz - cz;
+    return Math.abs(ux * dx + uy * dy + uz * dz) <= h0 && Math.abs(vx * dx + vy * dy + vz * dz) <= h1
+      && nx * dx + ny * dy + nz * dz >= -rSec;
   };
   /* EL EMPATE SE ROMPE HACIA EL CENTRO DE LA CUNA, y hace falta: con la barra
      apoyada a ras sobre una cuna tendida, los SESENTA milímetros de cuna tocan
@@ -326,8 +366,9 @@ export function nearestToBox(samples: PathSample[], sec: Section, box: OBB):
      que sobre media cuna son 3e-11 mm de sesgo en el hueco: el muelle de
      contacto vale 6 N por micra, o sea que eso son 2e-7 N. */
   const EPS_MED = 1e-12;
-  const medida = (q: PathSample): number =>
-    hueco(q) + EPS_MED * Math.abs(u.dot(q.p) - u.dot(box.c));
+  const uc = ux * cx + uy * cy + uz * cz;
+  const sesgo = (px: number, py: number, pz: number): number =>
+    EPS_MED * Math.abs(ux * px + uy * py + uz * pz - uc);
   let bs = samples[0].s, bm = Infinity, bg = Infinity;
   /* UNA PASADA BARATA POR LAS MUESTRAS ANTES DE BUSCAR FINO, y no es una
      optimización de adorno: la poda de abajo descarta un tramo comparándolo
@@ -338,28 +379,67 @@ export function nearestToBox(samples: PathSample[], sec: Section, box: OBB):
      la demo entraban a la búsqueda por terceros, ochenta evaluaciones cada
      uno. Medido: 138 µs por pedestal, o sea 351 ms para resolver seis modelos
      sujetos contra un presupuesto de 250. Con la cota, 7 µs. */
+  const lejos = rBox + rSec;
   for (let i = 0; i < samples.length; i++) {
-    const m = medida(samples[i]);
-    if (m < bm) { bm = m; bg = hueco(samples[i]); bs = samples[i].s; }
+    const q = samples[i], p = q.p;
+    /* Una muestra que está a más de `lejos` del centro de la cuna deja, como
+       poco, lo que le sobra: si eso ya no gana al mejor, no se mide. Más cerca
+       no se poda, porque metida bajo la cara el hueco baja más que esa cota. El
+       1e-6 es para que el redondeo de la cota no decida nada. */
+    const ex = p.x - cx, ey = p.y - cy, ez = p.z - cz;
+    const cota = lejos + 1e-6 + Math.max(0, bm);
+    if (ex * ex + ey * ey + ez * ez > cota * cota) continue;
+    const g = hueco(q, p.x, p.y, p.z, sectionHalf(q, sec, n));
+    const m = g + sesgo(p.x, p.y, p.z);
+    if (m < bm) { bm = m; bg = g; bs = q.s; }
   }
   for (let i = 1; i < samples.length; i++) {
     const a = samples[i - 1], b = samples[i];
+    /* La misma poda contra el rectángulo y no contra su círculo: un tramo que cae
+       entero a un lado de la huella queda, como poco, a lo que le separa en cada
+       eje, menos lo más que asoma la sección. Solo si de verdad cae fuera: dentro
+       el hueco baja de cero y esa cota no vale. */
+    {
+      const dax = a.p.x - cx, day = a.p.y - cy, daz = a.p.z - cz;
+      const dbx = b.p.x - cx, dby = b.p.y - cy, dbz = b.p.z - cz;
+      const fu = aparte(ux * dax + uy * day + uz * daz, ux * dbx + uy * dby + uz * dbz, h0);
+      const fv = aparte(vx * dax + vy * day + vz * daz, vx * dbx + vy * dby + vz * dbz, h1);
+      if (fu > 0 || fv > 0) {
+        const fn = aparte(nx * dax + ny * day + nz * daz, nx * dbx + ny * dby + nz * dbz, 0);
+        const cota = bm + rSec + 1e-6;
+        if (cota < 0 || fu * fu + fv * fv + fn * fn > cota * cota) continue;
+      }
+    }
     closest(a.p, b.p, box.c, box.c);
     if (CL.d - rBox - rSec >= bm) continue;
-    const q: PathSample = { p: new Vector3(), x: a.x, y: a.y, z: a.z, s: a.s };
+    /* el marco de la sección es el de `a` en todo el tramo */
+    const hn = sectionHalf(a, sec, n);
+    const ax = a.p.x, ay = a.p.y, az = a.p.z;
+    const tx = b.p.x - ax, ty = b.p.y - ay, tz = b.p.z - az;
+    let g = 0;
     const at = (t: number): number => {
-      q.p.copy(a.p).lerp(b.p, t);
-      return medida(q);
+      const px = ax + tx * t, py = ay + ty * t, pz = az + tz * t;
+      g = hueco(a, px, py, pz, hn);
+      return g + sesgo(px, py, pz);
     };
-    let lo = 0, hi = 1;
-    for (let it = 0; it < 40; it++) {
-      const m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
-      if (at(m1) <= at(m2)) hi = m2; else lo = m1;
-    }
-    for (const t of [(lo + hi) / 2]) {
-      const m = at(t);
-      if (m < bm) { bm = m; bg = hueco(q); bs = a.s + (b.s - a.s) * t; }
-    }
+    /* EL MÍNIMO EN UNA PUNTA SE RECONOCE SIN BUSCARLO. Con el tramo ENTERO dentro
+       de la huella y sin pasarse de largo, el hueco es lineal: si en la última
+       comparación de la búsqueda ya sube hacia dentro, sube en todas, y la
+       búsqueda habría elegido el mismo lado cuarenta veces hasta acabar en
+       `PUNTA_0` o `PUNTA_1`. Cuatro evaluaciones en vez de ochenta y el mismo
+       punto exacto. Si la diferencia no se distingue del redondeo —barra tendida
+       a ras—, se busca como siempre.
+       SOLO DENTRO. Fuera de la huella parece convexa y no lo es: junto al borde
+       la dirección de contacto pasa de la normal al costado, la sección asoma 20
+       mm en vez de 6 y aparece un mínimo en medio. Probado contra la búsqueda
+       completa el 2026-12-22: 17 huecos mal de 10 500, uno por 6 mm. */
+    const dentro = pisa(ax, ay, az) && pisa(b.p.x, b.p.y, b.p.z);
+    let t: number;
+    if (dentro && at(PUNTA_0.m2) - at(PUNTA_0.m1) > SUBE) t = PUNTA_0.t;
+    else if (dentro && at(PUNTA_1.m1) - at(PUNTA_1.m2) > SUBE) t = PUNTA_1.t;
+    else t = tercios((m1, m2) => at(m1) <= at(m2)).t;
+    const m = at(t);
+    if (m < bm) { bm = m; bg = g; bs = a.s + (b.s - a.s) * t; }
   }
   return { s: bs, gap: bg };
 }

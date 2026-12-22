@@ -260,6 +260,14 @@ export function pedestalFit(samples: PathSample[], sec: Section,
   };
 }
 
+/** Solo el HUECO de `pedestalFit()`, sin lo demás.
+ *
+ *  Es lo único que pregunta el solver de la carga, y lo pregunta miles de veces
+ *  por edición: la huella, el choque, la planta y el rumbo se calculaban en cada
+ *  una y se tiraban. La misma función por debajo, así que el mismo número. */
+export const pedestalGap = (samples: PathSample[], sec: Section, box: OBB): number =>
+  nearestToBox(samples, sec, box).gap;
+
 /** ¿Apoya la barra en este pedestal? UN criterio para toda la pantalla.
  *
  *  Le pasa por encima y la cuna la toca dentro de `tol`, que es la tolerancia de

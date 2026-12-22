@@ -13,6 +13,9 @@ HTMLAnchorElement.prototype.click = function () {
 };
 
 const S = () => window.BARCOMP.ST;
+/* El guion es síncrono: ninguna edición se puede quedar esperando al aviso de
+   «calculando…» porque esta máquina vaya lenta. Su paso lo enciende a mano. */
+window.BARCOMP.BUSY.limit = Infinity;
 function step(name, fn) {
   try { fn(); log.push('ok   ' + name); }
   catch (err) { log.push('FALLA ' + name + ' :: ' + (err && err.message || err)); }
@@ -6948,5 +6951,47 @@ step('las tablas de Modelar enseñan las cifras enteras: 888.888 cabe en Recta y
   } finally { telOff(); click(`[data-md="${modo}"]`); }
 });
 
+
+step('el reporte sale nítido aunque se pida girando: captureViews devuelve la resolución entera', () => {
+  const B = window.BARCOMP, ancho = B.renderer.domElement.width, r = B.renderer.getPixelRatio();
+  try {
+    B.renderer.setPixelRatio(r * .6); B.PACE.low = true;
+    B.captureViews(['iso']);
+    if (B.PACE.low || B.renderer.domElement.width !== ancho) throw new Error('ancho ' + B.renderer.domElement.width + ' en vez de ' + ancho);
+  } finally { B.renderer.setPixelRatio(r); B.PACE.low = false; B.markDirty(); }
+});
+
+step('«Calculando…»: una edición lenta avisa, no se pierde, y cualquier tecla o botón la termina antes', () => {
+  const B = window.BARCOMP, modo = S().mode, on0 = S().load.on, busy = q('#busy');
+  try {
+    click('[data-md="model"]'); click('#tabs [data-t="model"]');
+    if (!S().load.on) q('[data-a="cdload"]').click();
+    const celda = () => q('#bt input[data-st="2"]');
+    const pon = v => { const c = celda(); c.focus(); c.value = v; c.dispatchEvent(new Event('change', { bubbles: true })); };
+    const vale = () => S().variants.find(v => v.id === S().active).base.bends[2];
+    const antes = JSON.stringify(vale());
+    /* rápida: en el acto y sin aviso */
+    B.BUSY.limit = Infinity; pon('81.5');
+    if (JSON.stringify(vale()) === antes) throw new Error('la edición rápida no entró en el acto');
+    if (!busy.hidden) throw new Error('avisa sin hacer falta');
+    /* lenta: primero el aviso, el dato todavía no */
+    B.BUSY.limit = -1; const medio = JSON.stringify(vale()); pon('83.25');
+    if (busy.hidden || !busy.textContent) throw new Error('no avisa de la cuenta lenta');
+    if (JSON.stringify(vale()) !== medio) throw new Error('no esperó a pintar el aviso');
+    /* tocar otra celda no la adelanta; una tecla sí */
+    celda().click();
+    if (busy.hidden) throw new Error('un clic en un campo la adelantó');
+    hotkey('Shift');
+    if (!busy.hidden) throw new Error('el aviso se quedó puesto');
+    if (JSON.stringify(vale()) === medio) throw new Error('la edición se perdió');
+    /* deshacer con una pendiente: deshace ESA, no la anterior */
+    const dos = JSON.stringify(vale()); pon('90'); hotkey('z', { ctrlKey: true });
+    if (JSON.stringify(vale()) !== dos) throw new Error('deshacer se saltó la edición pendiente');
+  } finally {
+    hotkey('Shift'); B.BUSY.limit = Infinity;
+    if (S().load.on !== on0) q('[data-a="cdload"]').click();
+    click(`[data-md="${modo}"]`);
+  }
+});
 
 return log.join('\n');

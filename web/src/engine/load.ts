@@ -53,7 +53,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { solveDense, D2R, clamp } from './math.ts';
 import { buildPath, fk, axisAngles, PATH_SEG } from './kinematics.ts';
-import { pedestalFit, cradleBox, placePath } from './fixture.ts';
+import { pedestalFit, pedestalGap, cradleBox, placePath } from './fixture.ts';
 import { sampleAt } from './path.ts';
 import { lineLoad } from './sag.ts';
 import { sectionI, sectionIBend } from './section.ts';
@@ -840,9 +840,10 @@ function solveContacts(model: Model, pins: Pin[], peds: Pedestal[], sec: Section
      la barra se desplazaba de lado el punto medido ya era otro tramo —se midió
      72 mm de aire en el congelado con la barra 21 mm dentro del pedestal— y la
      pieza lo atravesaba sin que la energía se enterase. */
+  const cunas = peds.map(cradleBox);
   const gapOf = (p: PathSample[], c: Touch): number => (c.pin
     ? gapAt(p, sec, pins[c.k], c.s, c.t, c.local)
-    : pedestalFit(p, sec, peds[c.k])!.gap);
+    : pedestalGap(p, sec, cunas[c.k]));
 
   /* La energía de la carga: −Σ F·(p·d̂). Cada muestra carga con el trozo de
      barra que le toca —medio hasta la anterior y medio hasta la siguiente— y la

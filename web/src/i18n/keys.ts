@@ -130,7 +130,7 @@ export type I18nKey =
   /* comparar contra, condiciones del reporte */
   | 'cmpVs' | 'cmpDesign' | 'cmpBow' | 'cmpTip' | 'cmpNowDesign' | 'cmpNowBow' | 'rcTitle' | 'rcBow' | 'rcBowNone' | 'rcLoad' | 'rcRestraint' | 'rcPinsN' | 'rcYes' | 'rcNo' | 'rcVs' | 'rcVsDesign' | 'rcVsBow' | 'rcPhotos' | 'rcPhotosFree' | 'rcPhotosHeld'
   /* fase 3: menús y entorno */
-  | 'tabTable' | 'tabCoords' | 'tabMat' | 'tabPins' | 'tabsAria' | 'subtabsAria' | 'modesAria' | 'psTitle' | 'helpBtn' | 'cdAria' | 'cdBow' | 'cdBowTip' | 'cdLoad' | 'cdLoadTip' | 'cdYes' | 'cdNo' | 'cdPins' | 'cdPinsOnTip' | 'cdPinsOffTip' | 'cdPinsNoneTip' | 'cdLoose' | 'cdNone' | 'cdVs' | 'cdVsShort' | 'cdVsDesign' | 'cdVsBow' | 'cdVsTip' | 'cdVsNoTip' | 'fakeTitle' | 'fakeNote' | 'angB1' | 'angB2' | 'angB3' | 'ribLabel' | 'ribAnn' | 'ribAnnNo'
+  | 'calcBusy' | 'tabTable' | 'tabCoords' | 'tabMat' | 'tabPins' | 'tabsAria' | 'subtabsAria' | 'modesAria' | 'psTitle' | 'helpBtn' | 'cdAria' | 'cdBow' | 'cdBowTip' | 'cdLoad' | 'cdLoadTip' | 'cdYes' | 'cdNo' | 'cdPins' | 'cdPinsOnTip' | 'cdPinsOffTip' | 'cdPinsNoneTip' | 'cdLoose' | 'cdNone' | 'cdVs' | 'cdVsShort' | 'cdVsDesign' | 'cdVsBow' | 'cdVsTip' | 'cdVsNoTip' | 'fakeTitle' | 'fakeNote' | 'angB1' | 'angB2' | 'angB3' | 'ribLabel' | 'ribAnn' | 'ribAnnNo'
   /* fase 3: menús y entorno */
   | 'cdBowOffTip'
   /* fase 3: menús y entorno */

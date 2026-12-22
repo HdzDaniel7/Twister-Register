@@ -144,7 +144,7 @@ export function initScene(): void {
      que no los tiene; a 1.5 son 2.25 veces. Se pierde algo de nitidez en las
      líneas finas a cambio de que girar la pieza no vaya a saltos. En pantallas
      normales (escala 100 % o 150 %) no cambia nada. */
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setPixelRatio(fullRatio());
   renderer.setClearColor(cssVar('--vpbg', '#080A0E'), 1);
   scene = new Scene();
   scene.fog = new Fog(cssVar('--vpbg', '#080A0E'), 3000, 9000);
@@ -154,7 +154,16 @@ export function initScene(): void {
   controls = new OrbitControls(camera, cv);
   controls.enableDamping = true;
   controls.dampingFactor = .12;
-  controls.addEventListener('change', markDirty);
+  controls.addEventListener('change', () => {
+    markDirty();
+    /* al soltar, la inercia sigue mandando cambios que ya no se ven durante
+       segundos: contarlos dejaba el 3D borroso con la pieza quieta */
+    const paso = camera.position.distanceTo(lastPos);
+    lastPos.copy(camera.position);
+    if (dragging || paso > 2e-3 * camera.position.distanceTo(controls.target)) lastMove = performance.now();
+  });
+  controls.addEventListener('start', () => { dragging = true; });
+  controls.addEventListener('end', () => { dragging = false; });
   scene.add(new AmbientLight(0xffffff, 1.7));
   const d1 = new DirectionalLight(0xffffff, 2.6); d1.position.set(1, -1.4, 2); scene.add(d1);
   const d2 = new DirectionalLight(0x7fb0ff, 1.1); d2.position.set(-1.5, 1, -.6); scene.add(d2);
@@ -210,10 +219,40 @@ export function initScene(): void {
        cambio, y el fallo se dice una vez. */
     try {
       if (controls.update()) dirty = true;
+      paceRatio(performance.now());
       if (dirty) { dirty = false; renderer.render(scene, camera); drawLabels(); drawGizmo(); }
     } catch (err) { fault(err); }
   })();
 }
+
+/* --- nitidez mientras se gira ----------------------------------------------
+   Si el aparato no llega a dibujar a tiempo, mientras se gira se dibuja con
+   menos píxeles y al soltar vuelve la nitidez entera. Se decide MIDIENDO: con
+   una gráfica que va sobrada no cambia nada, sea teléfono o PC. */
+const fullRatio = (): number => Math.min(devicePixelRatio, 1.5);
+/** `slow` = ms por fotograma a partir de los que se baja; `rest` = ms quieto
+ *  hasta recuperar. El banco los mueve para no depender de su gráfica. */
+export const PACE = { slow: 26, rest: 220, low: false };
+const lastPos = new Vector3();
+let dragging = false, lastMove = -1e9, lastFrame = 0, avg = 0, seen = 0;
+function setLow(on: boolean): void {
+  if (PACE.low === on) return;
+  PACE.low = on;
+  /* 0.6 del tamaño de siempre: algo más de un tercio de los píxeles */
+  renderer.setPixelRatio(on ? fullRatio() * .6 : fullRatio());
+  dirty = true;
+}
+function paceRatio(now: number): void {
+  const dt = now - lastFrame;
+  lastFrame = now;
+  if (now - lastMove > PACE.rest) { avg = 0; seen = 0; setLow(false); return; }
+  if (PACE.low) return;
+  /* media corrida de los fotogramas del gesto; el primero trae la espera */
+  if (seen++) avg = avg ? avg * .8 + dt * .2 : dt;
+  if (seen > 8 && avg > PACE.slow) setLow(true);
+}
+/** La nitidez entera, ya: la pide la foto del reporte. */
+export const fullSharp = (): void => { lastMove = -1e9; setLow(false); };
 
 let onResizeExtra: () => void = () => {};
 export const setOnResize = (fn: () => void): void => { onResizeExtra = fn; };

@@ -21,6 +21,7 @@ import { safeColor } from '../../safe.ts';
 import { $ } from '../../dom.ts';
 import { refresh } from '../render.ts';
 import { commit } from '../history.ts';
+import { runEdit } from '../busy.ts';
 import { T } from '../../i18n.ts';
 import { shopRead } from '../../i18n/axes.ts';
 import { angUI, angleDs, angVals, angRepIdx, parseDec, angSummary, angDispToAbs } from '../../panels/angles.ts';
@@ -108,7 +109,7 @@ export function bindChange(): void {
   /* Un `change` confirmado es una edición del documento: se apila después, y
      commit() no hace nada si el documento no cambió (una casilla de capa, por
      ejemplo, no gasta un paso de deshacer). */
-  document.body.addEventListener('change', e => { onChange(e); commit(); });
+  document.body.addEventListener('change', e => runEdit(() => { onChange(e); commit(); }));
   bindInput();
 }
 

@@ -6475,5 +6475,57 @@ console.log('\n— fase 1 (2026-12-22): canto, cercanía, cola de diseño, mapa 
   }
 }
 
+/* --- el hueco contra una cuna: los atajos no cambian el número ------------
+   `nearestToBox()` poda tramos y reconoce mínimos en una punta sin buscarlos.
+   Aquí se rehace la búsqueda a lo bruto —cada tramo entero, sin podar nada— y
+   tiene que salir el MISMO número, no uno parecido: el solver de la carga
+   deriva esto por diferencias de 2e-4 grados. */
+console.log('\n— contacto con la cuna: atajos exactos —');
+{
+  const bruto = (P, sec, box) => {
+    const [u, v, n] = box.e, W = sec.width / 2, H = sec.thickness / 2;
+    const rSec = sec.kind === 'round' ? W : Math.sqrt(W ** 2 + H ** 2);
+    const hueco = (q, p) => {
+      const D = p.clone().sub(box.c), a = u.dot(D), b = v.dot(D);
+      if (Math.abs(a) <= box.h[0] && Math.abs(b) <= box.h[1]) {
+        const c = n.dot(D);
+        return c < -rSec ? Infinity : c - E.sectionHalf(q, sec, n);
+      }
+      D.addScaledVector(u, -Math.max(-box.h[0], Math.min(box.h[0], a)))
+       .addScaledVector(v, -Math.max(-box.h[1], Math.min(box.h[1], b)));
+      const L = D.length();
+      return L > 1e-12 ? L - E.sectionHalf(q, sec, D.divideScalar(L)) : -E.sectionHalf(q, sec, n);
+    };
+    const med = (q, p) => hueco(q, p) + 1e-12 * Math.abs(u.dot(p) - u.dot(box.c));
+    let bm = Infinity, bg = Infinity;
+    for (const q of P) { const m = med(q, q.p); if (m < bm) { bm = m; bg = hueco(q, q.p); } }
+    for (let i = 1; i < P.length; i++) {
+      const at = t => P[i - 1].p.clone().lerp(P[i].p, t);
+      let lo = 0, hi = 1;
+      for (let k = 0; k < 40; k++) {
+        const a = lo + (hi - lo) / 3, b = hi - (hi - lo) / 3;
+        if (med(P[i - 1], at(a)) <= med(P[i - 1], at(b))) hi = b; else lo = a;
+      }
+      const p = at((lo + hi) / 2), m = med(P[i - 1], p);
+      if (m < bm) { bm = m; bg = hueco(P[i - 1], p); }
+    }
+    return bg;
+  };
+  let sem = 7; const az = () => (sem = (sem * 48271) % 2147483647) / 2147483647 - .5;
+  const D = E.demoModel();
+  let n = 0, peor = 0;
+  for (let k = 0; k < 40; k++) {
+    const M = E.normalizeModel({ ...D, section: k % 4 ? D.section : { ...D.section, kind: 'round', width: 20 },
+      bends: D.bends.map(b => ({ ...b, angle: b.angle + az() * 20 })) });
+    const P = E.buildPath(M).samples;
+    for (const p of E.seedPedestals(P, M.section, 7)) {
+      if (k % 5) { p.h += az() * (k % 2 ? .01 : 12); p.x += az() * 30; p.y += az() * 30; p.yaw += az() * 20; p.tilt += az() * 8; }
+      const box = E.cradleBox(p), a = E.pedestalGap(P, M.section, box), b = bruto(P, M.section, box);
+      n++; peor = Math.max(peor, a === b ? 0 : Math.abs(a - b));
+    }
+  }
+  ok('el hueco de la cuna sale igual que buscando a lo bruto', n === 280 && peor <= 1e-9, `${n} cunas · peor ${peor}`);
+}
+
 console.log(`\n${fails ? fails + ' PRUEBA(S) FALLARON' : 'todas las pruebas pasaron'}\n`);
 process.exit(fails ? 1 : 0);

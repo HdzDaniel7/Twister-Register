@@ -48,6 +48,8 @@ import * as PT from './ptstate.ts';
 import { renderAll, refresh, selectBend } from './app/render.ts';
 import { importCsvText, importCsvBatch, openError } from './app/files.ts';
 import { initHistory, markSaved, isDirty } from './app/history.ts';
+import { bindBusy, BUSY } from './app/busy.ts';
+import { PACE } from './scene/stage.ts';
 import { useTheme, bindScheme } from './app/theme.ts';
 import { bindPhone } from './app/phone.ts';
 import { bindClick } from './app/events/click.ts';
@@ -67,6 +69,7 @@ function bind(): void {
   bindClick();
   bindChange();
   bindBow();
+  bindBusy();
   bindKeyboard();
   bindGrips();
   bindSignKey();
@@ -194,6 +197,10 @@ type DebugExports = {
   readonly camera: typeof camera;
   /* el método «Por puntos»: el banco y las capturas fijan ediciones sin pasar por el panel */
   PT: typeof PT;
+  /* los umbrales de «calculando…» y de la nitidez al girar: el banco los fija
+     para no depender de lo rápida que sea su máquina */
+  BUSY: typeof BUSY;
+  PACE: typeof PACE;
 };
 /* `renderer` se lee por getter porque initScene() lo asigna DESPUÉS de que
    este módulo se evalúe: copiarlo aquí guardaría el undefined de arranque. */
@@ -201,7 +208,7 @@ if (typeof window !== 'undefined') (window as unknown as { BARCOMP: DebugExports
   angUI, ptUI, proxUI, ptResult, ST, E, I18N, LANG, renderAll, refresh, REF, drawGizmo, drawLabels, groupHost, groups,
   rebuildScene, markDirty, importCsvText, importCsvBatch, openError, commandModel,
   placedPath, shownPath, shownModel, heldResult, heldOfVariant, refModel, refModelFree,
-  captureViews, reportHtml, onResize, PT,
+  captureViews, reportHtml, onResize, PT, BUSY, PACE,
   edgesRef, edgesGeometry,
   get renderer() { return renderer; },
   get scene() { return scene; },

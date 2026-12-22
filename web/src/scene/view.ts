@@ -5,7 +5,7 @@
 import { Box3, Vector3 } from 'three';
 import * as E from '../engine.ts';
 import { ST, pivotK, refModelFree, refHeldOn, heldOfVariant, placeMatrix, frameMatrix, physModel } from '../state.ts';
-import { renderer, scene, camera, controls, V3, markDirty, groups } from './stage.ts';
+import { renderer, scene, camera, controls, V3, markDirty, groups, fullSharp } from './stage.ts';
 import type { ViewName } from './types.ts';
 
 /* ------------------------------------------------------------- encuadre -- */
@@ -87,6 +87,7 @@ export type ShotOpts = {
 export function captureViews(vistas: ViewName[] = ['iso', 'top', 'front', 'side'],
                              opts: ShotOpts = {}): [ViewName, string][] {
   const { maxW = 0, tipo = 'image/png', calidad } = opts;
+  fullSharp();          // si se estaba girando, la foto no sale con menos píxeles
   const keep = { pos: camera.position.clone(), tgt: controls.target.clone() };
   const shots: [ViewName, string][] = [];
   const src = renderer.domElement;
