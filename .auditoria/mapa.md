@@ -29,6 +29,9 @@ CI en `.github/`. Fuente `web/src`: ~20 900 líneas.
   contact (365) + load (1161) + sag (200) (amarre y gravedad), section/fibre/brep/step
   (sección, exportar STEP), csv, lims, machine, feasible, expr, doc (550, JSON guardado).
 - `state.ts` (1094): ST global, variantes `{base, deltas, tailDelta}`, datasets, reportes.
+- Pandeo: `engine/bow.ts` + `bowcurve` (curvatura) + `bowscan` (lectura del escáner) + `bowwhere`
+  (rectas y dobleces del diagrama) + `bowfit` (lecturas de regla); `bowstate.ts` borradores de UI,
+  `app/bowedit.ts` pasos del asistente, `panels/bow.ts` pintado.
 - `ptstate.ts` (230), `proxstate.ts` (119): borradores de UI por puntos / cercanía.
 - `panels/`: left, model, meas, angles (268), ptsmeas (122), points, comp (199), pins (301),
   fixture, section, lims, mach, datums, prox, focus, status, shell, fmt, render.

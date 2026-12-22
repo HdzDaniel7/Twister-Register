@@ -325,12 +325,12 @@ export type Dataset = {
   /** opcional a propósito: addDataset() crea la pieza sin `dev` y computeDev()
    *  la rellena en la línea siguiente. Todo lo que la lee después usa `dev!`. */
   dev?: Deviations | null;
-  /** SOLO PARA LA ESCENA, si el modelo de la pieza es pandeado: la desviación por PI contra
-   *  la pieza PANDEADA (la misma referencia que `dev`, con el lote de su
-   *  tablero) y sus PI anclados a ella. Es caché: no viaja en el JSON, y la
-   *  tabla, el informe y la compensación siguen leyendo `dev` (contra el
-   *  diseño). null = no aplica. */
-  devBow?: { point: number[]; pis: Vector3[] } | null;
+  /** Si el modelo de la pieza es pandeado: la desviación completa contra la
+   *  pieza PANDEADA (la misma referencia que `dev`, con el lote de su tablero).
+   *  Es caché: no viaja en el JSON. Solo se LEE con «Comparar contra: Diseño +
+   *  pandeo» (`devOf()` en state.ts); la compensación y el tablero leen `dev`
+   *  (el diseño recto) siempre. null = no aplica. */
+  devBow?: Deviations | null;
   /** EL COMANDO CON EL QUE SE FABRICÓ esta pieza, copiado al darla de alta.
    *
    *  Sin esto no se puede estimar el resorte: `sb = 1 − medido/comandado`, y el

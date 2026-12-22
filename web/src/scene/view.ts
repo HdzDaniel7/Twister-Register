@@ -5,7 +5,7 @@
 import { Box3, Vector3 } from 'three';
 import * as E from '../engine.ts';
 import { ST, pivotK, refModelFree, refHeldOn, heldOfVariant, placeMatrix, frameMatrix, physModel } from '../state.ts';
-import { renderer, scene, camera, controls, V3, markDirty } from './stage.ts';
+import { renderer, scene, camera, controls, V3, markDirty, groups } from './stage.ts';
 import type { ViewName } from './types.ts';
 
 /* ------------------------------------------------------------- encuadre -- */
@@ -96,7 +96,10 @@ export function captureViews(vistas: ViewName[] = ['iso', 'top', 'front', 'side'
     cv.width = maxW;
     cv.height = Math.max(1, Math.round(src.height * maxW / src.width));
   }
-  for (const v of vistas) {
+  /* el resalte del pandeo es adorno de su pestaña: no sale en las fotos */
+  const hl = groups.bowhl, hlOn = hl.visible;
+  hl.visible = false;
+  try { for (const v of vistas) {
     setView(v);
     renderer.render(scene, camera);
     if (cv) {
@@ -112,7 +115,7 @@ export function captureViews(vistas: ViewName[] = ['iso', 'top', 'front', 'side'
     } else {
       shots.push([v, src.toDataURL(tipo, calidad)]);
     }
-  }
+  } } finally { hl.visible = hlOn; }
   camera.position.copy(keep.pos);
   controls.target.copy(keep.tgt);
   controls.update();

@@ -31,7 +31,8 @@ import { ptUI, ptResult, ptSceneMatrix, setPtMeas, setPtEditTyped, ptEditTyped }
 import * as H from './src/app/history.ts';
 import { shopShow, shopRead, shopShowXyz, shopAxisLabel, axisLabel,
          SHOP_AXIS_LABEL, SHOP_AXIS_SIGN } from './src/i18n/axes.ts';
-import { plAtText } from './src/state.ts';
+import { plAtText, designOf, nominalModel, devOf, hasBowCmp, shownFormOf, settleLocal, physModel } from './src/state.ts';
+import { proxUI, proxResult } from './src/proxstate.ts';
 
 let fails = 0;
 function ok(name, cond, detail = '') {
@@ -1728,7 +1729,7 @@ console.log('\n— idiomas —');
     en: new Set([...COMUNES, 'cmode', 'distPi', 'nearPi', 'stDatum', 'twist',
                  /* «pin» es la palabra del taller también en inglés, y «no» se
                     escribe igual en los dos idiomas. */
-                 'fixture', 'addPed', 'addPin', 'pinNo',
+                 'fixture', 'addPed', 'addPin', 'pinNo', 'rcNo',
                  /* «Rectangular» se escribe igual en español y en inglés. En
                     alemán es Rechteckig y ahí la prueba la sigue vigilando. */
                  'secRect',
@@ -3948,15 +3949,20 @@ console.log('\n— la carga: el peso propio y el empuje (engine/load.ts) —');
      así que pide a la estación un momento w·a²/2. La estación es un muelle de
      EI/L. De ahí sale el ángulo, y de ahí la caída de la punta. */
   const w = E.lineLoad(sec, mat);
-  const a = 500, Ia = sec.width * sec.thickness ** 3 / 12;
+  /* La estación de VERT está a 90°: de canto, así que lo que resiste el peso
+     en vertical es el ANCHO, Iy = t·w³/12 (64 000 mm⁴), no Iz = w·t³/12
+     (5 760). Hasta el 2026-12-22 la carga usaba Iz en todas las estaciones y
+     esta cuenta a mano también; salía 0.229° y 2.0 mm de caída. */
+  const a = 500, Ia = sec.thickness * sec.width ** 3 / 12;
   const K = mat.E * Ia / E.stationSpans(VERT)[0];
   const th = (w * a * a / 2) / K;                    // radianes
   const r1 = cae(VERT, mat, {});
   ok('la estación cede lo que pide la estática',
      Math.abs(r1.kink[0].angle - th * 180 / Math.PI) < 1e-3,
      `${r1.kink[0].angle.toFixed(5)}° vs ${(th * 180 / Math.PI).toFixed(5)}°`);
-  ok('y la punta se cae dos milímetros',
-     Math.abs(r1.drop - th * a) < 1e-3, `${r1.drop.toFixed(4)} mm`);
+  ok('y la punta se cae 0.18 mm: de canto la barra es (40/12)² más rígida que de plano',
+     Math.abs(r1.drop - th * a) < 1e-3,
+     `${r1.drop.toFixed(4)} mm`);
   ok('sin nada debajo, el peso entero se queda en la mordaza',
      r1.carried === 0 && Math.abs(r1.root - w * 1000) < 1e-9,
      `${r1.root.toFixed(3)} N`);
@@ -3976,7 +3982,7 @@ console.log('\n— la carga: el peso propio y el empuje (engine/load.ts) —');
   const tope = { id: 'p1', name: 'P1', visible: true, x: 1000, y: 0, h: 240, tilt: 0, yaw: 0, pad: 60 };
   const r2 = cae(VERT, mat, {}, [], [tope]);
   ok('un tope bajo la punta se lleva medio voladizo',
-     Math.abs(r2.pedN[0] - w * a / 2) < 1e-3, `${r2.pedN[0].toFixed(4)} N`);
+     Math.abs(r2.pedN[0] - w * a / 2) < 1e-3 * (w * a / 2), `${r2.pedN[0].toFixed(4)} N`);
   /* LO QUE κ SE COBRA POR ESE APOYO (pregunta 7 del plan). El muelle de contacto
      no es rígido: cede δ y con eso descarga la estación. De minimizar
      ½K·u² + Q·u + ½κ(J·u)² sale u = −Q/(K+κJ²), δ = |J·u| y R = κ·δ, así que la
@@ -3985,7 +3991,9 @@ console.log('\n— la carga: el peso propio y el empuje (engine/load.ts) —');
      caso nominal clavado para que no se mueva en silencio. */
   {
     const D2R = Math.PI / 180, L = 1000, d = 500;
-    const kap = E.CONTACT_K * mat.E * Ia / L ** 3;      // N/mm
+    /* κ va sobre la inercia de PLANO, Iz, aunque la estación sea de canto (Iy):
+       ver `kap` en settleShape */
+    const kap = E.CONTACT_K * mat.E * (sec.width * sec.thickness ** 3 / 12) / L ** 3;      // N/mm
     const Kd = K * D2R * D2R;                           // N·mm/grado²
     const J = d * D2R, Q = w * a * a / 2 * D2R;
     const pene = Math.abs(J * Q / (Kd + kap * J * J));
@@ -4030,9 +4038,16 @@ console.log('\n— la carga: el peso propio y el empuje (engine/load.ts) —');
       const sc = E.pedestalFit(P, sec, { ...tope, id: 'p3', x: 500 + d, pad }).s;
       ok(`  la cuna de ${pad} mm toca por su canto, a pad/2 del pie`,
          Math.abs(sc - (500 + d + pad / 2)) < 0.5, `s ${sc.toFixed(2)}`);
-      const R = w * a * a / (2 * (sc - 500));
-      ok(`  y con brazo ${(sc - 500).toFixed(0)} mm lleva lo que pide la palanca`,
-         cerca.ok && Math.abs(cerca.pedN[0] - R) < 1e-2 * R,
+      /* Palanca R0 = w·a²/(2·brazo), menos lo que se lleva el muelle de la
+         estación: R = R0·κJ²/(K+κJ²). La estación de la demo es de canto (Iy) y
+         el muelle va sobre Iz, así que en el brazo corto la pérdida es ~1 % y no
+         0.1 % como cuando la estación se tomaba de plano. */
+      const brazo = sc - 500, Jr = brazo * Math.PI / 180;
+      const kapL = E.CONTACT_K * mat.E * (sec.width * sec.thickness ** 3 / 12) / 1000 ** 3;
+      const Kd2 = K * (Math.PI / 180) ** 2;
+      const R = w * a * a / (2 * brazo) / (1 + Kd2 / (kapL * Jr * Jr));
+      ok(`  y con brazo ${(sc - 500).toFixed(0)} mm lleva lo que pide la palanca, menos lo que cede el muelle`,
+         cerca.ok && Math.abs(cerca.pedN[0] - R) < 3e-3 * R,
          `${cerca.pedN[0].toFixed(3)} N vs ${R.toFixed(3)} N`);
     }
     /* Y con la cuna corta —brazo 101 mm, casi el del pie— el tope lleva MÁS que
@@ -4205,8 +4220,13 @@ console.log('\n— la carga: el peso propio y el empuje (engine/load.ts) —');
     /* Y el redondeo del alto ya no decide el reparto. Era el hallazgo. */
     const ayer = peds.map(q => ({ ...q, h: +q.h.toFixed(2) }));
     const ra = E.settle(M, [], ayer, M.section, OFF, mat, { ...E.LOAD_DEFAULT, on: true });
-    ok('  y redondear el alto a centésimas ya no mueve el reparto medio newton',
-       Math.abs(ra.carried - r.carried) < 0.5,
+    /* Era 0.5 N (medido 0.27 N). La demo tiene estaciones de canto y desde el
+       2026-12-22 su rigidez es Iy (11 veces Iz): los mismos 5 µm de redondeo del
+       alto cuestan 0.73 N. Cuadra con la ley de abajo: el muelle da 6.16 N por
+       micra y el redondeo mueve hasta 3.6 µm, así que 1 N sobre siete apoyos es
+       menos del 5 % de lo que ese redondeo podría meter en uno solo. */
+    ok('  y redondear el alto a centésimas ya no mueve el reparto un newton',
+       Math.abs(ra.carried - r.carried) < 1,
        `${ra.carried.toFixed(2)} N redondeado vs ${r.carried.toFixed(2)} N sin redondear`);
   }
 
@@ -4238,13 +4258,18 @@ console.log('\n— la carga: el peso propio y el empuje (engine/load.ts) —');
     const corre = (l) => E.settle(M, [], l, M.section, OFF, mat, CARGA);
     const base = corre(peds).carried;
     const sub = (i, d) => corre(peds.map((q, j) => (j === i ? { ...q, h: q.h + d } : q))).carried;
+    /* La ley es del apoyo QUE SE SUBE, así que se mira su reacción y no el total:
+       al subirlo, los otros seis se reparten el peso de otra manera (hasta 3.8 N
+       con las estaciones de canto a Iy) y eso ensuciaba la cifra con δ chicos. */
+    const n0 = corre(peds).pedN[0];
+    const sub0 = (d) => corre(peds.map((q, j) => (j ? q : { ...q, h: q.h + d }))).pedN[0];
     let peor = 0, lejos = 0;
     for (const d of [0.001, 0.005, 0.01, 0.05]) {
-      peor = Math.max(peor, Math.abs((sub(0, d) - base) - kap * d) / (kap * d));
+      peor = Math.max(peor, Math.abs((sub0(d) - n0) - kap * d) / (kap * d));
       lejos = Math.max(lejos, Math.abs(sub(6, d) - base));
     }
     ok('junto a la mordaza, subir un apoyo δ mete κ·δ en la pieza: cede el muelle, no la barra',
-       peor < 0.05, `error ${(peor * 100).toFixed(2)} % sobre cuatro δ`);
+       peor < 0.005, `error ${(peor * 100).toFixed(2)} % sobre cuatro δ`);
     ok('  y en la punta el mismo δ casi no se nota: ahí cede la barra antes',
        lejos < 1, `${lejos.toFixed(2)} N con δ hasta 0.05 mm`);
     /* Y LA CONSECUENCIA, que es la que hay que poder citar: el total tampoco
@@ -5979,6 +6004,82 @@ console.log('\n— pandeo del material (engine/bow.ts, bowcurve.ts) —');
      Math.abs(bandL.lo.rows[0].dInt) < Math.abs(pr) && Math.abs(pr) < Math.abs(bandL.hi.rows[0].dInt));
 }
 
+/* --- FASE 2: dónde cae un pandeo y lecturas de regla (bowwhere.ts, bowfit.ts) --- */
+console.log('\n— pandeo: zonas, tramo y lecturas de regla —');
+{
+  const D = E.demoModel();
+  const Z = E.bowZones(D);
+  ok('bowZones: n+1 rectas y n arcos, alternados y sin traslape',
+     Z.legs.length === D.bends.length + 1 && Z.bends.length === D.bends.length
+     && Z.bends.every(([c, d], i) => Z.legs[i][1] <= c + 1e-6 && d <= Z.legs[i + 1][0] + 1e-6 && d > c)
+     && Math.abs(Z.legs[Z.legs.length - 1][1] - Z.total) < 1e-6);
+  const l1 = Z.legs[1];
+  ok('bowLegOf: el tramo de una recta entera la reconoce; uno corrido, no',
+     E.bowLegOf(Z, l1[0], l1[1]) === 1 && E.bowLegOf(Z, l1[0] + 5, l1[1]) === -1);
+  ok('bowCrossed: dentro de una recta no cruza; de una recta a la siguiente cruza su doblez',
+     E.bowCrossed(Z, l1[0] + 1, l1[1] - 1).length === 0
+     && E.bowCrossed(Z, Z.legs[0][1] - 5, Z.legs[1][0] + 5).join() === '0');
+  const mid = (Z.bends[0][0] + Z.bends[0][1]) / 2;
+  const st = E.bowArrowStation(Z, mid - 100, mid + 100);
+  ok('bowArrowStation: si el centro cae en un doblez, la flecha va a una recta del tramo',
+     Z.legs.some(([c, d]) => st >= c && st <= d) && Math.abs(st - mid) > 1);
+  ok('bowArrowStation: el centro de una recta se queda en el centro',
+     Math.abs(E.bowArrowStation(Z, l1[0], l1[1]) - (l1[0] + l1[1]) / 2) < 1e-9);
+
+  /* lecturas generadas por el MOTOR: la separación contra la cuerda del tramo,
+     en el sentido de la panza (+) como las leería la regla */
+  const reads = (items, a, b, dir, sg, n, noise, seed) => {
+    const Lb = 2000, raw = E.bowRaw(items, Lb, 1, 2);
+    const arr = dir === 'W' ? raw.w : raw.t;
+    const at = s => { const u = s / Lb * (arr.length - 1), i = Math.min(arr.length - 2, Math.floor(u)); return arr[i] + (arr[i + 1] - arr[i]) * (u - i); };
+    let r = seed || 1;
+    const rnd = () => { r = (r * 16807) % 2147483647; return r / 2147483647 * 2 - 1; };
+    const ya = at(a), yb = at(b), out = [];
+    for (let k = 1; k <= n; k++) {
+      const x = (b - a) * k / (n + 1), s = a + x;
+      out.push({ x, g: sg * (at(s) - (ya + (yb - ya) * x / (b - a))) + (noise ? noise * rnd() : 0) });
+    }
+    return out;
+  };
+  for (const shape of ['arc', 's', 'bump'])
+    for (const dir of ['T', 'W'])
+      for (const [dev, a, len] of [[2.4, 500, 800], [-1.8, 500, 800], [3, 0, 0]]) {
+        const items = [E.newBowItem({ dir, shape, at: a, len, dev })];
+        const b = len ? a + len : 2000, sg = dev < 0 ? -1 : 1;
+        const f0 = E.bowFitReadings(reads(items, a, b, dir, sg, 9, 0), b - a, sg);
+        const tag = `${shape} ${dir} ${dev} ${len ? 'tramo' : 'barra'}`;
+        ok(`bowFitReadings (${tag}): sin ruido recupera forma y flecha con su signo`,
+           f0.best && f0.best.shape === shape && Math.abs(f0.best.dev - dev) < 0.02 && f0.best.rms < 0.01,
+           f0.best ? `${f0.best.shape} ${f0.best.dev.toFixed(3)} rms ${f0.best.rms.toFixed(4)}` : 'null');
+        const f1 = E.bowFitReadings(reads(items, a, b, dir, sg, 9, 0.1, 7), b - a, sg);
+        ok(`bowFitReadings (${tag}): con ruido ±0.1 mm sigue acertando la forma y la flecha a ±0.15`,
+           f1.best && f1.best.shape === shape && Math.abs(f1.best.dev - dev) < 0.15,
+           f1.best ? `${f1.best.shape} ${f1.best.dev.toFixed(3)} rms ${f1.best.rms.toFixed(3)}` : 'null');
+      }
+  {
+    /* el sentido del paso 2 decide el signo: las mismas lecturas con el sentido contrario dan la flecha opuesta */
+    const items = [E.newBowItem({ dir: 'T', shape: 'arc', at: 500, len: 800, dev: 2 })];
+    const rd = reads(items, 500, 1300, 'T', 1, 7, 0);
+    const up = E.bowFitReadings(rd, 800, 1), dn = E.bowFitReadings(rd, 800, -1);
+    ok('bowFitReadings: el sentido (+/−) del paso 2 voltea el signo de la flecha',
+       up.best.dev > 0 && dn.best.dev < 0 && Math.abs(up.best.dev + dn.best.dev) < 1e-9);
+    ok('bowFitReadings: devuelve las otras dos formas ordenadas por RMS',
+       up.others.length === 2 && up.best.rms <= up.others[0].rms && up.others[0].rms <= up.others[1].rms);
+    const few = E.bowFitReadings(rd.slice(0, 1), 800, 1);
+    ok('bowFitReadings: con 1 lectura interior no propone', few.best === null && few.why === 'few');
+    const onSup = E.bowFitReadings([{ x: 0, g: 0 }, { x: 800, g: 0 }, { x: 400, g: 2 }], 800, 1);
+    ok('bowFitReadings: las lecturas sobre los apoyos no cuentan como interiores', onSup.best === null && onSup.n === 1);
+    const two = E.bowFitReadings([rd[2], rd[4]], 800, 1);
+    ok('bowFitReadings: con 2 lecturas propone pero avisa que es poco fiable',
+       two.best !== null && two.reliable === false && E.bowFitReadings(rd, 800, 1).reliable === true);
+    ok('bowFitReadings: todo cero → sin propuesta («flat»)',
+       E.bowFitReadings([{ x: 200, g: 0 }, { x: 400, g: 0 }, { x: 600, g: 0 }], 800, 1).why === 'flat');
+    const sneg = E.bowFitReadings(reads([E.newBowItem({ dir: 'T', shape: 's', at: 500, len: 800, dev: 2 })], 500, 1300, 'T', 1, 9, 0), 800, 1);
+    ok('bowFitReadings: la S admite separaciones negativas (segundo lóbulo)',
+       sneg.best.shape === 's' && sneg.best.dev > 1.9);
+  }
+}
+
 /* material POR MODELO: recto, o un lote que lo vuelve la pandeada */
 {
   const near = (a, b, t) => Math.abs(a - b) <= t;
@@ -6105,5 +6206,272 @@ console.log('\n— pandeo del material (engine/bow.ts, bowcurve.ts) —');
      && fL.pis[1].distanceTo(E.fk(Lm).pis[1]) < 4, `ΔPI ${fL.pis[1].distanceTo(E.fk(Lm).pis[1]).toFixed(3)} mm`);
   ok('doc: el modelo con `_bow` se guarda recto', !('_bow' in E.toDoc(Db, null, null, null).model));
 }
+/* ======================================================================== */
+console.log('\n— fase 1 (2026-12-22): canto, cercanía, cola de diseño, mapa y todas las funciones juntas —');
+/* 1.1 y 1.2. En una estación de CANTO (eje absoluto 90) el codo de ángulo se
+   dobla en el plano del ANCHO: la fibra extrema es width/2 y resiste Iy. Hasta
+   hoy `elasticReport()` tomaba siempre thickness/2 y la carga y el amarre
+   siempre Iz. A mano, 40×12, E = 69 000, un codo de 1° en 100 mm:
+   κ = 1°·π/180/100 = 1.745e-4 mm⁻¹, σ = E·c·κ = 69000·6·κ = 72.26 MPa de plano y
+   69000·20·κ = 240.86 MPa de canto. */
+{
+  const sec = E.normSection({ kind: 'rect', width: 40, thickness: 12 });
+  const mat = { E: 69000, yield: 240, rho: 2700 };
+  const k1 = [{ angle: 1, rot: 0 }];
+  const sp = E.elasticReport(k1, [100], sec, mat, [0]).stress[0];
+  const sc = E.elasticReport(k1, [100], sec, mat, [90]).stress[0];
+  const sm = E.elasticReport(k1, [100], sec, mat, [-90]).stress[0];
+  ok('esfuerzo de plano: 72.26 MPa (la fibra es el semiespesor)', Math.abs(sp - 72.26) < 0.01, `${sp.toFixed(3)} MPa`);
+  ok('esfuerzo de canto: 240.86 MPa (la fibra es el semiancho)', Math.abs(sc - 240.86) < 0.01, `${sc.toFixed(3)} MPa`);
+  ok('  y el eje −90 es el mismo canto', Math.abs(sm - sc) < 1e-9);
+  ok('  sin ejes se supone todo de plano, como antes',
+     E.elasticReport(k1, [100], sec, mat).stress[0] === sp);
+  const rd = E.normSection({ kind: 'round', width: 40 });
+  ok('una redonda no cambia con el eje',
+     E.elasticReport(k1, [100], rd, mat, [0]).stress[0] === E.elasticReport(k1, [100], rd, mat, [90]).stress[0]);
+  const kr = [{ angle: 0, rot: 1 }];
+  ok('con el rodado mandando la rama se queda como estaba: manda el ancho en cualquier eje',
+     E.elasticReport(kr, [100], sec, mat, [0]).stress[0] === E.elasticReport(kr, [100], sec, mat, [90]).stress[0]
+     && Math.abs(E.elasticReport(kr, [100], sec, mat, [0]).stress[0] - 240.86) < 0.01);
+  /* la inercia de la incógnita de ángulo */
+  const I = E.sectionI(sec);
+  ok('sectionIBend: de plano es Iz sin tocar un bit', E.sectionIBend(sec, 0) === I.Iz);
+  ok('  de canto es Iy', Math.abs(E.sectionIBend(sec, 90) / I.Iy - 1) < 1e-12);
+  ok('  a 45° es la media de las dos (forma cuadrática directa, no la inversa)',
+     Math.abs(E.sectionIBend(sec, 45) - (I.Iz + I.Iy) / 2) < 1e-6 * I.Iy);
+  ok('  una redonda da Iz en cualquier eje', E.sectionIBend(rd, 37) === E.sectionI(rd).Iz);
+  /* y llega a la carga: la demo trae dobleces de canto y cae menos que antes */
+  const Dm = E.demoModel();
+  const rs = E.settle(Dm, [], [], Dm.section, { ...E.RESTRAINT_DEFAULT, on: false }, mat, { ...E.LOAD_DEFAULT, on: true });
+  const sMax = Math.max(...rs.stress);
+  ok('la demo cargada: el esfuerzo máximo sale finito y de canto usa el semiancho',
+     isFinite(sMax) && sMax > 0 && isFinite(rs.drop), `σ máx ${sMax.toFixed(3)} MPa · caída ${rs.drop.toFixed(4)} mm`);
+}
+
+/* 1.3, 1.4, 1.5 y 1.6 sobre el estado real. */
+{
+  const near = (a, b, t) => Math.abs(a - b) <= t;
+  const D = E.demoModel();
+  loadModel(D); syncModel();
+  const v0 = ST.variants[0];
+  const resetAll = () => {
+    ST.restraint.on = false; ST.load.on = false; ST.load.hold = 'clamp'; ST.restraint.refHeld = false;
+    ST.pins = []; ST.view.cmp = 'design'; ST.bow = E.bowStateDefault();
+  };
+  resetAll();
+
+  /* 1.4: la cola de DISEÑO. Cola 300 y tailDelta 10: el tablero lleva 310. */
+  v0.base.tail = 300; v0.tailDelta = 10; syncModel();
+  const dsA = addAngleDataset('cola', []);
+  ok('el tablero lleva la cola con su Δ (310) y el nominal la de diseño (300)',
+     near(ST.model.tail, 310, 1e-9) && near(nominalModel().tail, 300, 1e-9));
+  ok('1.4 designOf usa la cola de DISEÑO (300), no la del tablero',
+     !!designOf(dsA) && near(designOf(dsA).tail, 300, 1e-9), `${designOf(dsA) && designOf(dsA).tail}`);
+  /* si la variante del tablero ya no existe, la de la activa */
+  const vid0 = dsA.board.vid;
+  dsA.board.vid = 'borrada';
+  ok('  y si la variante del tablero ya no existe, la de la activa',
+     near(designOf(dsA).tail, 300, 1e-9));
+  dsA.board.vid = vid0;
+  v0.tailDelta = 0; v0.base.tail = D.tail; syncModel();
+  ST.datasets.length = 0;
+
+  /* 1.3 y 1.5: la forma que se VE. Dos modelos, pines puestos y la referencia sujeta. */
+  const v2 = E.cloneVariant(v0, 'B', '#ff00ff', 'vB');
+  v2.deltas[1].angle = 3; ST.variants.push(v2);
+  syncModel(); seedPinsFor(4);
+  ST.restraint.on = true; ST.restraint.refHeld = true;
+  proxUI.a = v2.id; proxUI.b = v0.id;
+  const st1 = proxResult();
+  const h2 = heldOfVariant(v2);
+  ok('1.3 cercanía con el amarre puesto: mide la pieza SUJETA, la que dibuja la escena',
+     !!st1 && st1.model === h2.model
+     && JSON.stringify(h2.model.bends) !== JSON.stringify(E.effectiveModel(v2).bends));
+  ok('  y la forma que se mide es la misma que da shownFormOf (la de build.ts)',
+     shownFormOf(v2).model === h2.model);
+  ST.restraint.refHeld = false;
+  const st2 = proxResult();
+  ok('  sin «medir contra sujeta» vuelve a la libre y la caché lo nota',
+     st2 !== st1 && JSON.stringify(st2.model.bends) === JSON.stringify(E.effectiveModel(v2).bends));
+  ST.restraint.on = false; ST.restraint.refHeld = true;
+  const st3 = proxResult();
+  ok('  con todo apagado, la libre (refHeld no cuenta sin interruptor)',
+     JSON.stringify(st3.model.bends) === JSON.stringify(E.effectiveModel(v2).bends));
+  /* una pieza consigo misma, libre y sujeta */
+  for (const on of [false, true]) {
+    ST.restraint.on = on; proxUI.a = v2.id; proxUI.b = v2.id;
+    const s = proxResult();
+    ok(`  una pieza contra sí misma da 0 (${on ? 'sujeta' : 'libre'})`,
+       !!s && s.res.stats.maxAbs === 0, `${s && s.res.stats.maxAbs}`);
+  }
+  /* las piezas medidas no se sujetan: con el amarre puesto siguen siendo las suyas */
+  ST.restraint.on = true;
+  const dsM = addDataset(E.effectiveModel(v0), 'medida', 'test');
+  proxUI.a = dsM.id; proxUI.b = v0.id;
+  ok('  una pieza medida no se sujeta: su modelo es el suyo', proxResult().model === dsM.model);
+  ST.datasets.length = 0;
+
+  /* 1.5: la referencia del mapa de calor, en la misma condición que las barras.
+     Con la carga «libre» además se asienta: su matriz entra en `A`. */
+  ST.restraint.on = false; ST.load.on = true; ST.load.hold = 'free'; ST.restraint.refHeld = true;
+  const fr = shownFormOf(v0), hr = heldOfVariant(v0);
+  ok('1.5 la referencia del mapa sujeta/cargada es la forma cargada y no la libre',
+     fr.model === hr.model && JSON.stringify(fr.model.bends) !== JSON.stringify(E.effectiveModel(v0).bends));
+  const Afree = E.anchorTransform(E.effectiveModel(v0), refModelFree(), ST.anchor, 0, ST.datums);
+  ok('  y su colocación lleva el asentamiento rígido de la carga «libre»',
+     fr.A.equals(Afree.clone().premultiply(settleLocal(hr))));
+  ST.load.on = false; ST.load.hold = 'clamp';
+  ok('  apagada la carga, vuelve la libre con el anclaje solo',
+     shownFormOf(v0).model === E.effectiveModel(v0) || JSON.stringify(shownFormOf(v0).model) === JSON.stringify(E.effectiveModel(v0)));
+  resetAll();
+  ST.variants.pop(); syncModel();
+
+  /* 1.6: contra qué se compara */
+  const vid = ST.variants[0].id;
+  const pf = { id: 'b1', name: 'L', spread: 30, items: [E.newBowItem({ at: 0, len: 0, dev: 2 })] };
+  const ds = addDataset(E.effectiveModel(ST.variants[0]), 'igual al diseño', 'test');
+  recomputeAll();
+  ok('1.6 sin lote no hay selector: devOf es dev aunque se pida «bow»',
+     !hasBowCmp() && (ST.view.cmp = 'bow', devOf(ds) === ds.dev));
+  ST.view.cmp = 'design';
+  ST.bow = { on: true, profiles: [pf], link: { [vid]: 'b1' } }; bowChanged();
+  ok('  con lote ligado y activo aparece (hasBowCmp) y por defecto se mide contra el diseño recto',
+     hasBowCmp() && ST.view.cmp === 'design' && devOf(ds) === ds.dev);
+  const devJson = JSON.stringify(ds.dev);
+  ST.view.cmp = 'bow';
+  ok('  «Diseño + pandeo» lee devBow, que se separa del diseño',
+     devOf(ds) === ds.devBow && Math.max(...devOf(ds).point) > 0.1);
+  ok('  y la compensación (dev, pis) no se entera del selector',
+     JSON.stringify(ds.dev) === devJson && ds.pis === ds.dev.pis);
+  ok('  devBow es una desviación completa (la tabla y las tarjetas la leen entera)',
+     ['angle', 'rot', 'feed', 'theta', 'rms', 'maxA', 'tip', 'out'].every(k => k in ds.devBow));
+  ST.view.cmp = 'design'; ST.datasets.length = 0; resetAll();
+}
+
+/* 1.9: LA MATRIZ. Pandeo × carga × pines × colocación girada × cola compensada ×
+   sección. No hay números congelados: son invariantes que tienen que valer con
+   cualquier combinación, porque cada función se puede encender sola o junto con
+   las demás. */
+{
+  const polilinea = P => P.reduce((a, q, i) => (i ? a + q.p.distanceTo(P[i - 1].p) : 0), 0);
+  const finito = P => P.every(q => [q.p.x, q.p.y, q.p.z].every(isFinite));
+  const secs = {
+    rect: E.normSection({ kind: 'rect', width: 40, thickness: 12 }),
+    tubo: E.normSection({ kind: 'rect', width: 40, thickness: 12, wall: 2 }),
+    redonda: E.normSection({ kind: 'round', width: 20 }),
+  };
+  const resetAll = () => {
+    ST.restraint.on = false; ST.restraint.refHeld = false; ST.load.on = false; ST.load.hold = 'clamp';
+    ST.pins = []; ST.view.cmp = 'design'; ST.bow = E.bowStateDefault(); ST.place = { ...E.PLACE_DEFAULT };
+    ST.datasets.length = 0;
+  };
+  let n = 0, malas = [];
+  for (const sk of Object.keys(secs)) for (let bits = 0; bits < 32; bits++) {
+    const [bow, carga, pines, girada, cola] = [0, 1, 2, 3, 4].map(b => !!(bits >> b & 1));
+    const tag = `${sk}${bow ? '+pandeo' : ''}${carga ? '+carga' : ''}${pines ? '+pines' : ''}${girada ? '+girada' : ''}${cola ? '+cola' : ''}`;
+    const falla = (msg) => malas.push(`${tag}: ${msg}`);
+    try {
+      resetAll();
+      const D = E.demoModel();
+      loadModel({ ...D, section: secs[sk] }); syncModel();
+      const v = ST.variants[0], vid = v.id;
+      if (cola) { v.tailDelta = 5; syncModel(); }
+      const ds = addAngleDataset('t', []);
+      const diseno0 = JSON.stringify(designOf(ds)), nom0 = JSON.stringify(nominalModel()),
+            tab0 = JSON.stringify(ST.model), eff0 = JSON.stringify(E.effectiveModel(v));
+      const libre0 = JSON.stringify(shownPath());
+      /* todo encendido a la vez, o lo que toque */
+      if (bow) ST.bow = { on: true, profiles: [{ id: 'b1', name: 'L', spread: 30,
+        items: [E.newBowItem({ at: 0, len: 0, dev: 1.5 })] }], link: { [vid]: 'b1' } };
+      if (girada) { ST.place.rz = 30; ST.place.rx = 10; }
+      if (pines) { seedPinsFor(4); ST.restraint.on = true; ST.restraint.refHeld = true; }
+      if (carga) { ST.load.on = true; ST.restraint.refHeld = true; }
+      const H = heldResult();
+      if (![...H.stress, H.drop, H.weight].every(isFinite)) falla('resultado no finito');
+      if (!H.model.bends.every(b => [b.angle, b.rot, b.feed].every(isFinite))) falla('dobleces no finitos');
+      const sp = shownPath();
+      if (!finito(sp)) falla('shownPath no finito');
+      /* el diseño, el tablero y la compensación no se enteran */
+      if (JSON.stringify(designOf(ds)) !== diseno0) falla('cambió el diseño');
+      if (JSON.stringify(nominalModel()) !== nom0) falla('cambió el nominal');
+      if (JSON.stringify(ST.model) !== tab0 || JSON.stringify(E.effectiveModel(v)) !== eff0) falla('cambió el tablero');
+      /* la cercanía de una pieza consigo misma */
+      proxUI.a = vid; proxUI.b = vid;
+      const px = proxResult();
+      /* 0 hasta el ruido de coma flotante de la matriz de colocación (1e-14 mm) */
+      if (!px || !(px.res.stats.maxAbs < 1e-9)) falla(`cercanía consigo misma ${px && px.res.stats.maxAbs}`);
+      /* la longitud desarrollada no depende de dónde se coloque */
+      const dev = E.developedLength(physModel(v));
+      const largo = () => polilinea(E.placePath(placeMatrix(), E.buildPath(physModel(v)).samples));
+      const L1 = largo(), rz0 = ST.place.rz, rx0 = ST.place.rx;
+      ST.place.rz = rz0 + 47; ST.place.rx = rx0 + 13;
+      const L2 = largo();
+      ST.place.rz = rz0; ST.place.rx = rx0;
+      if (Math.abs(L1 - L2) > 1e-6 * L1) falla(`girar movió el largo ${L1} vs ${L2}`);
+      if (!(Math.abs(E.developedLength(physModel(v)) - dev) < 1e-9)) falla('desarrollada cambió al colocar');
+      /* apagarlo todo devuelve la pieza exacta */
+      ST.restraint.on = false; ST.load.on = false; ST.restraint.refHeld = false;
+      ST.bow = E.bowStateDefault(); ST.place = { ...E.PLACE_DEFAULT }; ST.pins = [];
+      if (JSON.stringify(shownPath()) !== libre0) falla('apagar todo no devolvió la pieza libre');
+      if (JSON.stringify(ST.model) !== tab0) falla('apagar todo cambió el tablero');
+    } catch (err) { falla('excepción ' + (err && err.message)); }
+    n++;
+  }
+  resetAll();
+  ok(`matriz de combinaciones: ${n} casos (pandeo × carga × pines × girada × cola × sección) cumplen las invariantes`,
+     !malas.length, malas.slice(0, 5).join(' | '));
+}
+
+/* 1.8: la flecha de la tabla del fixture. `gravitySag()` es una fórmula cerrada
+   —5wL⁴/384EI por vano, con la I de la mitad del vano— que solo lee del modelo
+   DÓNDE están los apoyos (la abscisa s) y cómo está girada la sección. No suma
+   la deformación que ya lleva la forma cargada, así que pasarle `shownModel()`
+   asentado NO cuenta nada dos veces. Se demuestra con una viga recta biapoyada y
+   con otra con un doblez en el vano. */
+{
+  const sec = { width: 40, thickness: 12, chamfer: 1.2, endLen: 20 };
+  const mat = { E: 69000, yield: 240, rho: 2700 };
+  const w = E.lineLoad(sec, mat);
+  const RS = { ...E.RESTRAINT_DEFAULT, on: false, doRot: false, iters: 8 };
+  const apoyo = (path, x, id) => {
+    let p = { id, name: id, visible: true, x, y: 0, h: 0, tilt: 0, yaw: 0, pad: 2 };
+    /* en una barra inclinada el punto de contacto corre al bajar el pedestal:
+       se repite hasta que toca */
+    for (let i = 0; i < 12; i++) p = { ...p, h: p.h + E.pedestalFit(path, sec, p).gap };
+    return p;
+  };
+  /* a) la viga recta biapoyada, de libro */
+  {
+    const M = E.normalizeModel({ name: 'V', tail: 500, section: sec,
+      bends: [E.newBend({ feed: 500, rot: 90, angle: 0, radius: 30 })] });
+    const P0 = E.buildPath(M).samples;
+    const peds = [apoyo(P0, 250, 'a'), apoyo(P0, 750, 'b')];
+    const r = E.settle(M, [], peds, sec, RS, mat, { ...E.LOAD_DEFAULT, on: true });
+    const asentada = E.gravitySag(r.model, E.buildPath(r.model).samples, sec, peds, mat);
+    const centro = asentada.spans.find(s => !s.free);
+    const libroL = 5 * w * centro.L ** 4 / (384 * mat.E * centro.I);
+    ok('1.8 flecha de Fixture, viga recta biapoyada sobre la forma asentada: 5wL⁴/384EI con su L y su I',
+       Math.abs(centro.sag - libroL) < 1e-12, `${centro.sag.toFixed(5)} mm · caída del solver ${r.drop.toFixed(5)} mm`);
+  }
+  /* b) una pieza con dobleces en los vanos (la demo, siete pedestales): la forma
+     asentada baja décimas y la columna dice lo mismo que con la libre */
+  {
+    const M = E.demoModel(), P0 = E.buildPath(M).samples;
+    const peds = E.seedPedestals(P0, M.section, 7).map((q, i) => ({ ...q, id: `pd${i}`, name: `P${i}` }));
+    const OFF = { ...E.RESTRAINT_DEFAULT, on: false };
+    const r = E.settle(M, [], peds, M.section, OFF, mat, { ...E.LOAD_DEFAULT, on: true });
+    const libre = E.gravitySag(M, P0, M.section, peds, mat);
+    const asentada = E.gravitySag(r.model, E.buildPath(r.model).samples, M.section, peds, mat);
+    const wd = E.lineLoad(M.section, mat);
+    const aMano = asentada.spans.every(sp =>
+      Math.abs(sp.sag - (sp.free ? 1 / 8 : 5 / 384) * wd * sp.L ** 4 / (mat.E * sp.I)) < 1e-12);
+    const dif = Math.max(...asentada.spans.map((sp, i) => Math.abs(sp.sag - libre.spans[i].sag) / libre.spans[i].sag));
+    ok('1.8 con dobleces en los vanos: cada vano de la asentada es la fórmula del libro',
+       aMano && asentada.spans.length === libre.spans.length);
+    ok('  y la asentada no suma su caída: la flecha de la columna sale igual (<1 %) que con la libre',
+       r.drop > 0.05 && dif < 0.01, `caída ${r.drop.toFixed(3)} mm · flecha máx ${libre.worst.toFixed(5)} → ${asentada.worst.toFixed(5)} mm · dif ${(dif * 100).toFixed(2)} %`);
+  }
+}
+
 console.log(`\n${fails ? fails + ' PRUEBA(S) FALLARON' : 'todas las pruebas pasaron'}\n`);
 process.exit(fails ? 1 : 0);

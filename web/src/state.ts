@@ -9,7 +9,7 @@
 import * as E from './engine.ts';
 import type {
   AnchorMode, Bend, Comp, Dataset, DatumMode, Frame, Mark, Model, PathSample, Pedestal, Pin, Place, Proc,
-  Lims, Mat, Restraint, State, BowItem, Tweak, Variant, Springback, AngleSummary, Plan, MeasReport, Board,
+  Lims, Mat, Restraint, State, BowItem, Deviations, Tweak, Variant, Springback, AngleSummary, Plan, MeasReport, Board,
 } from './types.ts';
 import { Matrix4 } from 'three';
 import type { Vector3 } from 'three';
@@ -50,7 +50,7 @@ export const ST: State = {
   mach: { ...E.MACHINE_DEFAULT, cols: [...E.MACHINE_DEFAULT.cols] },
   layers: Object.fromEntries(LAYER_DEF.map(([k, , c]) =>
     [k, { on: !OFF_BY_DEFAULT.includes(k), color: c }])) as State['layers'],
-  view: { exag: 25, cmode: 'dev' },
+  view: { exag: 25, cmode: 'dev', cmp: 'design' },
   datum: 'pivot', mode: 'model', tab: 'model', drawer: null, solo: false, phone: false, pred: null,
   /* lo escribe history.ts; ver por qué en types/state.ts */
   hist: { undo: 0, redo: 0 },
@@ -823,6 +823,21 @@ export function pedCarrying(): { n: number[]; blind: boolean[] } | undefined {
 export const heldOfVariant = (v: Variant): Settled =>
   heldFor(`v-${v.id}`, physModel(v), refModelFree());
 
+/** La pieza de una variante TAL COMO LA DIBUJA LA ESCENA, y la matriz que la
+ *  coloca (anclaje, sin la colocación): la física con su anclaje, o —si se mira
+ *  la sujeta o cargada, `refHeldOn()`— la forma que toma en el fixture con su
+ *  asentamiento. Es lo mismo que construye `scene/build.ts` en su lista `held`,
+ *  escrito una vez para quien tiene que medir lo que se ve (la cercanía, el
+ *  mapa entre modelos): la forma LIBRE es la que se ancla, y la sujeta recibe
+ *  su matriz, para que el fixture no recoloque la pieza. */
+export function shownFormOf(v: Variant): { model: Model; A: Matrix4 } {
+  const m = physModel(v);
+  const A = E.anchorTransform(m, refModelFree(), ST.anchor, pivotK(), ST.datums);
+  if (!refHeldOn()) return { model: m, A };
+  const hr = heldOfVariant(v);
+  return { model: hr.model, A: A.premultiply(settleLocal(hr)) };
+}
+
 /** La pieza CONTRA LA QUE SE MIDE: la sujeta o la libre, según el interruptor.
  *
  *  Un solo sitio donde se decide, y ahí está toda la gracia: de aquí cuelgan las
@@ -944,6 +959,22 @@ export function physRefOf(ds: Dataset, ref?: Model): Model {
   return items ? { ...base, _bow: items } : base;
 }
 
+/** ¿Alguna pieza medida tiene un diseño con pandeo contra el que poder
+ *  compararse? Es lo que decide si se enseña el selector «Comparar contra». */
+export const hasBowCmp = (): boolean => ST.datasets.some(d => !!d.devBow);
+
+/** La desviación que SE MIRA de una pieza: contra el diseño recto (`dev`, por
+ *  defecto) o, si se eligió y la pieza tiene pandeo ligado, contra el diseño con
+ *  su pandeo (`devBow`). Una sola función para que la tabla de Medir, las
+ *  tarjetas, la cinta y los colores de la escena digan lo mismo. La
+ *  compensación, el tablero y el informe de ángulos NO pasan por aquí: leen
+ *  `ds.dev`. */
+export const devOf = (ds: Dataset): Deviations | null | undefined =>
+  (ST.view.cmp === 'bow' && ds.devBow ? ds.devBow : ds.dev);
+
+/** ¿Se está midiendo esta pieza contra el diseño con pandeo ahora mismo? */
+export const cmpBowOn = (ds: Dataset): boolean => ST.view.cmp === 'bow' && !!ds.devBow;
+
 export function computeDev(ds: Dataset): Dataset {
   let ref: Model;
   if (ds.method === 'angles' && ST.model) {
@@ -958,7 +989,7 @@ export function computeDev(ds: Dataset): Dataset {
   ds.devBow = null;
   if (E.modelBow(pr)) {
     const d = E.deviations(pr, ds.model, ST.datum, pivotK());
-    ds.devBow = { point: d.point, pis: d.pis };
+    ds.devBow = d;
   }
   return ds;
 }
@@ -969,7 +1000,13 @@ export function computeDev(ds: Dataset): Dataset {
 export function designOf(ds: Dataset): Model | undefined {
   const b = ds.board;
   if (!b || !b.base || b.base.length !== b.bends.length || !ST.model) return undefined;
-  return E.normalizeModel({ ...ST.model, bends: b.base.map(x => E.bendFrom(x)) });
+  /* La cola es la de DISEÑO: `ST.model` es el tablero y trae la cola con su
+     `tailDelta` (300 + 10 = 310 donde el nominal dice 300). Se toma de la base
+     de la variante con la que se dobló, si sigue existiendo, y si no de la
+     activa. */
+  const v = ST.variants.find(x => x.id === b.vid) || V();
+  return E.normalizeModel({ ...ST.model, ...(v ? { tail: baseModelOf(v).tail } : {}),
+                            bends: b.base.map(x => E.bendFrom(x)) });
 }
 /** El tablero de una pieza por ángulos. Si no lo tiene —un archivo anterior a
  *  la clave— adopta el de AHORA y se queda con él: es lo único que hay, y a

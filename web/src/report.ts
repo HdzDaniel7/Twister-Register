@@ -40,7 +40,7 @@
 import * as E from './engine.ts';
 import { T } from './i18n.ts';
 import type { Model, Orientation, RowLength, Variant } from './types.ts';
-import { ST, REF, pivotK } from './state.ts';
+import { ST, REF, pivotK, heldOn, refHeldOn, hasBowCmp } from './state.ts';
 import { anchorLabel, datumLabel } from './pivotlabel.ts';
 import { captureViews } from './scene.ts';
 import { fx, esc, buildTag } from './panels.ts';
@@ -148,6 +148,25 @@ export function reportHtml(): string {
   const shots = captureViews(['iso', 'top', 'front'],
                              { maxW: ANCHO_VISTA, tipo: 'image/jpeg', calidad: CALIDAD });
   const orient = E.orientations(R);
+
+  /* LAS CONDICIONES en que se hizo el reporte: lo que cambia qué pieza se ve y
+     contra qué se mide. Sin esto, dos reportes del mismo archivo con la carga
+     puesta y quitada no se distinguen a simple vista. */
+  const lotes = ST.variants.filter(x => x.visible).map(x => ({ x, p: E.bowProfileOf(ST.bow, x.id) }))
+    .filter(o => !!o.p);
+  const sino = (b: boolean): string => T(b ? 'rcYes' : 'rcNo');
+  const nPines = ST.pins.filter(p => p.hold).length;
+  const condiciones = `<h2>${T('rcTitle')}</h2>
+  <div class="kv">
+    <div><span>${T('rcBow')}</span> ${lotes.length
+      ? lotes.map(o => `${esc(o.x.name)}: ${esc(o.p!.name)}`).join(' · ') : T('rcBowNone')}</div>
+    <div><span>${T('rcLoad')}</span> ${sino(ST.load.on)}</div>
+    <div><span>${T('rcRestraint')}</span> ${sino(ST.restraint.on)}${ST.restraint.on
+      ? ` · ${T('rcPinsN').replace('{n}', String(nPines))}` : ''}</div>
+    <div><span>${T('rcVs')}</span> ${T(ST.view.cmp === 'bow' && hasBowCmp() ? 'rcVsBow' : 'rcVsDesign')}</div>
+    <div><span>${T('rcPhotos')}</span> ${T(heldOn() && (ST.layers.held.on || refHeldOn())
+      ? 'rcPhotosHeld' : 'rcPhotosFree')}</div>
+  </div>`;
 
   /* LOS MODELOS ENCENDIDOS, en el orden del documento. Es la misma lista que
      decide qué se dibuja en el 3D —`visible`— así que lo que sale en las fotos
@@ -462,6 +481,7 @@ export function reportHtml(): string {
     <div><span>${T('anchor')}</span> ${anchorLab}</div>
     <div><span>${T('stDatum')}</span> ${datumLab}</div>
   </div>
+  ${condiciones}
   <div class="shots">${shots.map(([n, u], i) =>
     `<figure class="${i === 0 ? 'wide' : ''}"><img src="${u}" alt="${capt[n] || n}">
      <figcaption>${capt[n] || n}</figcaption></figure>`).join('')}</div>

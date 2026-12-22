@@ -18,13 +18,17 @@ import { commit } from '../history.ts';
 import { angUI, angleDs } from '../../panels/angles.ts';
 import { ptUI } from '../../ptstate.ts';
 import { bowUI, bowCur } from '../../panels/bow.ts';
+import { bowRedraw, bowLeg, bowDir, bowShape } from '../bowedit.ts';
 
 export function bindClick(): void {
   $('#tabs')!.addEventListener('click', e => {
     const t = (e.target as HTMLElement).closest('[data-t]') as HTMLElement | null;
     if (!t) return;
+    const antes = ST.tab;
     ST.tab = t.dataset.t as string;
     renderShell(); renderRight();
+    /* el resalte 3D del pandeo vive solo con su pestaña abierta */
+    if (antes !== ST.tab && (antes === 'bow' || ST.tab === 'bow')) rebuildScene();
   });
 
   /* Los plegables recuerdan su estado entre repintados (ver `fold()`).
@@ -70,8 +74,8 @@ function onClick(e: MouseEvent): void {
       if (Object.keys(campo.dataset).length) return;
     }
     const t = (e.target as HTMLElement).closest(
-      '[data-a],[data-v],[data-dm],[data-l],[data-th],[data-md],[data-dr],[data-dx],[data-dsel],[data-cm],[data-mx],[data-px],' +
-      '[data-mm],[data-pa],[data-pdof],[data-arv],[data-vsel],[data-vx],[data-vd],[data-vr],[data-r],[data-pnx],[data-hv],[data-sk],[data-km],[data-dtb],[data-bx],[data-bs]') as HTMLElement | null;
+      '[data-a],[data-v],[data-dm],[data-l],[data-th],[data-md],[data-dr],[data-dx],[data-dsel],[data-cm],[data-cmp],[data-mx],[data-px],' +
+      '[data-mm],[data-pa],[data-pdof],[data-arv],[data-vsel],[data-vx],[data-vd],[data-vr],[data-r],[data-pnx],[data-hv],[data-sk],[data-km],[data-dtb],[data-bx],[data-bs],[data-bc],[data-bpd],[data-bph],[data-bpl]') as HTMLElement | null;
     if (!t) return;
     const d = t.dataset;
     /* los botones de la lista de varios puntos: `acción[:id[:valor]]`. Tocan el
@@ -90,11 +94,15 @@ function onClick(e: MouseEvent): void {
     /* pandeo: borrar un pandeo de la tabla, o seleccionar su fila */
     if (d.bx !== undefined) {
       const p = bowCur();
-      if (p) { p.items.splice(+d.bx, 1); bowUI.item = -1; }
-      renderLeft(); renderRight(); rebuildScene();
+      if (p) { p.items.splice(+d.bx, 1); bowUI.item = -1; bowUI.sgn = {}; }
+      bowRedraw(true);
       return;
     }
-    if (d.bs !== undefined) { bowUI.item = +d.bs; renderRight(); return; }
+    /* elegir un pandeo (fila de la tabla o ficha): solo cambia lo que se edita */
+    if (d.bs !== undefined || d.bc !== undefined) { bowUI.item = +(d.bs ?? d.bc ?? -1); bowRedraw(false); return; }
+    if (d.bpl !== undefined) { bowLeg(+d.bpl); return; }
+    if (d.bpd !== undefined) { bowDir(d.bpd); return; }
+    if (d.bph !== undefined) { bowShape(d.bph); return; }
     if (d.l !== undefined) { setLang(d.l); renderAll(); return; }
     if (d.th !== undefined) { setTheme(d.th); return; }
     if (d.md !== undefined) { setMode(d.md as Mode); return; }
@@ -102,6 +110,13 @@ function onClick(e: MouseEvent): void {
     if (d.dr !== undefined) { openDrawer(ST.drawer === d.dr ? null : d.dr); return; }
     if (d.v !== undefined) { d.v === 'fit' ? fitView() : setView(d.v as ViewName); return; }
     if (d.cm !== undefined) { ST.view.cmode = d.cm as 'solid' | 'dev' | 'map'; renderShell(); rebuildScene(); return; }
+    /* «Comparar contra»: solo cambia lo que se MIRA (Medir y colores de la
+       escena). Es estado de vista, como `cmode`: ni toca la compensación ni
+       apila un paso. */
+    if (d.cmp !== undefined) {
+      ST.view.cmp = d.cmp === 'bow' ? 'bow' : 'design';
+      renderAll(); rebuildScene(); drawRibbon(); return;
+    }
     if (d.dm !== undefined) { ST.datum = d.dm as DatumMode; refresh(); return; }
     /* el método de medida: nube/CSV o por ángulos. Es estado de interfaz, no
        del documento, así que ni toca ST ni apila un paso. */

@@ -25,7 +25,8 @@
    cuesta más energía que doblar uno largo, así que la corrección se va sola a
    donde la barra es más flexible. La energía de una viga con un codo de Δθ
    repartido en una longitud L es `EI·Δθ²/(2L)`, o sea que el peso de cada
-   estación es proporcional a `EI/L`.
+   estación es proporcional a `EI/L`, con la I del eje de esa estación
+   (`sectionIBend()`: Iz de plano, Iy de canto).
 
    **Y aquí hay una propiedad que conviene entender antes de tocar nada: con
    sección constante, la FORMA no depende de E.** El módulo elástico multiplica
@@ -44,10 +45,10 @@
    ========================================================================= */
 import { Vector3 } from 'three';
 import { clamp, solveDense, D2R, R2D } from './math.ts';
-import { buildPath, rowLengths, tailStraight, PATH_SEG } from './kinematics.ts';
+import { buildPath, rowLengths, tailStraight, axisAngles, PATH_SEG } from './kinematics.ts';
 import { normalizeModel } from './bend.ts';
 import { TABLE_Z, pedestalFit } from './fixture.ts';
-import { sectionDrop, sectionHalf, sectionFibre } from './section.ts';
+import { sectionDrop, sectionHalf, sectionFibre, sectionI, sectionIBend } from './section.ts';
 import { sampleAt } from './path.ts';
 import { nearestToSegment } from './contact.ts';
 import type { Model, PathSample, Section, Pin, Pedestal, Mat, Restraint } from '../types.ts';
@@ -393,23 +394,28 @@ export function kinksOf(u: number[], nb: number, doRot: boolean): { angle: numbe
  *  corregirla en una copia dejaba a la otra pestaña diciendo otra cosa sobre la
  *  misma barra.
  *
+ *  `ejes` son los ejes absolutos de doblado de cada estación (`axisAngles()` de
+ *  la pieza libre): deciden qué fibra manda con el codo de ángulo —de canto es
+ *  el ancho, no el espesor—. Sin ellos se asume todo de plano.
+ *
  *  `E` se lee con `|| 0` porque la carga lo exige así —sin módulo no hay
  *  esfuerzo que decir— y en el amarre `normMat()` ya garantiza que no es cero,
  *  así que para él no cambia nada. */
 export function elasticReport(kink: { angle: number; rot: number }[], span: number[],
-                              sec: Section, mat: Mat
+                              sec: Section, mat: Mat, ejes: number[] = []
 ): Pick<Restrained, 'curv' | 'stress' | 'worst' | 'worstAt'> {
   /* La curvatura elástica de cada estación: el codo total repartido en su tramo
      libre. Ángulo y rodado se suman en cuadratura porque son dos flexiones en
      planos perpendiculares, no dos números que se puedan sumar. */
   const curv = kink.map((k, i) => Math.hypot(k.angle, k.rot) * D2R / span[i]);
   /* σ = E·c·κ. La fibra más lejana es media sección: con el codo de ángulo
-     manda el espesor y con el de rodado manda el ancho, así que se toma la que
+     manda lo que mide la sección en el plano de esa estación (espesor de plano,
+     ancho de canto) y con el de rodado manda el ancho, así que se toma la que
      de verdad trabaja en cada estación. No hace falta la inercia: se cancela
      entre el momento y el módulo resistente. */
-  const cOf = (k: { angle: number; rot: number }): number =>
-    sectionFibre(sec, Math.abs(k.rot) > Math.abs(k.angle));
-  const stress = kink.map((k, i) => (mat.E || 0) * cOf(k) * curv[i]);
+  const cOf = (k: { angle: number; rot: number }, i: number): number =>
+    sectionFibre(sec, Math.abs(k.rot) > Math.abs(k.angle), ejes[i] || 0);
+  const stress = kink.map((k, i) => (mat.E || 0) * cOf(k, i) * curv[i]);
   let worst = 0, worstAt = -1;
   stress.forEach((s, i) => {
     const q = mat.yield > 0 ? s / mat.yield : 0;
@@ -628,15 +634,20 @@ export function restrain(model: Model, pins: Pin[], sec: Section,
   const doRot = !!opt.doRot;
   const nb = model.bends.length;
   const nu = doRot ? 2 * nb : nb;
-  /* Rigidez de cada incógnita: EI/L, con EI constante y por tanto irrelevante
-     para el reparto (ver la cabecera). El rodado cede más que el ángulo por
-     `ROT_STIFF_FAC`, que es el mismo número que usa la `K` de `settle()` en
-     engine/load.ts; el porqué, las cifras y qué respuesta lo va a cambiar están
-     junto a la constante. */
+  /* Rigidez de cada incógnita: EI/L, con E constante y por tanto irrelevante
+     para el reparto (ver la cabecera). La I del codo de ángulo es la de su eje
+     —`sectionIBend()`, la misma que usa `settle()`—, y aquí va como cociente
+     contra Iz: de plano vale 1 y sale 1/L tal cual, de canto cede menos. El
+     rodado cede más que el ángulo por `ROT_STIFF_FAC` (sobre Iz, sin tocar), que
+     es el mismo número que usa la `K` de `settle()` en engine/load.ts; el
+     porqué, las cifras y qué respuesta lo va a cambiar están junto a la
+     constante. */
   const span = stationSpans(model);
+  const ejes = axisAngles(model);
+  const Iz = sectionI(sec).Iz;
   const stiff: number[] = [];
   for (let i = 0; i < nb; i++) {
-    stiff.push(1 / span[i]);
+    stiff.push((Iz > 0 ? sectionIBend(sec, ejes[i]) / Iz : 1) / span[i]);
     if (doRot) stiff.push(ROT_STIFF_FAC / span[i]);
   }
 
@@ -683,7 +694,10 @@ export function restrain(model: Model, pins: Pin[], sec: Section,
         b.push(g);
       }
       const lam = Math.max(1e-9, (tr / nu)) * Math.max(1e-3, opt.damp);
-      for (let i = 0; i < nu; i++) A[i][i] += lam * stiff[i] / (stiff[0] || 1);
+      /* se normaliza por la rigidez de DE PLANO del primer tramo y no por
+         `stiff[0]`: si el primer doblez es de canto `stiff[0]` cambiaría, y con
+         él lo que significa `damp` para todas las demás. */
+      for (let i = 0; i < nu; i++) A[i][i] += lam * stiff[i] / (1 / span[0] || 1);
       const step = solveDense(A, b);
       if (!step) break;
       /* Paso topado: un salto de más de 5° por iteración no es elasticidad, es el
@@ -723,7 +737,7 @@ export function restrain(model: Model, pins: Pin[], sec: Section,
      `ok`, que dice si la forma respeta TODO el fixture. */
   const pinIdx = act.map((a, i) => (a.pin ? i : -1)).filter(i => i >= 0);
   return {
-    model: held, kink, ...elasticReport(kink, span, sec, mat),
+    model: held, kink, ...elasticReport(kink, span, sec, mat, axisAngles(model)),
     res: pinIdx.map(i => r[i]), ok: Math.max(0, ...r.map(Math.abs)) <= opt.tol, iters: it,
     held: pinIdx.map(i => act[i].k),
   };

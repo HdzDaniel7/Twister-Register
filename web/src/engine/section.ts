@@ -212,15 +212,32 @@ export const sectionDepth = (sec: Section, ejeDeg: number): number => {
 /** La fibra más lejana del eje neutro, mm, para σ = E·c·κ.
  *
  *  Media sección, y cuál depende de contra qué se dobla: con el codo de ÁNGULO
- *  manda el espesor y con el de RODADO manda el ancho, así que se pide la que de
- *  verdad trabaja en esa estación. En una redonda son la misma. No hace falta la
- *  inercia: se cancela entre el momento y el módulo resistente.
+ *  manda lo que mide la sección EN EL PLANO de esa estación (`sectionDepth` con
+ *  su eje absoluto: el espesor de plano, el ancho de canto) y con el de RODADO
+ *  manda el ancho. En una redonda son la misma. No hace falta la inercia: se
+ *  cancela entre el momento y el módulo resistente.
  *
  *  Hueca o maciza da igual AQUÍ, y conviene entender por qué: la fibra es la
  *  distancia al borde, y el borde de un tubo está donde el del macizo. Lo que el
  *  hueco cambia es el momento que hace falta para curvarlo, no dónde duele. */
-export const sectionFibre = (sec: Section, rotManda: boolean): number =>
-  (sec.kind === 'round' ? sec.width / 2 : (rotManda ? sec.width : sec.thickness) / 2);
+export const sectionFibre = (sec: Section, rotManda: boolean, ejeDeg = 0): number =>
+  (sec.kind === 'round' ? sec.width / 2
+    : rotManda ? sec.width / 2 : sectionDepth(sec, ejeDeg) / 2);
+
+/** La inercia con que cede el codo de ÁNGULO de una estación cuyo eje de doblado
+ *  está a `ejeDeg` (absoluto, como `axisAngles()`), mm⁴.
+ *
+ *  La incógnita de ángulo IMPONE una curvatura alrededor de ese eje, así que su
+ *  energía lleva la forma cuadrática directa I = Iz·cos² + Iy·sin²: de plano
+ *  es Iz y de canto Iy. No es la inversa de `sagI()`: aquella es para una carga
+ *  impuesta (ahí manda la flexibilidad), esta para un giro impuesto (manda la
+ *  rigidez). De plano devuelve `Iz` tal cual, ni un bit de diferencia. */
+export function sectionIBend(sec: Section, ejeDeg: number): number {
+  const { Iz, Iy } = sectionI(sec);
+  if (Iz === Iy) return Iz;
+  const a = ejeDeg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  return ejeDeg === 0 ? Iz : Iz * c * c + Iy * s * s;
+}
 
 /** El contorno exterior de la sección en el plano `(y, z)` de la muestra, como
  *  pares `[a, b]` que multiplican a `y` y a `z`. Lo usa el 3D.

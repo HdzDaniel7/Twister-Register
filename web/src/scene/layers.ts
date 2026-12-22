@@ -18,13 +18,15 @@ import * as E from '../engine.ts';
 import {
   ST, pivotK, shownPath, marksPis, refModelFree, heldResult, heldOn, heldOfVariant, placeMatrix,
   refHeldOn, pedCarrying, datumResult, settleLocal, frameMatrix, bowedPath, REF, physRefOf,
+  devOf, cmpBowOn, shownFormOf,
 } from '../state.ts';
+import { bowSelItem } from '../bowstate.ts';
 import { groups, cssVar, devThreeColor, ghost, solidMat, extraLabels, sharedGeometry } from './stage.ts';
 import { barGeometry } from './geometry.ts';
 import { ptVisible, ptResult, ptSceneMatrix, ptToScene, ptResultMatrix } from '../ptstate.ts';
 import { proxVisible, proxResult, proxUI } from '../proxstate.ts';
 import type { SceneCtx, DevFn } from './types.ts';
-import type { Model, Dataset } from '../types.ts';
+import type { Model, Dataset, PathSample } from '../types.ts';
 import type { PtShape } from '../types.ts';
 
 /* --- rejilla y pedestales: van en `world`, que la colocación no toca ---
@@ -283,12 +285,12 @@ export function layerVariants(ctx: SceneCtx): void {
 }
 
 /* --- barras medidas --------------------------------------------------- */
-/* Lo que la ESCENA compara de una pieza medida: si su modelo es pandeado, contra
-   la pandeada (`devBow`, ver computeDev); si no, contra el diseño (`dev`). La
-   tabla, el informe y la compensación leen `dev` siempre. */
-const scenePis = (ds: Dataset) => (ds.devBow ? ds.devBow.pis : ds.pis);
-const scenePoint = (ds: Dataset): number[] | null =>
-  (ds.devBow ? ds.devBow.point : ds.dev ? ds.dev.point : null);
+/* Lo que la ESCENA compara de una pieza medida: lo mismo que la tabla de Medir,
+   según «Comparar contra» (`devOf`): el diseño recto, o la pandeada si se
+   eligió y la pieza la tiene (`devBow`, ver computeDev). La compensación y el
+   informe de ángulos leen `dev` siempre. */
+const scenePis = (ds: Dataset) => (devOf(ds) ? devOf(ds)!.pis : ds.pis);
+const scenePoint = (ds: Dataset): number[] | null => (devOf(ds) ? devOf(ds)!.point : null);
 
 export function layerMeasured(ctx: SceneCtx): void {
   const { M, Axf, L } = ctx;
@@ -299,9 +301,11 @@ export function layerMeasured(ctx: SceneCtx): void {
       const base = new Color(ds.color);
       /* «Color: desviación»: punto a punto, la distancia de la pieza colocada
          como en sus cifras a su referencia FÍSICA en la misma abscisa del
-         material —el diseño, con el pandeo de su modelo si es pandeado—. */
+         material —el diseño recto, o con el pandeo de su modelo si así se
+         eligió en «Comparar contra»—. */
       const dv = ST.view.cmode === 'dev' && ds.dev
-        ? E.devAlong(physRefOf(ds), ds.model, ST.datum, pivotK()) : null;
+        ? E.devAlong(cmpBowOn(ds) ? physRefOf(ds) : E.straightModel(physRefOf(ds)),
+                     ds.model, ST.datum, pivotK()) : null;
       const g = barGeometry(p2, M.section, q => {
         if (dv) {
           const c = devThreeColor(dv(q.s), M.tol.point);
@@ -523,7 +527,12 @@ export function layerPoints(ctx: SceneCtx): void {
 
 /* --- vectores de desviación (piezas medidas) -------------------------- */
 export function layerDev(ctx: SceneCtx): void {
-  const { M, nomPis, Axf, L } = ctx;
+  const { M, Axf, L, act } = ctx;
+  /* El origen de cada vector es el diseño contra el que se mide. Con la activa
+     pandeada, `nomPis` son los PI de la pandeada: sirven con «Diseño + pandeo»;
+     con «Diseño» el origen son los de su forma RECTA, con el mismo anclaje. */
+  const nomPis = ST.view.cmp !== 'bow' && act && E.modelBow(act.m)
+    ? E.applyMat(Axf, E.fk(E.straightModel(act.m)).pis) : ctx.nomPis;
   if (L.dev.on && ST.datasets.length) {
     /* TOPE de la exageración. El vector se dibuja ×exag para que una décima se
        vea, pero con una punta a 20 mm y ×25 salen barras de medio metro que
@@ -864,6 +873,60 @@ export function layerBow(ctx: SceneCtx): void {
   }
 }
 
+/* --- el pandeo elegido, resaltado en la pieza (Diseño › Pandeo) ---------
+   Adorno de interfaz: solo existe con la pestaña Pandeo abierta y un pandeo
+   elegido. No entra en ST, ni en el JSON, ni en el deshacer, ni en el reporte
+   ni en el STEP. Pinta el tramo SOBRE la pieza activa tal como se muestra
+   (recta o pandeada, libre o sujeta) y una flecha hacia donde apunta la panza,
+   en el centro del tramo o —si ahí hay un doblez— en la recta más cercana. */
+function sampleAtS(S: PathSample[], s: number): PathSample {
+  if (s <= S[0].s) return S[0];
+  const n = S.length - 1;
+  if (s >= S[n].s) return S[n];
+  let lo = 0, hi = n;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m].s <= s) lo = m; else hi = m; }
+  const a = S[lo], b = S[hi], u = b.s > a.s ? (s - a.s) / (b.s - a.s) : 0;
+  const mix = (p: Vector3, q: Vector3): Vector3 => p.clone().lerp(q, u).normalize();
+  return { p: a.p.clone().lerp(b.p, u), x: mix(a.x, b.x), y: mix(a.y, b.y), z: mix(a.z, b.z), s };
+}
+
+export function layerBowHl(ctx: SceneCtx): void {
+  if (ST.mode !== 'model' || ST.tab !== 'bow') return;
+  const it = bowSelItem();
+  const e = ctx.primary.find(x => x.v.id === ST.active) || ctx.act;
+  if (!it || !e || e.path.samples.length < 2) return;
+  const S = e.path.samples, Z = E.bowZones(e.m);
+  const [a, b] = E.bowSpan(it, Z.total);
+  if (!(b - a > 0.5)) return;
+  const sub: PathSample[] = [sampleAtS(S, a), ...S.filter(q => q.s > a + 1e-6 && q.s < b - 1e-6), sampleAtS(S, b)];
+  const hot = '#FFB020';
+  const g = barGeometry({ ...e.path, samples: sub, total: b - a } as typeof e.path, ctx.M.section, null);
+  const m = new Mesh(g, new MeshBasicMaterial({
+    color: hot, transparent: true, opacity: .5, depthTest: false, side: DoubleSide }));
+  m.renderOrder = 996; m.applyMatrix4(e.A); groups.bowhl.add(m);
+  const w = ghost(g, hot, .95);
+  w.renderOrder = 997; w.applyMatrix4(e.A); groups.bowhl.add(w);
+
+  /* flecha: T = y local, W = z local; el signo de `dev` dice hacia dónde */
+  const q = sampleAtS(S, E.bowArrowStation(Z, a, b));
+  const sg = it.dev < 0 ? -1 : 1;
+  const dir = (it.dir === 'W' ? q.z : q.y).clone().multiplyScalar(sg).transformDirection(e.A);
+  const half = (it.dir === 'W' ? ctx.M.section.width : ctx.M.section.thickness) / 2;
+  const len = Math.max(40, Math.min(160, (b - a) * 0.2));
+  const p0 = q.p.clone().applyMatrix4(e.A);
+  const p1 = p0.clone().addScaledVector(dir, half + len);
+  const ln = new Line(new BufferGeometry().setFromPoints([p0.clone().addScaledVector(dir, half), p1]),
+    new LineBasicMaterial({ color: hot, depthTest: false }));
+  ln.renderOrder = 998; groups.bowhl.add(ln);
+  const r = Math.max(4, len / 8);
+  const cone = new Mesh(sharedGeometry('coneBow', () => new CylinderGeometry(0, 1.1, 1.8, 10)),
+    new MeshBasicMaterial({ color: hot, depthTest: false }));
+  cone.scale.setScalar(r);
+  cone.quaternion.copy(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), dir));
+  cone.position.copy(p1).addScaledVector(dir, r * .9);
+  cone.renderOrder = 998; groups.bowhl.add(cone);
+}
+
 /* --- mapa de calor ENTRE MODELOS («Color: entre modelos» en Vista) ------- */
 /* Cada barra visible, tal como se muestra (libre o sujeta, recta o pandeada
    según su material), coloreada punto a punto por la distancia a la barra de
@@ -880,9 +943,15 @@ export function layerMap(ctx: SceneCtx): void {
   if (!mapOn() || !primary.length) return;
   const rid = REF()?.id;
   const re = primary.find(e => e.v.id === rid);
-  /* la referencia fuera de pantalla: su forma libre, colocada sobre sí misma */
-  const rm = re ? re.m : refModelFree();
-  const RA = re ? re.A : new Matrix4();
+  /* la referencia fuera de pantalla: colocada sobre sí misma y en la MISMA
+     condición que las barras que se pintan —sujeta o cargada, con su
+     asentamiento, si ellas lo están—; si no, la libre. Comparar barras sujetas
+     contra una referencia libre pintaba como desvío lo que hace el fixture. */
+  let rm = refModelFree(), RA = new Matrix4();
+  if (re) { rm = re.m; RA = re.A; }
+  else if (refHeldOn() && ctx.held.length && REF()) {
+    ({ model: rm, A: RA } = shownFormOf(REF()!));
+  }
   const RS = re ? re.path.samples : E.buildPath(rm).samples;
   const tol = M.tol.point;
   for (const e of primary) {

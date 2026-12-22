@@ -4,7 +4,7 @@
    ========================================================================= */
 import * as E from '../engine.ts';
 import { T } from '../i18n.ts';
-import { ST, activeDataset, activeShift, heldResult, heldOn } from '../state.ts';
+import { ST, activeDataset, activeShift, heldResult, heldOn, devOf } from '../state.ts';
 import { anchorLabel, datumLabel } from '../pivotlabel.ts';
 import { $, fx, cls, esc } from './fmt.ts';
 
@@ -69,9 +69,9 @@ export function renderStatus(): void {
    <div class="c">${T('anchor')} <b>${anchorLab}</b></div>
    <div class="c" title="${esc(T('dTipTip'))}">${T('dTip')} <b class="${shift > .01 ? '' : 'v-dim'}">${fx(shift, 2)} mm</b></div>
    <div class="c">${T('stDatum')} <b>${datumLabel()}</b></div>
-   <div class="c">${T('stMax')} <b class="${D ? cls(D.dev!.maxA, M.tol.angle) : ''}">${D ? fx(D.dev!.maxA, 3) + ' °' : '—'}</b></div>
+   <div class="c">${T('stMax')} <b class="${D ? cls(devOf(D)!.maxA, M.tol.angle) : ''}">${D ? fx(devOf(D)!.maxA, 3) + ' °' : '—'}</b></div>
    <div class="c">${T('stUnits')} <b>mm / °</b></div>
    ${held()}
-   <div class="c">${D ? `<span class="chip ${D.dev!.out ? 'bad' : 'ok'}">${D.dev!.out ? T('bad') : T('ok')}</span>` : ''}</div>
+   <div class="c">${D ? `<span class="chip ${devOf(D)!.out ? 'bad' : 'ok'}">${devOf(D)!.out ? T('bad') : T('ok')}</span>` : ''}</div>
    <div class="c ver${BUILD.sucio ? ' v-bad' : ''}" title="${esc(T('stVerTip') + (BUILD.fecha ? ' — ' + BUILD.fecha : ''))}">${T('stVer')} <b>${esc(buildTag())}</b></div>`;
 }

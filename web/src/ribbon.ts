@@ -9,7 +9,7 @@
    Sin pieza medida, y con la activa distinta de la referencia, muestra el Δ
    desvío entre variantes.                                                   */
 import * as E from './engine.ts';
-import { ST, activeDataset, refModel, shownModel } from './state.ts';
+import { ST, activeDataset, refModel, shownModel, devOf } from './state.ts';
 import { T } from './i18n.ts';
 import { devCssColor, cssVar } from './scene.ts';
 import { $ } from './dom.ts';
@@ -124,7 +124,7 @@ export function drawRibbon(): void {
   const pos = E.bendStations(M);
   /* computeDev() rellena `dev` al dar de alta la pieza medida. */
   const dev = pos.map((_, i) =>
-    (D && i < D.dev!.theta.length) ? Math.abs(D.dev!.theta[i])
+    (D && i < devOf(D)!.theta.length) ? Math.abs(devOf(D)!.theta[i])
       : (refB && i < refB.length && i < curB.length)
         ? Math.abs(E.bendTheta(curB[i]) - E.bendTheta(refB[i]))
         : null);

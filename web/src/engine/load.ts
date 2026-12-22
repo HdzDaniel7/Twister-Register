@@ -52,11 +52,11 @@
    ========================================================================= */
 import { Matrix4, Vector3 } from 'three';
 import { solveDense, D2R, clamp } from './math.ts';
-import { buildPath, fk, PATH_SEG } from './kinematics.ts';
+import { buildPath, fk, axisAngles, PATH_SEG } from './kinematics.ts';
 import { pedestalFit, cradleBox, placePath } from './fixture.ts';
 import { sampleAt } from './path.ts';
 import { lineLoad } from './sag.ts';
-import { sectionI } from './section.ts';
+import { sectionI, sectionIBend } from './section.ts';
 import {
   MAT_DEFAULT, RESTRAINT_DEFAULT, ROT_STIFF_FAC, pinFit, restrain, restrainedFree,
   stationSpans, withDelta, gapAt, kinksOf, elasticReport, contactDrift, CONTACT_PASSES,
@@ -864,10 +864,10 @@ function solveContacts(model: Model, pins: Pin[], peds: Pedestal[], sec: Section
      cuelga— al revés que en el amarre, donde se cancelaba. Sin carga vuelve a
      cancelarse: la rigidez y el muelle crecen los dos con E.
 
-     `I` es la de la flexión que el codo de ángulo produce, la misma que ya
-     supone el cálculo de esfuerzo de `restrain()` al tomar `thickness/2` como
-     fibra extrema. El rodado cede más que el ángulo por `ROT_STIFF_FAC`, que es
-     el MISMO número que reparte el amarre en engine/pins.ts —por eso se importa
+     `I` del codo de ángulo es la de su eje de doblado, `sectionIBend()`: Iz de
+     plano e Iy de canto, la misma sección en el plano que ya supone el cálculo
+     de esfuerzo de `elasticReport()`. El rodado cede más que el ángulo por
+     `ROT_STIFF_FAC`, que es el MISMO número que reparte el amarre en engine/pins.ts —por eso se importa
      en vez de teclearlo—; el porqué, las cifras de cuánto se aparta de la
      torsión real de la sección y qué respuesta lo va a cambiar están junto a la
      constante.
@@ -876,15 +876,23 @@ function solveContacts(model: Model, pins: Pin[], peds: Pedestal[], sec: Section
      pasa a N·mm/grado² con D2R². */
   const Ia = sectionI(sec).Iz;
   const span = stationSpans(model);
+  const ejes = axisAngles(model);
   const K: number[] = [];
   for (let i = 0; i < nb; i++) {
-    K.push(E0 * Ia / span[i] * D2R * D2R);
+    K.push(E0 * sectionIBend(sec, ejes[i]) / span[i] * D2R * D2R);
     if (doRot) K.push(ROT_STIFF_FAC * E0 * Ia / span[i] * D2R * D2R);
   }
   /* El sólido rígido no tiene rigidez: lo que va aquí es la regularización, y
      por eso entra también en la energía —es un muelle de verdad, aunque
      blando—: así el gradiente y Φ cuentan la misma historia. */
   if (rig) K.push(rig.kt, rig.kr, rig.kr);
+  /* κ se queda en la inercia de PLANO aunque haya estaciones de canto (Iy, 11
+     veces más rígidas): seguir a la más rígida endurecía el muelle 11 veces
+     frente a las estaciones de plano y el caso de la palanca de la pantalla
+     (un pedestal suelto tras una estación) dejaba de converger. Medido el
+     2026-12-22 con la demo: con κ sobre Iy, 7 vueltas y `ok` falso; sobre Iz, 4
+     vueltas y `ok`. Con la estación de canto el muelle sigue siendo ~9 000 veces
+     más duro que ella. */
   const kap = CONTACT_K * E0 * Ia / Math.max(1, total ** 3);
 
   const elastic = (u: number[]): number => {
@@ -1030,7 +1038,7 @@ function settleShape(model: Model, pins: Pin[], peds: Pedestal[], sec: Section,
 
     const model2 = withDelta(model, u, doRot);
     const kink = kinksOf(u.slice(0, nu), nb, doRot);
-    const { curv, stress, worst, worstAt } = elasticReport(kink, stationSpans(model), sec, mat);
+    const { curv, stress, worst, worstAt } = elasticReport(kink, stationSpans(model), sec, mat, axisAngles(model));
 
     /* Cuánto se movió la pieza: contra la LIBRE, que es la forma que tendría sin
        fixture y sin peso. Incluye por tanto lo que hacen los pines y lo que hace
@@ -1122,7 +1130,7 @@ function settleShape(model: Model, pins: Pin[], peds: Pedestal[], sec: Section,
     const pinsIn = s.pb.cs.filter(c => c.pin);
     const res = pinsIn.map(c => s.pb.gapOf(s.eq.P, c));
     return {
-      model: m2, kink, ...elasticReport(kink, stationSpans(model), sec, mat),
+      model: m2, kink, ...elasticReport(kink, stationSpans(model), sec, mat, axisAngles(model)),
       res, ok: !s.eq.stuck && dentro(m2) <= lim, iters: r.iters + s.it,
       /* sujetan los que quedaron tocando: sin peso no hay reacción que contar,
          y un pin que la barra dejó atrás no sujeta nada */

@@ -13,7 +13,7 @@
    Las listas blancas salen de los objetos *_DEFAULT congelados: asi no pueden
    quedarse atras cuando alguien agregue un campo.                          */
 import * as E from '../../engine.ts';
-import { ST, V, syncModel, recomputeAll, bowChanged, seedDatums321, setDatum, setPlaceIn, setPlaceAngle, plAtText } from '../../state.ts';
+import { ST, V, syncModel, recomputeAll, seedDatums321, setDatum, setPlaceIn, setPlaceAngle, plAtText } from '../../state.ts';
 import { rebuildScene } from '../../scene.ts';
 import { renderShell, renderLeft, renderRight, renderStatus, renderPanels } from '../../panels.ts';
 import type { AnchorMode, DeltaKey } from '../../types.ts';
@@ -27,6 +27,7 @@ import { angUI, angleDs, angVals, angRepIdx, parseDec, angSummary, angDispToAbs 
 import { setBoard, setReportVals, setReportUse, renameReport, reportsOf, renameDataset, syncPlan, setPlanName, setPlanNominal } from '../../state.ts';
 import { drawRibbon } from '../../ribbon.ts';
 import { bowUI, bowCur } from '../../panels/bow.ts';
+import { bowRedraw, bowField } from '../bowedit.ts';
 import { proxUI } from '../../proxstate.ts';
 import type { ProxAxis } from '../../engine/proximity.ts';
 import { ptUI, setPtEditTyped, setPtTarget, setPtMeas, setPtBoard } from '../../ptstate.ts';
@@ -130,13 +131,6 @@ function onChange(e: Event): void {
    exageración y la referencia no entran en el documento); `data-bi` + `data-k`
    = una celda de la tabla de pandeos; `data-bm` = el material de una variante
    en Modelos (vacío = recto). */
-/** Repinta tras tocar el pandeo. Un modelo con lote ES la pandeada, así que
- *  lo que la mira —amarre, fixture, cotas, piezas medidas— se recalcula. Con
- *  `full` en false (vistas del panel) basta con repintar. */
-function bowRedraw(full: boolean): void {
-  if (full) bowChanged();
-  renderLeft(); renderRight(); renderStatus(); rebuildScene();
-}
 function onBow(t: HTMLInputElement, d: DOMStringMap): boolean {
   if (d.bm !== undefined) {
     if (!variantById(d.bm)) return true;
@@ -159,18 +153,28 @@ function onBow(t: HTMLInputElement, d: DOMStringMap): boolean {
     bowRedraw(true);
     return true;
   }
+  if (d.bq !== undefined) { bowField(d.bq, t.value, d.k); return true; }
   if (d.bw === undefined) return false;
   const p = bowCur();
+  /* el lote que se MUESTRA, la exageración y la referencia son de pantalla:
+     el documento no cambia y no hay nada que recalcular, solo repintar */
+  let full = true;
   switch (d.bw) {
     case 'on': ST.bow.on = t.checked; break;
-    case 'sel': bowUI.sel = t.value; bowUI.item = -1; break;
+    case 'sel': bowUI.sel = t.value; bowUI.item = -1; full = false; break;
+    case 'link': {
+      const vid = ST.active;
+      if (!p || !vid) break;
+      if (t.checked) ST.bow.link[vid] = p.id; else if (ST.bow.link[vid] === p.id) delete ST.bow.link[vid];
+      break;
+    }
     case 'name': if (p && t.value.trim()) p.name = t.value.trim(); break;
     case 'spread': { const n = parseDec(t.value); if (p && n !== null) p.spread = E.clamp(n, 0, 100); break; }
-    case 'exag': bowUI.exag = Math.max(0, +t.value || 0); break;
-    case 'ref': bowUI.ref = t.value === 'tan' ? 'tan' : 'chord'; break;
+    case 'exag': bowUI.exag = Math.max(0, +t.value || 0); full = false; break;
+    case 'ref': bowUI.ref = t.value === 'tan' ? 'tan' : 'chord'; full = false; break;
     default: return true;
   }
-  bowRedraw(true);
+  bowRedraw(full);
   return true;
 }
 

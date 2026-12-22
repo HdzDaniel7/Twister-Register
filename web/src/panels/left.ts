@@ -9,7 +9,7 @@ import type { Variant } from '../types.ts';
 import { shopShow, SHOP_ORDER } from '../i18n/axes.ts';
 import type { Frame } from '../types.ts';
 import { piName, pivotName } from '../pivotlabel.ts';
-import { ST, pivotK, LAYER_DEF, refModel, heldOfVariant, heldOn, pivotShown, plAtText } from '../state.ts';
+import { ST, pivotK, LAYER_DEF, refModel, heldOfVariant, heldOn, pivotShown, plAtText, devOf } from '../state.ts';
 import { $, fx, esc, cls, nfield, srcTag, fold } from './fmt.ts';
 import { saveFocus, restoreFocus, commitFocusIn } from './focus.ts';
 import { proxPane } from './prox.ts';
@@ -287,9 +287,9 @@ const DRAWERS: Record<string, () => string> = {
           ${srcTag(d.src)}
           <button class="xbtn" data-dx="${d.id}" title="${T('del')}"
             aria-label="${esc(T('del'))}">✕</button></div>
-        <div class="meta"><span>Δmax <b class="${cls(d.dev!.maxA, ST.model!.tol.angle)}">${fx(d.dev!.maxA, 3)}°</b></span>
-        <span>RMS <b>${fx(d.dev!.rms, 3)}°</b></span>
-        <span>${T('statTip').split(' ')[0]} <b class="${cls(d.dev!.tip, ST.model!.tol.point)}">${fx(d.dev!.tip, 2)}</b></span></div>
+        <div class="meta"><span>Δmax <b class="${cls(devOf(d)!.maxA, ST.model!.tol.angle)}">${fx(devOf(d)!.maxA, 3)}°</b></span>
+        <span>RMS <b>${fx(devOf(d)!.rms, 3)}°</b></span>
+        <span>${T('statTip').split(' ')[0]} <b class="${cls(devOf(d)!.tip, ST.model!.tol.point)}">${fx(devOf(d)!.tip, 2)}</b></span></div>
       </div>`).join('') : `<div class="emptynote">${T('dNone')}</div>`}
     <div class="row mt6">
       <button class="btn sm grow" data-a="impts" title="${T('impTip')}">${T('impCsv')}</button>

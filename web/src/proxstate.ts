@@ -6,7 +6,10 @@
    y la respuesta tiene que ser la misma que da la escena —scene/build.ts— o
    el mapa de color se pintaría sobre una pieza que no es la que se ve:
 
-     · una variante va con su `anchorTransform` contra la referencia LIBRE;
+     · una variante va con su `anchorTransform` contra la referencia LIBRE y, si
+       la escena la dibuja sujeta o cargada (`refHeldOn()`), con la forma que
+       toma ahí y su asentamiento (`settleLocal`, la matriz rígida de la carga
+       «libre»), igual que la lista `held` de build.ts;
      · una pieza medida (nube) va con la matriz de ANCLAJE DE LA ACTIVA, y de la
        activa solo si está visible (en build.ts, `Axf = act ? act.A : identidad`);
      · encima de todo, la colocación `placeMatrix()`, que en la escena es la
@@ -22,9 +25,11 @@
    ========================================================================= */
 import { Matrix4, Vector3 } from 'three';
 import * as E from './engine.ts';
-import type { Model, PathSample } from './types.ts';
+import type { Model, PathSample, Variant } from './types.ts';
 import type { ProxAxis, ProxResult } from './engine/proximity.ts';
-import { ST, V, REF, pivotK, refModelFree, placeMatrix, physModel } from './state.ts';
+import {
+  ST, V, REF, pivotK, refModelFree, placeMatrix, physModel, refHeldOn, shownFormOf,
+} from './state.ts';
 
 export type ProxUI = {
   /** ¿está activo el rastreador? */
@@ -44,14 +49,11 @@ type Source = { model: Model; name: string; A: Matrix4 };
 
 /** La pieza con ese id (variante o medida; '' = `fallback`) y su matriz de
  *  anclaje, la misma de build.ts. null si ya no existe. */
-function source(id: string, fallback: () => { model: Model; name: string; id: string } | null): Source | null {
+function source(id: string, fallback: () => Variant | null | undefined): Source | null {
   const anchor = ST.anchor;
   const ref = refModelFree();
   const v = ST.variants.find(x => x.id === id);
-  if (v) {
-    const m = physModel(v);
-    return { model: m, name: v.name, A: E.anchorTransform(m, ref, anchor, pivotK(), ST.datums) };
-  }
+  if (v) return { ...shownFormOf(v), name: v.name };
   const ds = ST.datasets.find(x => x.id === id);
   if (ds) {
     const act = ST.variants.find(x => x.id === ST.active && x.visible);
@@ -61,15 +63,10 @@ function source(id: string, fallback: () => { model: Model; name: string; id: st
   if (id !== '') return null;
   const f = fallback();
   if (!f) return null;
-  const m = f.model;
-  return { model: m, name: f.name, A: E.anchorTransform(m, ref, anchor, pivotK(), ST.datums) };
+  return { ...shownFormOf(f), name: f.name };
 }
-const srcA = (): Source | null => source(proxUI.a, () => {
-  const v = V(); return v ? { model: physModel(v), name: v.name, id: v.id } : null;
-});
-const srcB = (): Source | null => source(proxUI.b, () => {
-  const v = REF(); return v ? { model: physModel(v), name: v.name, id: v.id } : null;
-});
+const srcA = (): Source | null => source(proxUI.a, () => V());
+const srcB = (): Source | null => source(proxUI.b, () => REF());
 
 /** Muestras con la matriz aplicada (posición y direcciones; la matriz es un
  *  rígido, así que las direcciones siguen unitarias). */
@@ -97,7 +94,8 @@ let memoKey = '';
 let memo: ProxState | null = null;
 
 /** El resultado con las dos piezas colocadas como la escena. null si falta
- *  alguna. Cacheado por todo lo que lo determina. */
+ *  alguna. Cacheado por todo lo que lo determina —la forma sujeta va dentro de
+ *  `model`, y el asentamiento dentro de `A`—. */
 export function proxResult(): ProxState | null {
   if (!ST.model) return null;
   const a = srcA(), b = srcB();
@@ -106,7 +104,7 @@ export function proxResult(): ProxState | null {
   const P = placeMatrix();
   const key = JSON.stringify([a.model.bends, a.model.tail, a.model.section, b.model.bends, b.model.tail,
     (a.model as { _bow?: unknown })._bow ?? null, (b.model as { _bow?: unknown })._bow ?? null,
-    a.A.elements, b.A.elements, P.elements, proxUI.axis, tol, ST.datums]);
+    a.A.elements, b.A.elements, P.elements, proxUI.axis, tol, ST.datums, refHeldOn()]);
   if (memo && key === memoKey) return memo;
   const sa = E.buildPath(a.model).samples, sb = E.buildPath(b.model).samples;
   const res = E.proximity(placeSamples(sa, P.clone().multiply(a.A)), placeSamples(sb, P.clone().multiply(b.A)),

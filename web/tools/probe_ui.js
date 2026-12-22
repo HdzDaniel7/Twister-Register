@@ -5723,6 +5723,12 @@ step('Pandeo: ligar el perfil a una variante desde Modelos, apagar y deshacer', 
   if (!BC().ST.bow.profiles.length) throw new Error('sin perfil');
   const pid = BC().ST.bow.profiles[0].id, vid = BC().ST.active;
   drawer('models');
+  /* desde la fase 2, el lote creado en el panel nace ligado al modelo activo:
+     se suelta aquí para probar el camino de Modelos como siempre */
+  if (BC().ST.bow.link[vid] !== pid) throw new Error('el lote nuevo debía quedar ligado al activo');
+  const s0 = q(`#lf select[data-bm="${vid}"]`);
+  s0.value = ''; s0.dispatchEvent(new Event('change', { bubbles: true }));
+  if (BC().ST.bow.link[vid]) throw new Error('soltar el material no borró el enlace');
   const s = q(`#lf select[data-bm="${vid}"]`);
   if (s.options.length !== BC().ST.bow.profiles.length + 1) throw new Error('opciones del material');
   s.value = pid; s.dispatchEvent(new Event('change', { bubbles: true }));
@@ -5739,6 +5745,263 @@ step('Pandeo: ligar el perfil a una variante desde Modelos, apagar y deshacer', 
   if (BC().ST.bow.link[vid]) throw new Error('recto no borró la clave');
   q('[data-dr="models"]').click();
 });
+/* --- Pandeo, fase 2: el asistente de cuatro pasos --- */
+/* A la pestaña Pandeo desde donde se esté (el botón del grupo Diseño recuerda la última sub-pestaña) */
+const tap = sel => q(sel).dispatchEvent(new MouseEvent('click', { bubbles: true }));
+const goBow = () => {
+  q('[data-md="model"]').click();
+  if (!document.querySelector('#tabs .subtabs [data-t="bow"]')) q('#tabs > button[data-t="section"], #tabs > button[data-t="ptstyle"], #tabs > button[data-t="bow"]').click();
+  q('#tabs .subtabs [data-t="bow"]').click();
+};
+step('Pandeo (asistente): lote nuevo queda ligado; recta, sentido, forma y flecha dan el pandeo exacto y cada paso se deshace de uno en uno', () => {
+  const B = BC(), ST = B.ST, E = B.E;
+  const saved = JSON.stringify(ST.bow);
+  try {
+    ST.bow = E.bowStateDefault(); B.renderAll();
+    goBow();
+    const vid = ST.active, snaps = [JSON.stringify(ST.bow)];
+    const snap = () => { snaps.push(JSON.stringify(ST.bow)); };
+    const it = () => ST.bow.profiles[0].items[0];
+    /* 2.3: el lote creado en el panel queda ligado si el activo no tenía */
+    q('#panes [data-a="bowadd"]').click(); snap();
+    if (ST.bow.profiles.length !== 1 || ST.bow.link[vid] !== ST.bow.profiles[0].id) throw new Error('el lote nuevo no quedó ligado');
+    if (!q('#panes [data-bw="link"]').checked) throw new Error('la casilla «Aplicar al modelo activo» no está marcada');
+    /* un segundo lote NO le quita el enlace al activo */
+    q('#panes [data-a="bowadd"]').click();
+    if (ST.bow.profiles.length !== 2 || ST.bow.link[vid] !== ST.bow.profiles[0].id) throw new Error('el segundo lote cambió el enlace');
+    if (q('#panes [data-bw="link"]').checked) throw new Error('la casilla marca un lote que no es el del activo');
+    q('#panes [data-a="bowdel"]').click();
+    if (ST.bow.profiles.length !== 1 || ST.bow.link[vid] !== ST.bow.profiles[0].id) throw new Error('borrar el segundo tocó el primero');
+    snaps.length = 0; snaps.push(JSON.stringify(ST.bow));
+    /* la casilla liga y desliga */
+    const lk = q('#panes [data-bw="link"]');
+    lk.checked = false; lk.dispatchEvent(new Event('change', { bubbles: true }));
+    if (ST.bow.link[vid]) throw new Error('la casilla no desligó');
+    snap();
+    q('#panes [data-bw="link"]').checked = true;
+    q('#panes [data-bw="link"]').dispatchEvent(new Event('change', { bubbles: true }));
+    if (ST.bow.link[vid] !== ST.bow.profiles[0].id) throw new Error('la casilla no ligó'); snap();
+
+    q('#panes [data-a="bowitemadd"]').click(); snap();
+    if (!document.querySelector('#panes .bwstep')) throw new Error('faltan los pasos');
+    if (document.querySelectorAll('#panes section.bwstep').length !== 4) throw new Error('no son cuatro pasos');
+    const Z = E.bowZones(ST.model), r2 = v => Math.round(v * 100) / 100;
+    const [c1, d1] = Z.legs[1];
+    tap('#panes [data-bpl="1"]'); snap();
+    if (it().at !== r2(c1) || it().len !== r2(d1 - c1)) throw new Error(`R2: ${it().at}/${it().len} esperaba ${r2(c1)}/${r2(d1 - c1)}`);
+    q('#panes [data-bpd="W-"]').click(); snap();
+    if (it().dir !== 'W' || !(it().dev < 0)) throw new Error('canto − no dio W con flecha negativa: ' + JSON.stringify(it()));
+    if (q('#panes [data-bpd="W-"]').getAttribute('aria-pressed') !== 'true' || q('#panes [data-bpd="T+"]').getAttribute('aria-pressed') !== 'false')
+      throw new Error('aria-pressed del paso 2');
+    q('#panes [data-bph="s"]').click(); snap();
+    if (q('#panes [data-bph="s"]').getAttribute('aria-pressed') !== 'true') throw new Error('aria-pressed del paso 3');
+    setval('#panes [data-bq="dev"]', '2,5'); snap();
+    const want = { dir: 'W', shape: 's', at: r2(c1), len: r2(d1 - c1), dev: -2.5 };
+    if (JSON.stringify(it()) !== JSON.stringify(want)) throw new Error('BowItem: ' + JSON.stringify(it()) + ' ≠ ' + JSON.stringify(want));
+    for (const sel of ['[data-bpd="T+"]', '[data-bpd="W-"]', '[data-bph="s"]', '[data-bpl="1"]', '[data-bq="dev"]', '[data-bq="from"]']) {
+      const h = q('#panes ' + sel).getBoundingClientRect().height;
+      if (sel.startsWith('[data-bpd') || sel.startsWith('[data-bph')) {
+        if (h < 34) throw new Error(sel + ' mide ' + h + ' px de alto');
+      }
+    }
+    /* contar desde el final: solo cambia lo que se teclea, se guarda desde el inicio */
+    const L = Z.total, a0 = it().at, b0 = a0 + it().len;
+    setval('#panes [data-bq="frm"]', 'end');
+    if (B.ST.bow.profiles[0].items[0].at !== a0) throw new Error('cambiar el sentido de conteo tocó el documento');
+    const fe = parseFloat(q('#panes [data-bq="from"]').value.replace(',', '.')), te = parseFloat(q('#panes [data-bq="to"]').value.replace(',', '.'));
+    if (Math.abs(fe - (L - a0)) > 0.01 || Math.abs(te - (L - b0)) > 0.01) throw new Error(`campos desde el final: ${fe}/${te} esperaba ${L - a0}/${L - b0}`);
+    setval('#panes [data-bq="from"]', (L - 200).toFixed(2).replace('.', ',')); snap();
+    if (Math.abs(it().at - 200) > 0.01 || Math.abs(it().at + it().len - b0) > 0.02) throw new Error('desde el final: ' + JSON.stringify(it()));
+    if (/"from"|"reads"|"sgn"|"fit"/.test(JSON.stringify(ST.bow))) throw new Error('un borrador entró en ST.bow');
+    setval('#panes [data-bq="frm"]', 'start');
+    /* «Toda la barra» */
+    q('#panes [data-a="bowwhole"]').click(); snap();
+    if (it().at !== 0 || it().len !== 0) throw new Error('toda la barra: ' + JSON.stringify(it()));
+    if (q('#panes [data-a="bowwhole"]').getAttribute('aria-pressed') !== 'true') throw new Error('toda la barra sin aria-pressed');
+    /* el resultado en una línea y la tabla completa plegada */
+    if (!q('#panes .bwres')) throw new Error('falta el resultado en una línea');
+    if (document.querySelector('#panes details[data-fold="bowfx"][open]')) throw new Error('la tabla de efecto arranca abierta');
+    /* deshacer: cada paso, uno a uno, hacia atrás */
+    for (let i = snaps.length - 1; i > 0; i--) {
+      hotkey('z', { ctrlKey: true });
+      if (JSON.stringify(ST.bow) !== snaps[i - 1]) throw new Error('deshacer ' + i + ' no volvió al paso anterior');
+    }
+    for (let i = 1; i < snaps.length; i++) {
+      hotkey('y', { ctrlKey: true });
+      if (JSON.stringify(ST.bow) !== snaps[i]) throw new Error('rehacer ' + i + ' no repuso el paso');
+    }
+  } finally {
+    ST.bow = JSON.parse(saved); B.renderAll(); B.rebuildScene();
+  }
+});
+
+step('Pandeo (asistente): tocar una zona vacía no crea nada, las asas arrastran, y exageración/referencia no recalculan', () => {
+  const B = BC(), ST = B.ST, E = B.E;
+  const saved = JSON.stringify(ST.bow);
+  let cleanup = () => {};
+  try {
+    const vid = ST.active;
+    ST.bow = { on: true, profiles: [{ id: 'b1', name: 'Lote X', spread: 30,
+      items: [E.newBowItem({ dir: 'W', shape: 'arc', at: 300, len: 900, dev: -2.5 })] }], link: { [vid]: 'b1' } };
+    B.renderAll(); B.rebuildScene();
+    goBow();
+    const before = JSON.stringify(ST.bow);
+    const svg = q('#bowviews svg.bwsvg[data-bv="face"]');
+    svg.scrollIntoView({ block: 'center' });
+    const r = svg.getBoundingClientRect();
+    if (!(r.width > 50)) throw new Error('las vistas no tienen ancho: ' + r.width);
+    /* los eventos son sintéticos: que no lleguen al `document`, donde los controles de la cámara
+       guardan oyentes de un puntero que aquí no existe */
+    const stop = e => e.stopPropagation();
+    for (const t of ['pointerup', 'pointermove', 'pointercancel']) document.body.addEventListener(t, stop);
+    cleanup = () => { for (const t of ['pointerup', 'pointermove', 'pointercancel']) document.body.removeEventListener(t, stop); };
+    const ev = (type, x, y, extra) => new PointerEvent(type, Object.assign({ pointerId: 7, clientX: x, clientY: y, bubbles: true, cancelable: true, button: 0, pointerType: 'touch' }, extra || {}));
+    /* zona vacía lejos del pandeo: en la cola de la barra */
+    const ex = r.left + r.width * 0.93, ey = r.top + r.height * 0.3;
+    const tgt = document.elementFromPoint(ex, ey);
+    if (!tgt || tgt.closest('[data-bg]')) throw new Error('el punto de prueba cae en un asa o fuera de pantalla: ' + (tgt && tgt.outerHTML.slice(0, 60)));
+    tgt.dispatchEvent(ev('pointerdown', ex, ey));
+    tgt.dispatchEvent(ev('pointerup', ex, ey));
+    if (JSON.stringify(ST.bow) !== before) throw new Error('tocar una zona vacía cambió el pandeo');
+    if (ST.bow.profiles[0].items.length !== 1) throw new Error('tocar una zona vacía creó un pandeo');
+    if (getComputedStyle(svg).touchAction.indexOf('none') === 0) throw new Error('touch-action: none impide desplazar la página: ' + getComputedStyle(svg).touchAction);
+    /* el asa central sigue arrastrando la flecha, y se apila UN paso */
+    const hc = q('#bowviews svg.bwsvg[data-bv="face"] rect.hit[data-bg="b:0"], #bowviews svg.bwsvg[data-bv="face"] circle.hit[data-bg="c:0"]');
+    const hr = q('#bowviews svg.bwsvg[data-bv="face"] circle.hit[data-bg="c:0"]').getBoundingClientRect();
+    const cx = hr.left + hr.width / 2, cy = hr.top + hr.height / 2;
+    void hc;
+    const h = document.elementFromPoint(cx, cy);
+    if (!h || !h.closest('[data-bg]')) throw new Error('no encuentro el asa en la pantalla');
+    h.dispatchEvent(ev('pointerdown', cx, cy));
+    document.body.dispatchEvent(ev('pointermove', cx, cy - 12));
+    document.body.dispatchEvent(ev('pointermove', cx, cy - 24));
+    document.body.dispatchEvent(ev('pointerup', cx, cy - 24));
+    const d1 = ST.bow.profiles[0].items[0].dev;
+    if (!(d1 > -2.5)) throw new Error('el asa no movió la flecha (arrastre hacia arriba): ' + d1);
+    hotkey('z', { ctrlKey: true });
+    if (ST.bow.profiles[0].items[0].dev !== -2.5) throw new Error('el arrastre no fue UN paso de deshacer: ' + ST.bow.profiles[0].items[0].dev);
+    hotkey('y', { ctrlKey: true });
+    if (ST.bow.profiles[0].items[0].dev !== d1) throw new Error('rehacer no repuso el arrastre');
+    /* exageración, referencia y lote mostrado: repintan, no recalculan (computeDev crea un `dev` nuevo en cada recálculo) */
+    drawer('pieces');
+    if (!ST.datasets.length) click('[data-a="sim"]');
+    goBow();
+    const ds = ST.datasets[0], ref0 = ds.dev;
+    setval('#panes [data-bw="exag"]', '50');
+    if (ds.dev !== ref0) throw new Error('la exageración recalculó las piezas medidas');
+    setval('#panes [data-bw="ref"]', 'tan');
+    if (ds.dev !== ref0) throw new Error('la referencia recalculó');
+    q('#panes [data-a="bowswap"]').click();
+    if (ds.dev !== ref0) throw new Error('intercambiar recalculó');
+    q('#bowviews [data-a="bowsolo_face"]').click();
+    if (ds.dev !== ref0) throw new Error('ver sola recalculó');
+    setval('#panes [data-bw="sel"]', 'b1');
+    if (ds.dev !== ref0) throw new Error('cambiar el lote mostrado recalculó');
+    setval('#panes [data-bq="dev"]', '1,5');
+    if (ds.dev === ref0) throw new Error('cambiar la flecha SÍ debía recalcular');
+    q('#panes [data-a="bowsolo_face"]').click();
+    q('#panes [data-a="bowswap"]').click();
+    setval('#panes [data-bw="exag"]', '0'); setval('#panes [data-bw="ref"]', 'chord');
+  } finally {
+    cleanup();
+    ST.bow = JSON.parse(saved); B.renderAll(); B.rebuildScene();
+  }
+});
+
+step('Pandeo (asistente): el resalte 3D aparece con la pestaña y desaparece al salir; no entra en el documento', () => {
+  const B = BC(), ST = B.ST, E = B.E;
+  const saved = JSON.stringify(ST.bow);
+  try {
+    const vid = ST.active;
+    ST.bow = { on: true, profiles: [{ id: 'b1', name: 'Lote X', spread: 30,
+      items: [E.newBowItem({ dir: 'T', shape: 'arc', at: 300, len: 900, dev: 2 })] }], link: { [vid]: 'b1' } };
+    q('[data-md="model"]').click();
+    q('#tabs > [data-t="model"]').click();
+    B.rebuildScene();
+    if (B.groups.bowhl.children.length) throw new Error('el resalte existe fuera de la pestaña Pandeo');
+    goBow();
+    const n = B.groups.bowhl.children.length;
+    if (n < 3) throw new Error('el resalte no apareció: ' + n + ' objetos');
+    q('#tabs .subtabs [data-t="section"]').click();
+    if (B.groups.bowhl.children.length) throw new Error('el resalte no desapareció al cambiar de pestaña');
+    q('#tabs .subtabs [data-t="bow"]').click();
+    if (B.groups.bowhl.children.length !== n) throw new Error('no volvió');
+    /* y no sale en las fotos del reporte: se mira en el momento del disparo */
+    {
+      const orig = HTMLCanvasElement.prototype.toDataURL;
+      let vistas = 0, visto = false;
+      HTMLCanvasElement.prototype.toDataURL = function (...a) {
+        vistas++; if (B.groups.bowhl.visible) visto = true; return orig.apply(this, a);
+      };
+      try { B.reportHtml(); } finally { HTMLCanvasElement.prototype.toDataURL = orig; }
+      if (!vistas) throw new Error('el reporte no tomó fotos');
+      if (visto) throw new Error('el resalte sale en las fotos del reporte');
+      if (!B.groups.bowhl.visible) throw new Error('el resalte no volvió tras el reporte');
+    }
+    /* otra recta: el resalte se mueve */
+    const bb = () => { const b = new B.THREE_Box(); return b; };
+    void bb;
+    const box = g => { let mn = 1e9, mx = -1e9; g.children.forEach(c => { if (c.geometry) { c.geometry.computeBoundingBox(); const b = c.geometry.boundingBox; mn = Math.min(mn, b.min.x); mx = Math.max(mx, b.max.x); } }); return [mn, mx]; };
+    const r0 = box(B.groups.bowhl);
+    ST.bow.profiles[0].items[0].at = 0; ST.bow.profiles[0].items[0].len = 200; B.rebuildScene();
+    const r1 = box(B.groups.bowhl);
+    if (JSON.stringify(r0) === JSON.stringify(r1)) throw new Error('el resalte no siguió al tramo');
+    /* fuera del modo Modelar */
+    q('[data-md="meas"]').click();
+    if (B.groups.bowhl.children.length) throw new Error('el resalte sigue en Medir');
+    q('[data-md="model"]').click();
+    /* no va al documento */
+    const doc = JSON.stringify(E.toDoc(ST.model, ST.command, ST.comp, ST.proc, ST.datasets, ST.variants, ST.ref, ST.anchor, { bow: ST.bow }));
+    if (/bowhl|"reads"|"fit"|"sgn"|"from":"end"|highlight/.test(doc)) throw new Error('un borrador entró en el JSON');
+  } finally {
+    ST.bow = JSON.parse(saved); q('[data-md="model"]').click(); q('#tabs [data-t="model"]').click(); B.renderAll(); B.rebuildScene();
+  }
+});
+
+step('Pandeo (asistente): lecturas de regla proponen forma y flecha, y «Usar» las escribe; un archivo antiguo abre igual', () => {
+  const B = BC(), ST = B.ST, E = B.E;
+  const saved = JSON.stringify(ST.bow);
+  try {
+    const vid = ST.active;
+    ST.bow = { on: true, profiles: [{ id: 'b1', name: 'Lote X', spread: 30,
+      items: [E.newBowItem({ dir: 'T', shape: 'arc', at: 300, len: 900, dev: 1 })] }], link: { [vid]: 'b1' } };
+    B.renderAll();
+    goBow();
+    /* lecturas generadas por el motor para una S de 2 mm en ese tramo, sentido + de la cara */
+    const items = [E.newBowItem({ dir: 'T', shape: 's', at: 300, len: 900, dev: 2 })];
+    const L = E.developedLength(ST.model), raw = E.bowRaw(items, L, 1, 2);
+    const at = s => { const u = s / L * (raw.t.length - 1), i = Math.min(raw.t.length - 2, Math.floor(u)); return raw.t[i] + (raw.t[i + 1] - raw.t[i]) * (u - i); };
+    const ya = at(300), yb = at(1200), xs = [100, 225, 337.5, 450, 562.5, 675, 800];
+    const rd = xs.map(x => ({ x, g: at(300 + x) - (ya + (yb - ya) * x / 900) }));
+    q('#panes details[data-fold="bowrules"]').open = true;
+    for (let i = 0; i < rd.length; i++) q('#panes [data-a="bowrd_add"]').click();
+    rd.forEach((r, i) => {
+      setval(`#panes [data-bq="rx"][data-k="${i}"]`, String(r.x).replace('.', ','));
+      setval(`#panes [data-bq="rg"][data-k="${i}"]`, r.g.toFixed(3).replace('.', ','));
+    });
+    if (ST.bow.profiles[0].items[0].shape !== 'arc') throw new Error('teclear lecturas cambió el pandeo (son borrador)');
+    q('#panes [data-a="bowfit"]').click();
+    if (!/S/.test(q('#panes details[data-fold="bowrules"] .bwres').textContent)) throw new Error('no propuso la S');
+    q('#panes [data-a="bowuse"]').click();
+    const it = ST.bow.profiles[0].items[0];
+    if (it.shape !== 's' || Math.abs(it.dev - 2) > 0.05) throw new Error('«Usar» escribió ' + it.shape + ' ' + it.dev);
+    /* con una sola lectura no propone */
+    q('#panes [data-a="bowrd_clear"]').click(); q('#panes [data-a="bowrd_add"]').click();
+    setval('#panes [data-bq="rx"][data-k="0"]', '450'); setval('#panes [data-bq="rg"][data-k="0"]', '1');
+    q('#panes [data-a="bowfit"]').click();
+    if (document.querySelector('#panes [data-a="bowuse"]')) throw new Error('propuso con una sola lectura');
+    /* un archivo antiguo con pandeos (sin nada de la fase 2) abre igual y se pinta */
+    const old = JSON.parse(JSON.stringify(ST.bow));
+    const doc = JSON.parse(JSON.stringify(E.toDoc(ST.model, ST.command, ST.comp, ST.proc, ST.datasets, ST.variants, ST.ref, ST.anchor, { bow: old })));
+    const back = E.fromDoc(doc);
+    if (JSON.stringify(back.bow) !== JSON.stringify(old)) throw new Error('el documento con pandeos no volvió igual');
+    ST.bow = back.bow; B.renderAll();
+    if (document.querySelectorAll('#panes .bwchip').length !== old.profiles[0].items.length) throw new Error('las fichas no salen');
+  } finally {
+    ST.bow = JSON.parse(saved); B.renderAll(); B.rebuildScene();
+  }
+});
+
 step('menús: coincidencia y colocación viven juntas en Referencia y ya no en Modelos ni en Vista', () => {
   drawer('ref');
   if (!document.querySelector('#lf input[data-an="pivot"]') || !document.querySelector('#lf select[data-plp]')) throw new Error('falta algo en Referencia');
@@ -6067,6 +6330,52 @@ step('Vista: la capa «Puntos de coincidencia» esconde esferas y flechas sin ca
     if (BC().groups.datums.children.length !== n1) throw new Error('no volvieron');
   } finally {
     ST.anchor = an0; ST.datums = JSON.parse(dt0); ST.layers.datums.on = on0; BC().renderAll(); BC().rebuildScene();
+  }
+});
+
+step('Comparar contra: el selector cambia la tabla y la escena a la vez y no toca la compensación', () => {
+  const ST = BC().ST, E = BC().E;
+  const saved = JSON.stringify(ST.bow), cmp0 = ST.view.cmp, meas0 = ST.layers.meas.on;
+  let linked = false;
+  try {
+    click('[data-md="meas"]'); q('[data-mm="cloud"]').click();
+    if (!ST.datasets.some(d => d.method !== 'angles')) { drawer('pieces'); click('[data-a="sim"]'); click('[data-md="meas"]'); }
+    ST.layers.meas.on = true; ST.view.cmp = 'design';
+    const vid = ST.active;
+    ST.bow = { on: true, profiles: [{ id: 'b1', name: 'Lote P', spread: 30,
+      items: [E.newBowItem({ dir: 'T', at: 0, len: 0, dev: 2 })] }], link: {} };
+    BC().renderAll();
+    if (document.querySelector('[data-cmp]')) throw new Error('el selector sale sin pandeo ligado');
+    drawer('models');
+    const sel = q(`select[data-bm="${vid}"]`);
+    sel.value = 'b1'; sel.dispatchEvent(new Event('change', { bubbles: true }));
+    linked = true;
+    click('[data-md="meas"]'); q('[data-mm="cloud"]').click();
+    const ds = ST.datasets.find(d => d.devBow);
+    if (!ds) throw new Error('la pieza medida no tiene devBow con el lote ligado');
+    ST.dsActive = ds.id; BC().renderAll(); BC().rebuildScene();
+    const tabla = () => q('.pane.on .tw table').textContent;
+    const colores = () => {
+      const m = BC().groups.meas.children.find(c => c.geometry && c.geometry.attributes.color);
+      if (!m) throw new Error('la escena no pinta la pieza medida con color');
+      return Array.from(m.geometry.attributes.color.array).map(x => x.toFixed(4)).join(',');
+    };
+    q('[data-cmp="design"]'); q('[data-cmp="bow"]');
+    const t0 = tabla(), c0 = colores(), dev0 = JSON.stringify(ds.dev), mod0 = JSON.stringify(ST.model);
+    const txt = k => BC().I18N[BC().LANG.cur][k];
+    if (!document.body.textContent.includes(txt('cmpNowDesign'))) throw new Error('sin rótulo «contra el diseño recto»');
+    q('[data-cmp="bow"]').click();
+    if (ST.view.cmp !== 'bow') throw new Error('no cambió la opción');
+    if (tabla() === t0) throw new Error('la tabla de Medir no cambió con «Diseño + pandeo»');
+    if (colores() === c0) throw new Error('los colores de la escena no cambiaron junto con la tabla');
+    if (!document.body.textContent.includes(txt('cmpNowBow'))) throw new Error('sin rótulo «con pandeo»');
+    if (JSON.stringify(ds.dev) !== dev0 || JSON.stringify(ST.model) !== mod0) throw new Error('el selector tocó la compensación o el tablero');
+    q('[data-cmp="design"]').click();
+    if (tabla() !== t0 || colores() !== c0) throw new Error('volver a «Diseño» no devuelve tabla y escena');
+  } finally {
+    ST.layers.meas.on = meas0; ST.view.cmp = cmp0;
+    if (linked) hotkey('z', { ctrlKey: true });
+    ST.bow = JSON.parse(saved); BC().renderAll(); BC().rebuildScene();
   }
 });
 

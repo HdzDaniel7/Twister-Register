@@ -10,7 +10,7 @@ import { paneModel } from './model.ts';
 import { paneSection } from './section.ts';
 import { panePoints } from './points.ts';
 import { panePtStyle } from './ptstyle.ts';
-import { paneBow } from './bow.ts';
+import { paneBow, bowAfterRender } from './bow.ts';
 import { paneFixture } from './fixture.ts';
 import { paneLims } from './lims.ts';
 import { paneMach } from './mach.ts';
@@ -81,6 +81,7 @@ export function renderRight(): void {
                }[ST.tab as 'model' | 'section' | 'ptstyle' | 'bow' | 'points' | 'fixture' | 'pins'
                  | 'lims' | 'mach' | 'comp'];
   $('#panes')!.innerHTML = pane(M!);
+  if (ST.tab === 'bow') bowAfterRender();
   if (host) host.scrollTop = keep;
   restoreFocus(f);
 }

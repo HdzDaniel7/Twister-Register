@@ -37,6 +37,8 @@ export * from './engine/sag.ts';
 export * from './engine/bowcurve.ts';
 export * from './engine/bow.ts';
 export * from './engine/bowscan.ts';
+export * from './engine/bowwhere.ts';
+export * from './engine/bowfit.ts';
 export * from './engine/load.ts';
 export * from './engine/step.ts';
 export * from './engine/brep.ts';

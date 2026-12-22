@@ -58,7 +58,12 @@ export type State = {
   mach: MachineFmt;
   /** una entrada por capa dibujable, indexada por su clave ('nom', 'meas'...) */
   layers: Record<string, LayerState>;
-  view: { exag: number; cmode: 'solid' | 'dev' | 'map' };
+  view: { exag: number; cmode: 'solid' | 'dev' | 'map';
+          /** contra qué se mide una pieza con pandeo ligado: el diseño recto
+           *  (por defecto) o el diseño CON su pandeo. Solo cambia lo que se MIRA
+           *  —Medir y los colores de la escena—; la compensación y el tablero van
+           *  siempre contra el diseño recto. Ver `devOf()`. */
+          cmp: 'design' | 'bow' };
   /** alineación de la pieza MEDIDA contra su nominal */
   datum: DatumMode;
   /** pestaña activa del panel derecho ('model' | 'points' | 'comp', ver TABS) */

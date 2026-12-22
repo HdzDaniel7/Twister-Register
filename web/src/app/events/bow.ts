@@ -1,18 +1,19 @@
 /* --------------------------------------------------------------- pandeo --
    Edición directa sobre las dos vistas de la barra recta (panels/bow.ts):
-     · tocar una zona vacía agrega un pandeo ahí, con la dirección de esa vista,
-       y sigue como arrastre de su asa central;
      · el asa central sube y baja la flecha (relativa, con la exageración
        congelada: si se recalculara sola la asa no seguiría al dedo);
-     · las asas cuadradas de los extremos cambian `at` y `len`.
+     · las asas cuadradas de los extremos cambian `at` y `len`;
+     · tocar una zona vacía NO crea nada: solo mueve el cursor (el pandeo se
+       crea con su botón en el panel). En el teléfono el dedo sobre una zona
+       vacía desplaza la página (touch-action: pan-y en el CSS); solo las asas
+       lo impiden, y como no todos los navegadores respetan touch-action en
+       elementos SVG hijos, el touchstart sobre un asa cancela el desplazamiento.
    Pointer events, así que sirve igual con ratón y con dedo. Durante el arrastre
    solo se repintan las vistas; el paso de deshacer se apila UNA vez al soltar
    (commit() compara con la cima de la pila). */
 import * as E from '../../engine.ts';
-import { ST, bowChanged } from '../../state.ts';
-import { rebuildScene } from '../../scene.ts';
-import { renderLeft, renderRight } from '../../panels.ts';
-import { T } from '../../i18n.ts';
+import { ST } from '../../state.ts';
+import { bowRedraw } from '../bowedit.ts';
 import {
   bowUI, bowCur, bowGeo, repaintBowViews, syncBowTable, bowHover, BW, PAD_L,
 } from '../../panels/bow.ts';
@@ -20,7 +21,7 @@ import { commit } from '../history.ts';
 
 type Drag = {
   id: number; mode: 'a' | 'b' | 'c'; idx: number;
-  y0: number; dev0: number; at0: number; len0: number;
+  y0: number; dev0: number; at0: number; len0: number; before: string;
   ex: number; kx: number; L: number; cap: Element | null;
 };
 let drag: Drag | null = null;
@@ -35,49 +36,26 @@ function toView(svg: Element, e: MouseEvent): { x: number; y: number } {
 
 const r1 = (v: number): number => Math.round(v * 10) / 10;
 
-function newProfile(): ReturnType<typeof bowCur> {
-  const ids = ST.bow.profiles.map(p => p.id), id = E.nextBowId(ids);
-  const p = E.normBowProfile({ id, name: T('bwDefName').replace('{n}', String(ids.length + 1)), items: [] }, ids.length);
-  ST.bow.profiles.push(p);
-  bowUI.sel = id;
-  return p;
-}
-
 function onDown(e: PointerEvent): void {
   const tg = e.target as Element;
   const svg = tg.closest ? tg.closest('svg.bwsvg') : null;
   if (!svg || (e.button !== undefined && e.button > 0) || drag) return;
   const M = ST.model!;
-  const kind = svg.getAttribute('data-bv');
   const pt = toView(svg, e);
-  let p = bowCur();
+  const p = bowCur();
   const g0 = bowGeo(p, M);
   const hg = tg.closest('[data-bg]');
-  let mode: Drag['mode'], idx: number, dev0: number;
-  if (hg && p) {
-    const [m, i] = (hg.getAttribute('data-bg') || '').split(':');
-    mode = m as Drag['mode']; idx = +i;
-    if (!p.items[idx]) return;
-    dev0 = p.items[idx].dev;
-  } else {
-    if (!p) p = newProfile()!;
-    const s = Math.min(g0.L, Math.max(0, (pt.x - PAD_L) / g0.kx));
-    const len = Math.round(Math.min(1000, Math.max(50, g0.L * 0.3)));
-    const H = +((svg.getAttribute('viewBox') || '').split(/\s+/)[3] || 170);
-    const v = (H / 2 + 2 - pt.y) / (g0.ex * g0.kx);
-    const dev = (v < 0 ? -1 : 1) * Math.max(1, Math.abs(r1(v)));
-    const it = E.newBowItem({
-      dir: kind === 'face' ? 'W' : 'T', at: Math.round(Math.max(0, Math.min(g0.L - len, s - len / 2))),
-      len: Math.min(len, Math.round(g0.L)), dev,
-    });
-    p.items.push(it);
-    idx = p.items.length - 1; mode = 'c'; dev0 = it.dev;
-  }
+  /* zona vacía: solo el cursor. Sin preventDefault, para no frenar el desplazamiento */
+  if (!hg || !p) { bowHover(Math.min(g0.L, Math.max(0, (pt.x - PAD_L) / g0.kx))); return; }
+  const [m, i] = (hg.getAttribute('data-bg') || '').split(':');
+  const mode = m as Drag['mode'], idx = +i;
+  if (!p.items[idx]) return;
+  const dev0 = p.items[idx].dev;
   const it = p.items[idx];
   bowUI.item = idx;
   bowUI.lock = g0.ex;
   drag = {
-    id: e.pointerId, mode, idx, y0: pt.y, dev0, at0: it.at, len0: it.len,
+    id: e.pointerId, mode, idx, y0: pt.y, dev0, at0: it.at, len0: it.len, before: JSON.stringify(it),
     ex: g0.ex, kx: g0.kx, L: g0.L, cap: document.getElementById('bowv'),
   };
   try { drag.cap?.setPointerCapture?.(e.pointerId); } catch (_) { /* jsdom */ }
@@ -119,11 +97,13 @@ function onMove(e: PointerEvent): void {
 function onUp(e: PointerEvent): void {
   if (!drag || e.pointerId !== drag.id) return;
   try { drag.cap?.releasePointerCapture?.(e.pointerId); } catch (_) { /* nada */ }
+  const p = bowCur(), it = p && p.items[drag.idx];
+  const moved = !!it && JSON.stringify(it) !== drag.before;
   drag = null;
   bowUI.lock = 0;
-  /* una vez, al soltar: el documento cambió o no, commit() lo decide */
-  bowChanged();
-  renderLeft(); renderRight(); rebuildScene();
+  /* si el asa solo se tocó, el documento no cambió: basta con repintar. Si se
+     movió, una vez al soltar; commit() decide si apila */
+  bowRedraw(moved);
   commit();
 }
 
@@ -133,4 +113,11 @@ export function bindBow(): void {
   b.addEventListener('pointermove', onMove);
   b.addEventListener('pointerup', onUp);
   b.addEventListener('pointercancel', onUp);
+  /* el dedo sobre un asa arrastra la flecha; en cualquier otro punto de las
+     vistas, desplaza la página. Listener no pasivo: es el único que puede
+     cancelar el desplazamiento si el navegador ignora touch-action en SVG. */
+  b.addEventListener('touchstart', e => {
+    const tg = e.target as Element;
+    if (tg && tg.closest && tg.closest('svg.bwsvg [data-bg]') && e.cancelable) e.preventDefault();
+  }, { passive: false });
 }

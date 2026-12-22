@@ -6,7 +6,7 @@
    ========================================================================= */
 export type Lang = 'es' | 'en' | 'de';
 
-/** Las 572 claves que deben existir en LOS TRES diccionarios.
+/** Las 913 claves que deben existir en LOS TRES diccionarios.
  *
  *  El número iba a la deriva: decía 458 cuando ya eran 486, porque se suma
  *  a mano y a veces se olvida. Lo que de verdad sujeta la paridad no es este
@@ -124,4 +124,8 @@ export type I18nKey =
   | 'angBowColPred' | 'angBowColResid' | 'angBowNote' | 'angBowProf' | 'bwPieceHint'
   | 'tabDesign' | 'secCross' | 'psTab' | 'psNat' | 'psNatNote' | 'psRef' | 'psRefNote' | 'psShape' | 'psSize' | 'psShow' | 'psLabel' | 'psOpacity' | 'psColor' | 'psApplyAll' | 'shSphere' | 'shCube' | 'shOcta' | 'shCross' | 'shRing'
   /* pandeo: menú */
-  | 'bwTab' | 'bwOn' | 'bwProfiles' | 'bwNew' | 'bwDup' | 'bwDel' | 'bwName' | 'bwSpread' | 'bwSpreadTip' | 'bwNoProf' | 'bwNotLinked' | 'bwOffNote' | 'bwViews' | 'bwViewFace' | 'bwViewEdge' | 'bwAgainstEdge' | 'bwAgainstFace' | 'bwSwap' | 'bwSolo' | 'bwBoth' | 'bwExag' | 'bwAuto' | 'bwRef' | 'bwRefChord' | 'bwRefTan' | 'bwScaleNote' | 'bwHelp' | 'bwHover' | 'bwTable' | 'bwDir' | 'bwDirT' | 'bwDirW' | 'bwShape' | 'bwShArc' | 'bwShS' | 'bwShBump' | 'bwAt' | 'bwLen' | 'bwDev' | 'bwUntilEnd' | 'bwAddItem' | 'bwNoItems' | 'bwEffect' | 'bwScanNote' | 'bwColBend' | 'bwColInt' | 'bwColRot' | 'bwColResid' | 'bwTip' | 'bwMax' | 'bwFixed' | 'bwFixedMid' | 'bwFixedBand' | 'bwFixedNote' | 'bwSag' | 'bwMat' | 'bwStraight' | 'bwLinked' | 'bwNoDev' | 'bwDefName';
+  | 'bwTab' | 'bwOn' | 'bwProfiles' | 'bwNew' | 'bwDup' | 'bwDel' | 'bwName' | 'bwSpread' | 'bwSpreadTip' | 'bwNoProf' | 'bwNotLinked' | 'bwOffNote' | 'bwViews' | 'bwViewFace' | 'bwViewEdge' | 'bwAgainstEdge' | 'bwAgainstFace' | 'bwSwap' | 'bwSolo' | 'bwBoth' | 'bwExag' | 'bwAuto' | 'bwRef' | 'bwRefChord' | 'bwRefTan' | 'bwScaleNote' | 'bwHelp' | 'bwHover' | 'bwTable' | 'bwDir' | 'bwDirT' | 'bwDirW' | 'bwShape' | 'bwShArc' | 'bwShS' | 'bwShBump' | 'bwAt' | 'bwLen' | 'bwDev' | 'bwUntilEnd' | 'bwAddItem' | 'bwNoItems' | 'bwEffect' | 'bwScanNote' | 'bwColBend' | 'bwColInt' | 'bwColRot' | 'bwColResid' | 'bwTip' | 'bwMax' | 'bwFixed' | 'bwFixedMid' | 'bwFixedBand' | 'bwFixedNote' | 'bwSag' | 'bwMat' | 'bwStraight' | 'bwLinked' | 'bwNoDev' | 'bwDefName'
+  /* pandeo: asistente de cuatro pasos */
+  | 'bwApply' | 'bwItems' | 'bwDelItem' | 'bwWhole' | 'bwRange' | 'bwFrom' | 'bwTo' | 'bwCountFrom' | 'bwFromStart' | 'bwFromEnd' | 'bwCross' | 'bwStep1' | 'bwStep1Hint' | 'bwStep2' | 'bwStep2Hint' | 'bwStep3' | 'bwStep3Hint' | 'bwStep4' | 'bwStep4Hint' | 'bwMeasAria' | 'bwMeasRule' | 'bwResult' | 'bwResBend' | 'bwResNone' | 'bwEffectFold' | 'bwAdv' | 'bwRules' | 'bwRulesHint' | 'bwReadX' | 'bwReadG' | 'bwReadAdd' | 'bwReadClear' | 'bwFitGo' | 'bwFitBest' | 'bwFitOthers' | 'bwFitWeak' | 'bwFitUse' | 'bwFitFew' | 'bwFitFlat'
+  /* comparar contra, condiciones del reporte */
+  | 'cmpVs' | 'cmpDesign' | 'cmpBow' | 'cmpTip' | 'cmpNowDesign' | 'cmpNowBow' | 'rcTitle' | 'rcBow' | 'rcBowNone' | 'rcLoad' | 'rcRestraint' | 'rcPinsN' | 'rcYes' | 'rcNo' | 'rcVs' | 'rcVsDesign' | 'rcVsBow' | 'rcPhotos' | 'rcPhotosFree' | 'rcPhotosHeld';

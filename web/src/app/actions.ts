@@ -7,6 +7,7 @@ import * as E from '../engine.ts';
 import { T } from '../i18n.ts';
 import type { DeltaKey, Model, Variant, BowProfile } from '../types.ts';
 import { bowUI, bowCur } from '../panels/bow.ts';
+import { bowRedraw, bowEditAction } from './bowedit.ts';
 import {
   ST, V, VAR_COLORS, syncModel, newVid, loadModel,
   activeDataset, addDataset, syncCommand, resetCommand,
@@ -413,14 +414,20 @@ export function setPivot(i: number): void {
 }
 
 /** Perfiles de pandeo: nuevo, duplicar, borrar, agregar un pandeo, y el orden y el
- *  tamaño de las vistas (estas dos últimas son de pantalla). */
+ *  tamaño de las vistas (estas dos últimas son de pantalla y no recalculan). */
 function bowAction(a: string): void {
+  if (bowEditAction(a)) return;
   const P = ST.bow.profiles, cur = bowCur();
+  /* un lote nuevo desde el panel queda ligado al modelo activo si este no
+     tenía ninguno; si ya tenía otro, no se le quita */
   const mk = (src: BowProfile | null, name: string): void => {
     const id = E.nextBowId(P.map(p => p.id));
     const p = E.normBowProfile({ ...(src || {}), id, name, items: src ? src.items.map(i => ({ ...i })) : [] }, P.length);
     P.push(p); bowUI.sel = id; bowUI.item = -1;
+    const vid = ST.active;
+    if (vid && !ST.bow.link[vid]) ST.bow.link[vid] = id;
   };
+  let full = true;
   switch (a) {
     case 'bowadd': mk(null, T('bwDefName').replace('{n}', String(P.length + 1))); break;
     case 'bowdup': if (cur) mk(cur, cur.name + ' · ' + (P.length + 1)); break;
@@ -432,21 +439,26 @@ function bowAction(a: string): void {
       break;
     case 'bowitemadd': {
       const p = cur || (mk(null, T('bwDefName').replace('{n}', String(P.length + 1))), bowCur()!);
-      const L = Math.max(1, E.developedLength(ST.model!));
-      p.items.push(E.newBowItem({ at: Math.round(L * 0.35), len: Math.round(Math.min(1000, L * 0.3)), dev: 1 }));
+      /* nace sobre la recta más larga: es donde cabe una regla de verdad */
+      const Z = E.bowZones(ST.model!);
+      let li = 0;
+      Z.legs.forEach((l, i) => { if (l[1] - l[0] > Z.legs[li][1] - Z.legs[li][0]) li = i; });
+      const [c, d] = Z.legs[li];
+      const r2 = (v: number): number => Math.round(v * 100) / 100;
+      p.items.push(E.newBowItem({ at: r2(c), len: d >= Z.total - 0.01 ? 0 : r2(d - c), dev: 1 }));
       bowUI.item = p.items.length - 1;
       break;
     }
-    case 'bowswap': bowUI.swap = !bowUI.swap; break;
+    case 'bowswap': bowUI.swap = !bowUI.swap; full = false; break;
     case 'bowsolo_face': case 'bowsolo_edge': {
       const k = a === 'bowsolo_face' ? 'face' : 'edge';
       bowUI.solo = bowUI.solo === k ? '' : k;
+      full = false;
       break;
     }
     default: return;
   }
-  bowChanged();
-  renderLeft(); renderRight(); rebuildScene();
+  bowRedraw(full);
 }
 
 export function action(a: string): void {
