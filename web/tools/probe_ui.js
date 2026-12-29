@@ -6859,6 +6859,7 @@ step('teléfono: las tablas de Modelar y Compensar siguen enseñando filas (altu
 step('«?»: cerrado no gasta línea propia; comparte línea con su título (o con la fila que explica) y el texto va justo debajo', () => {
   const modo = S().mode, malos = [];
   const mira = nombre => {
+    { const ps = q('#panes'); if (ps) ps.scrollTop = 0; } /* desplazado, el «?» queda recortado bajo las pestañas y no es un solape */
     if (document.querySelector('.helpwrap')) malos.push(nombre + ': quedan «?» con fila propia (.helpwrap)');
     for (const b of document.querySelectorAll('.helpbtn')) {
       if (b.closest('[hidden]')) continue;

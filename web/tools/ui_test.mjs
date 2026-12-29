@@ -75,6 +75,9 @@ try {
      solo en el CI. */
   await send('Emulation.setDeviceMetricsOverride',
     { width: 1656, height: 868, deviceScaleFactor: 1, mobile: false });
+  /* y tema del sistema fijo: el Chrome de Linux arranca en claro */
+  await send('Emulation.setEmulatedMedia',
+    { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
   /* esperar a que la app haya arrancado de verdad */
   for (let i = 0; i < 40; i++) {
     if (await evaluate('!!(window.BARCOMP && window.BARCOMP.ST.model && document.querySelector("[data-md]"))')) break;
