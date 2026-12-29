@@ -1,7 +1,6 @@
 # Mejoras de BARCOMP · diciembre de 2026
 
-Qué se agregó, cómo se usa y para qué sirve en el taller. Lo de aquí todavía no está
-subido a la página hasta que se haga commit y push.
+Qué se agregó, cómo se usa y para qué sirve en el taller.
 
 ## Dónde está cada cosa
 

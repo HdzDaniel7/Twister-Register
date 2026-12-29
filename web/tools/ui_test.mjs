@@ -70,6 +70,11 @@ try {
   };
 
   await send('Runtime.enable');
+  /* Tamaño fijo: con CI=1 va `--no-sandbox`, el navegador pinta una barra de
+     aviso y la página perdía 47 px de alto; las pruebas de distribución fallaban
+     solo en el CI. */
+  await send('Emulation.setDeviceMetricsOverride',
+    { width: 1656, height: 868, deviceScaleFactor: 1, mobile: false });
   /* esperar a que la app haya arrancado de verdad */
   for (let i = 0; i < 40; i++) {
     if (await evaluate('!!(window.BARCOMP && window.BARCOMP.ST.model && document.querySelector("[data-md]"))')) break;
