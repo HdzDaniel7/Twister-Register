@@ -1,12 +1,12 @@
 /* ESPAÑOL — el idioma en el que se escriben las claves nuevas.
    ========================================================================= */
-import type { I18nKey } from './keys.ts';
+import type { BaseKey } from './keys.ts';
 import { AXIS_LABEL } from './axes.ts';
 
-/* `Record<I18nKey, string>` y no un objeto suelto: con la anotacion, una clave
+/* `Record<BaseKey, string>` y no un objeto suelto: con la anotacion, una clave
    que falte aqui es un error de compilacion y una de mas tambien. Es la unica
    forma de que la paridad entre los tres idiomas no dependa de acordarse. */
-export const es: Record<I18nKey, string> = {
+export const es: Record<BaseKey, string> = {
  sub: 'Compensación de dobleces · alfa',
  bNew: 'Modelo nuevo', bOpen: 'Abrir JSON', bSave: 'Guardar JSON',
  bRep: 'Reporte', bDemo: 'Cargar demo',
@@ -55,7 +55,7 @@ export const es: Record<I18nKey, string> = {
  tailDeltaTip: 'Compensación de la cola post doblado: Δ de la recta de salida. + alarga la cola, − la acorta. Se guarda aparte de la base, como los otros Δ.',
  tailFootTip: 'Recta de salida, de tangencia a tangencia como el resto de las longitudes. El avance de PI a PI es lo que se guarda y se manda a la máquina; la diferencia es el trim del último doblez.',
  lenNote: 'Recta = tramo recto de tangencia a tangencia, y es lo único que se teclea de las longitudes — también la de la cola, que se teclea en el pie. L = longitud del arco que genera el doblez (radio × desvío). Σ L = longitud desarrollada acumulada sobre el eje neutro: recta, arco, recta, arco. Cada columna editable va sobre la base y su Δ al lado, y la suma de las dos es la pieza: por eso el Δ de la Recta está en milímetros de RECTA y no de avance. Y la tabla de Δ solo dice lo que se tecleó en ella: un Δ de ángulo o de radio deja las rectas quietas y recoloca los avances por dentro, igual que cambiar un ángulo o un radio en la base. El avance de PI a PI es lo que se guarda y lo que se manda a la máquina, y por eso es él quien se mueve. L y Σ L se cuentan sobre la FIBRA NEUTRA, que es la barra que de verdad se gasta; el eje que se dibuja y la cinta de abajo siguen midiendo por el centro de la sección, así que los dos números se separan en cuanto K deja de ser 0.5.',
- kbdNote: 'Teclado: Tab / ⇧Tab mueven en horizontal · Enter y ↑ ↓ en vertical · Esc descarta la celda · la rueda del ratón o Ctrl+↑ ↓ suben y bajan el valor un paso. Al entrar en una celda su valor queda seleccionado: teclear lo reemplaza. Se admiten hasta tres decimales.',
+ kbdNote: 'Teclado, como en Excel: al llegar a una celda queda SELECCIONADA (teclear reemplaza, ← → ↑ ↓ mueven). F2, doble clic o un segundo toque la ponen en EDICIÓN (← → mueven el cursor; borde a rayas). Enter baja y ⇧Enter sube; Tab y ⇧Tab van a los lados y después de una racha de Tab, Enter vuelve a la columna inicial. Inicio / Fin: extremos de la fila; con Ctrl, de la tabla. Re Pág / Av Pág: una pantalla. Esc descarta. ⇧+flechas o arrastrar con el ratón eligen un rango, Ctrl+A toda la tabla; Ctrl+C y Ctrl+V copian y pegan desde y hacia Excel, Ctrl+D rellena hacia abajo, Supr vacía (ángulos y puntos). En casillas y listas, Espacio o Alt+↓. Ctrl+↑ ↓ o la rueda suben y bajan el valor un paso. Ctrl+Z / Ctrl+Y deshacen y rehacen. Se admiten hasta tres decimales.',
  twnote: 'Long. tw. = tramo recto (mm) sobre el que se reparte la torsión, centrado en la recta. 0 = toda la recta. No mueve ningún PI: solo define dónde ocurre la torsión.',
  proc: 'Proceso simulado (pieza virtual)',
  sbW: 'Recuperación canto', sbT: 'Recuperación plano', slip: 'Deslizamiento avance',
@@ -798,7 +798,7 @@ export const es: Record<I18nKey, string> = {
  subtabsAria: 'Pestañas del grupo',
  modesAria: 'Modo de trabajo',
  psTitle: 'Estilo de puntos',
- helpBtn: 'Ayuda',
+ helpBtn: 'Ayuda', gridPasted: 'Pegado: {ok} celdas entraron y {no} no.', gridBad: 'No se pudo leer el valor pegado.',
  cdAria: 'Condiciones de trabajo',
  cdBow: 'Pandeo',
  cdBowTip: 'Pandeo del material que se aplica al modelo activo. Toca para abrir la pestaña Pandeo.',
@@ -833,4 +833,80 @@ export const es: Record<I18nKey, string> = {
 
  /* fase 3: menús y entorno */
  rcInvented: 'Hay {n} pieza(s) inventada(s) en el programa: no son medidas reales.',
+
+ /* fase 5 */
+ lim_solidRfac: 'Radio mínimo de barra maciza',
+ lim_solidRfacTip: 'Radio INTERIOR mínimo de una barra MACIZA, en veces la medida que queda en el plano de doblado (el diámetro en la redonda, el ancho en un doblez de canto, el espesor en uno de plano). Es un AVISO de material: no impide fabricar, porque con un temple más blando la pieza se dobla. De fábrica 2, PROVISIONAL: es el orden de magnitud de las tablas de CHAPA de aluminio 6061-T6, que publican de 1 a 4 veces el espesor y crecen con él; no es un dato de barra ni de este taller. Un trozo de prueba manda. 0 = no vigilar. Ojo: el radio mínimo de tubo compara el radio de la línea media contra el diámetro (convenio de tubo); este compara el radio interior.',
+ fabSolid: 'Radio justo para barra maciza: {b}. Detalle en Sección.',
+ secSolidHead: 'Radio justo para barra maciza',
+ secSolidNote: 'Aviso de material, no un límite de la máquina: la regla ({n} × la medida en el plano) es provisional y viene de tablas de chapa. Con un temple más blando o un trozo de prueba que aguante, se puede bajar o apagar en Máquina › Límites.',
+ secSolidIn: 'R interior',
+ secSolidReq: 'Pide la regla',
+ secSolidStrain: 'Alargamiento cara exterior',
+
+ /* fase 5 */
+ sbEst: 'Recuperación estimada',
+ sbEstNote: 'Calculada con la sección, el material (E, σy) y el radio de cada doblez, con un modelo elastoplástico perfecto: indica qué parte del desvío se pierde al soltar. Es una ESTIMACIÓN para ordenar magnitudes: no toca el tablero ni la pieza. Ojo: el tablero de la dobladora suele llevar ya su propia compensación de resorte, así que no se suma sin pensar. El factor de ajuste la acerca a este taller; con piezas reales medidas se puede ajustar.',
+ sbEstEst: 'Estimado',
+ sbEstDeg: 'Vuelve',
+ sbEstMeas: 'Medido',
+ sbEstMat: 'Módulo E {E} MPa · límite σy {y} MPa',
+ sbEstProv: 'provisional (de fábrica)',
+ sbEstGo: 'Cambiar',
+ sbEstGoTip: 'Se teclean en Modelar › Pines (material).',
+ sbEstFac: 'Factor de ajuste',
+ sbEstFacTip: '1 = la estimación teórica; entre 0.1 y 5. Escala todos los dobleces por igual.',
+ sbEstFit: 'Ajustar con piezas medidas',
+ sbEstFitFew: 'No se puede ajustar: hay {n} de {m} lecturas necesarias (piezas reales, desvío ≥ {d}°).',
+ sbEstFitNeg: 'No se ofrece el ajuste: la mediana medido/estimado no es positiva ({v}).',
+ sbEstFitRange: 'No se ofrece el ajuste: la mediana medido/estimado ({v}) cae fuera de {lo}–{hi}.',
+ sbEstFitOk: 'Medido/estimado: mediana {v} ± {s} con {n} lecturas.',
+ sbEstUse: 'Usar en la predicción',
+ sbEstUseTip: 'Escribe la mediana estimada por orientación en los deslizadores de resorte (Archivo › Datos inventados), que alimentan la predicción. No cambia el tablero.',
+ sbEstCap: 'Con el factor, la estimación pasa de 100 % en algún doblez: se topa a 100 %.',
+ sbEstWide: 'La estimación pasa de 4 %: los deslizadores de Archivo › Datos inventados se amplían para no recortarla.',
+
+ /* fase 5 */
+ angBowRest: 'Compensar solo el resto',
+ angBowRestNote: 'Crea un tablero compensado que corrige la columna «Resto»; el pandeo se deja porque es del material, no de la máquina.',
+ angBowRestNo: 'El pandeo explica la desviación (o ya está en tolerancia): no hace falta compensar. Si aun así quieres corregir el resto, el botón sigue disponible.',
+ angBowSuffix: ' (sin pandeo)',
+ angBowRestDone: 'Tablero «{v}»: corrige solo lo que el pandeo no explica.',
+
+ /* fase 5 */
+ ptLimOn: 'Aplicar límites',
+ ptLimOnTip: 'Aplica a la corrección MEDIDA la banda muerta y el tope por ciclo de Compensar (Máquina › Límites). Apagado, la corrección medida va completa. Lo que tecleas como edición nunca se recorta.',
+ ptLimHead: 'Límites:',
+ ptLimDead: '{n} corrección(es) por debajo de la banda muerta, ignorada(s).',
+ ptLimMax: '{items} recortado(s) al tope.',
+ ptLimWhere: 'Se cambian en Máquina › Límites.',
+ ptLimBig: 'Lo que queda sin corregir es grande: revisa la medida antes de fiarte.',
+ ptLimCellDead: 'Bajo la banda muerta: no se corrige',
+ ptLimCellMax: 'Recortado al tope',
+
+ /* fase 5 */
+ cond2: 'Comparar',
+ cxHelp: 'Pone la MISMA pieza bajo dos juegos de condiciones (pandeo del lote, carga por peso propio, pines) y enseña qué cambia: el ángulo interno aparente de cada doblez y cuánto se mueve cada PI en el taller. Es solo lectura: no cambia el modelo, la escena ni el tablero, y los clics no gastan pasos de deshacer. De fábrica, A es la pieza libre y recta y B lo que hay puesto en pantalla.',
+ cxNow: 'B = lo que hay en pantalla',
+ cxSwap: 'Intercambiar',
+ cxNoBow: 'No hay lote de pandeo ligado a este modelo (Material y pandeo › Pandeo).',
+ cxNoPins: 'No hay pines (Sujeción y carga › Pines).',
+ cxCondA: 'Condición A',
+ cxCondB: 'Condición B',
+ cxIntA: 'Interno A',
+ cxIntB: 'Interno B',
+ cxDelta: 'Cambio B−A',
+ cxDeltaTip: 'Δ = B − A del ángulo interno aparente. + = más ABIERTO. Ojo: NO es el signo de la compensación (+ = dobla más, cierra el ángulo): una pieza que en B queda más abierta tiene Δ positivo y pediría compensación positiva.',
+ cxMove: 'PI se mueve',
+ cxMoveTip: 'Distancia entre el PI de A y el de B, en el taller, con la pieza ya colocada.',
+ cxTip: 'Punta',
+ cxStatMove: 'Mayor desplazamiento',
+ cxStatAng: 'Mayor cambio de ángulo',
+ cxSame: 'A y B tienen las mismas condiciones: no hay nada que comparar.',
+ cxSum: 'De A a B la punta se mueve {d} mm; el doblez que más cambia es {b} ({v}°, {s}).',
+ cxSumNoAng: 'De A a B la punta se mueve {d} mm; ningún doblez cambia de ángulo.',
+ cxOpen: 'más abierto',
+ cxClosed: 'más cerrado',
+ cxBad: 'Las cifras de {c} no son fiables y no se enseñan: la solución no llegó a un resultado defendible.',
+ cxWarnOf: 'En {c}: {w}',
 };

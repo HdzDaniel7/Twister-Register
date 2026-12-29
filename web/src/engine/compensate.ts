@@ -243,7 +243,7 @@ export const LOOP_MIN_N = 3;
 /** Aplica banda muerta y tope a una corrección. El orden importa: primero se
  *  descarta lo que es ruido, después se recorta lo que es demasiado grande para
  *  ser proceso. */
-function guard(delta: number, dead: number, max: number): number {
+export function guard(delta: number, dead: number, max: number): number {
   if (!isFinite(delta)) return 0;
   if (dead > 0 && Math.abs(delta) < dead) return 0;
   if (max > 0 && Math.abs(delta) > max) return Math.sign(delta) * max;

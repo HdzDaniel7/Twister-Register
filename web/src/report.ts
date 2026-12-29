@@ -40,13 +40,14 @@
 import * as E from './engine.ts';
 import { T } from './i18n.ts';
 import type { Model, Orientation, RowLength, Variant } from './types.ts';
-import { ST, REF, pivotK, heldOn, refHeldOn, hasBowCmp } from './state.ts';
+import { ST, REF, pivotK, heldOn, refHeldOn, hasBowCmp, shownShift } from './state.ts';
 import { anchorLabel, datumLabel } from './pivotlabel.ts';
 import { captureViews } from './scene.ts';
 import { fx, esc, buildTag } from './panels.ts';
 import { download, safeName } from './io.ts';
 import { activeDataset, angleSummary, reportSummary, reportsOf, usedReports, simCount } from './state.ts';
 import { angleChart } from './panels/angles.ts';
+import { reportEnds } from './panels/study/ends.ts';
 import type { ChartPal } from './panels/angles.ts';
 
 /** Ancho al que se reescala cada captura, px. Llena una A4 a 300 ppp con
@@ -372,7 +373,7 @@ export function reportHtml(): string {
   const resumen = mods.map(({ v: x, eff }) => {
     let shift = 0;
     if (x.id !== ST.ref) {
-      shift = E.farShift(E.piShift(eff, R, ST.anchor, pivotK(), ST.datums));
+      shift = E.farShift(shownShift(x));
     }
     /* `data-mrow` es el gancho del banco: esta tabla lista EXACTAMENTE los
        modelos encendidos, una fila cada uno, colapsen o no las de abajo. */
@@ -504,7 +505,7 @@ export function reportHtml(): string {
 
   <h2>3 · ${T('repTotals')}</h2>
   ${tabla('total')}
-  ${seccionAngulos(R)}
+  ${seccionAngulos(R)}${reportEnds(R)}
   </html>`;
 
   return html;

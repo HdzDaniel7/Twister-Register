@@ -56,6 +56,12 @@ export function renderConditions(): void {
   if (!host || !ST.model) return;
   const act = document.activeElement as HTMLElement | null;
   const keep = act && host.contains(act) ? act.dataset.a : undefined;
+  const keepOd = act && host.contains(act)
+    ? act.dataset.odfree !== undefined ? '[data-odfree]' : act.dataset.odgroup !== undefined ? '[data-odgroup]' : '' : '';
+  /* el orden de las filas: no es una condición de la pieza, pero tiene que
+     estar a la vista en los tres modos y fuera de los menús */
+  const od = ST.ext.study.order;
+  const opt = (v: string, k: I18nKey): string => `<option value="${v}" ${od.group === v ? 'selected' : ''}>${T(k)}</option>`;
 
   const bow = liveBow();
   const linkedOff = !bow && !!ST.bow.link[V().id] && !ST.bow.on;
@@ -79,7 +85,13 @@ export function renderConditions(): void {
       ? btn({ a: 'cdvs', label: 'cdVs', short: 'cdVsShort', tog: true, on: cmpOn,
           val: T(cmpOn ? 'cdVsBow' : 'cdVsDesign'), tip: T('cdVsTip') })
       : btn({ label: 'cdVs', short: 'cdVsShort', dis: true, val: T('cdVsDesign'), tip: T('cdVsNoTip') }),
+    `<label class="cd tog odsw ${od.free ? 'on' : 'off'}" title="${esc(T('odTip'))}">
+      <input type="checkbox" role="switch" data-odfree="1" ${od.free ? 'checked' : ''}><span class="cdk" aria-hidden="true">${od.free ? '●' : '○'}</span><span class="cdl">${T('odLabel')}:</span> <b>${
+      T(od.free ? 'odFreeV' : 'odBarV')}</b></label>`,
+    od.free ? `<select class="odgsel" data-odgroup="1" aria-label="${esc(T('odGroup'))}">${
+      opt('none', 'odNone')}${opt('ori', 'odOri')}${opt('section', 'odSec')}</select>` : '',
   ].join('');
   if (linkedOff) host.querySelector('[data-a="cdbow"]')?.setAttribute('title', T('cdBowOffTip'));
   if (keep) (host.querySelector(`[data-a="${keep}"]`) as HTMLElement | null)?.focus();
+  if (keepOd) (host.querySelector(keepOd) as HTMLElement | null)?.focus();
 }

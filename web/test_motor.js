@@ -14,6 +14,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { Matrix4, Euler, Vector3 } from 'three';
 import * as E from './src/engine.ts';
 import { I18N, LANGS, LANG, setLang, T } from './src/i18n.ts';
+import { FEAT_SAME } from './src/i18n/feat/index.ts';
 import { esc, safeColor, COLOR_FALLBACK } from './src/safe.ts';
 /* history.ts no toca el DOM —guarda documentos y los vuelve a cargar por el
    mismo camino que abrir un archivo— así que se prueba aquí y no solo en el
@@ -31,7 +32,9 @@ import { ptUI, ptResult, ptSceneMatrix, setPtMeas, setPtEditTyped, ptEditTyped }
 import * as H from './src/app/history.ts';
 import { shopShow, shopRead, shopShowXyz, shopAxisLabel, axisLabel,
          SHOP_AXIS_LABEL, SHOP_AXIS_SIGN } from './src/i18n/axes.ts';
-import { plAtText, designOf, nominalModel, devOf, hasBowCmp, shownFormOf, settleLocal, physModel } from './src/state.ts';
+import { plAtText, designOf, nominalModel, devOf, hasBowCmp, shownFormOf, settleLocal, physModel,
+         applyAngleRecRows, sbFromPieces, formUnder, condRelease } from './src/state.ts';
+import { angUI, angSummary, bowView } from './src/panels/angles.ts';
 import { proxUI, proxResult } from './src/proxstate.ts';
 
 let fails = 0;
@@ -1739,7 +1742,7 @@ console.log('\n— idiomas —');
     de: new Set(COMUNES),
   };
   for (const l of ['en', 'de']) {
-    const sin = base.filter(k => !IGUALES[l].has(k) && I18N[l][k] === I18N.es[k]);
+    const sin = base.filter(k => !IGUALES[l].has(k) && !FEAT_SAME.includes(k) && I18N[l][k] === I18N.es[k]);
     ok(`I18N.${l} no arrastra cadenas del español`, !sin.length, `${sin}`);
   }
 
@@ -6001,6 +6004,15 @@ console.log('\n— pandeo del material (engine/bow.ts, bowcurve.ts) —');
   const xm = E.bowExplain([pr + 1], bandL, 0.3);
   ok('bowExplain: pandeo + 1° de máquina → el resto es el grado de máquina',
      near(xm.rows[0].resid, 1, 1e-12) && xm.verdict !== 'yes', `${xm.verdict} ${Math.round(xm.explained * 100)}%`);
+  {
+    /* un solo doblez fuera entre quince: el RMS queda bajo la tolerancia */
+    const D15 = E.demoModel(), b15 = E.bowScanBand(D15, { id: 'q', name: 'q', spread: 30,
+      items: [E.newBowItem({ shape: 'c', dir: 'T', at: 0, len: 1700, dev: 6 })] });
+    const lee = b15.mid.rows.map((r, i) => r.dInt + (i === 1 ? 1 : 0));
+    const x = E.bowExplain(lee, b15, 0.3);
+    ok('bowExplain: un doblez 1° fuera entre quince no es «ok» ni «sí» aunque el RMS quepa en tolerancia',
+       x.rmsMeas < 0.3 && x.verdict !== 'ok' && x.verdict !== 'yes', `${x.verdict} rms ${x.rmsMeas.toFixed(3)}°`);
+  }
   ok('bowExplain: sin lecturas → «none»', E.bowExplain([null], bandL, 0.3).verdict === 'none');
   ok('bowScanBand: la banda ordena el Δ interno (baja < media < alta en magnitud)',
      Math.abs(bandL.lo.rows[0].dInt) < Math.abs(pr) && Math.abs(pr) < Math.abs(bandL.hi.rows[0].dInt));
@@ -6525,6 +6537,351 @@ console.log('\n— contacto con la cuna: atajos exactos —');
     }
   }
   ok('el hueco de la cuna sale igual que buscando a lo bruto', n === 280 && peor <= 1e-9, `${n} cunas · peor ${peor}`);
+}
+
+/* ======================================================================== */
+console.log('\n— fase 5 (2026-12-22): barra maciza, resorte estimado, resto sin pandeo, límites por puntos, comparar —');
+{
+  const near = (a, b, t) => Math.abs(a - b) <= t;
+
+  /* ---- 5.1 radio mínimo de barra MACIZA ---- */
+  ok('5.1 solidRfac: de fábrica 2, rango [0, 20], 2 decimales y pendiente C.4',
+     E.LIMS_DEFAULT.solidRfac === 2 && E.LIMS_RANGE.solidRfac[0] === 0 && E.LIMS_RANGE.solidRfac[1] === 20
+     && E.LIMS_STEP.solidRfac === 2 && E.LIMS_PENDING.solidRfac === 'C.4');
+  ok('  un documento viejo sin la clave toma el de fábrica; uno fuera de rango se topa',
+     E.normLims({ axisMin: 1 }).solidRfac === 2 && E.normLims({ solidRfac: 99 }).solidRfac === 20
+     && E.normLims({ solidRfac: -3 }).solidRfac === 0 && E.normLims({ solidRfac: 'x' }).solidRfac === 2);
+  {
+    const old = E.fromDoc({ model: E.demoModel(), bends: [], lims: { axisMin: 1, piMin: 1, scaleMin: .25, straightMin: 25, tubeRfac: 0 } });
+    ok('  fromDoc de un archivo con lims anteriores abre con solidRfac = 2', old.lims.solidRfac === 2);
+  }
+  const mk = (sec, bends) => E.normalizeModel({ name: 'M', tail: 300, section: sec, bends });
+  const rectS = { kind: 'rect', width: 30, thickness: 10, wall: 0, chamfer: 0, endLen: 0 };
+  /* de plano (rot 0 → 'T'): h = espesor 10, la regla pide R interior ≥ 2·10 = 20, o sea radio de
+     línea media ≥ 25. R20 y R24 no llegan; R25 y R60 sí. */
+  const mT = mk(rectS, [20, 24, 25, 60].map(r => E.newBend({ feed: 300, rot: 0, angle: 40, radius: r })));
+  const fT = E.feasibility(mT, E.LIMS_DEFAULT);
+  ok('5.1 barra maciza de plano: marca los radios interiores bajo 2 × espesor y solo esos',
+     fT.tightSolid.join(',') === '0,1', `[${fT.tightSolid}]`);
+  ok('  es un AVISO: no entra en `ok` (la pieza se puede fabricar)', fT.ok === true && fT.tightSolid.length === 2);
+  /* de canto (rot 90 → 'W'): h = ancho 30, pide R interior ≥ 60 → línea media ≥ 75 */
+  const mW = mk(rectS, [70, 80].map(r => E.newBend({ feed: 300, rot: 90, angle: 40, radius: r })));
+  ok('  de canto la medida es el ancho', E.feasibility(mW, E.LIMS_DEFAULT).tightSolid.join(',') === '0');
+  const mR = mk({ kind: 'round', width: 20, thickness: 20, wall: 0, chamfer: 0, endLen: 0 },
+                [45, 55].map(r => E.newBend({ feed: 300, rot: 0, angle: 40, radius: r })));
+  ok('  redonda: el diámetro (R interior ≥ 40 → línea media ≥ 50)', E.feasibility(mR, E.LIMS_DEFAULT).tightSolid.join(',') === '0');
+  ok('  con 0 no vigila, y con un valor mayor marca más',
+     E.feasibility(mT, E.normLims({ solidRfac: 0 })).tightSolid.length === 0
+     && E.feasibility(mT, E.normLims({ solidRfac: 4 })).tightSolid.length === 3);
+  const hueca = mk({ ...rectS, wall: 2 }, [20].map(r => E.newBend({ feed: 300, rot: 0, angle: 40, radius: r })));
+  ok('  un tubo (hueca) no entra: tiene su propia regla', E.feasibility(hueca, E.LIMS_DEFAULT).tightSolid.length === 0);
+  const m0 = mk(rectS, [E.newBend({ feed: 300, rot: 0, angle: 0.5, radius: 5 })]);
+  ok('  un doblez de desvío ~0 no se juzga', E.feasibility(m0, E.LIMS_DEFAULT).tightSolid.length === 0);
+  ok('  y la regla de tubo no cambió (mismo radio de línea media contra el diámetro)',
+     E.tubeRmin(mR.section, 'T', 1.5) === 1.5 * 20);
+  ok('fibreStrain = h/(2R): 10 de espesor y R25 → 20 %; redonda Ø20 R50 → 20 %; R ≤ 0 → 0',
+     near(E.fibreStrain(rectS, 'T', 25), 0.2, 1e-12) && near(E.fibreStrain(mR.section, 'T', 50), 0.2, 1e-12)
+     && near(E.fibreStrain(rectS, 'W', 75), 0.2, 1e-12) && E.fibreStrain(rectS, 'T', 0) === 0);
+
+  /* ---- 5.2 recuperación elástica estimada ---- */
+  const Em = 69000, sy = 240;
+  const rectM = { kind: 'rect', width: 30, thickness: 10, wall: 0, chamfer: 0, endLen: 0 };
+  let peor = 0;
+  for (const R of [8, 15, 25, 40, 60, 120, 200, 400, 800, 1e5]) {
+    const x = R * sy / (Em * 10), f = x < 0.5 ? 3 * x - 4 * x ** 3 : 1;
+    peor = Math.max(peor, Math.abs(E.springSb(rectM, 'T', R, Em, sy) - f));
+  }
+  ok('5.2 rectangular maciza: sb = 3x − 4x³ con x = Rσy/(E·h) hasta 0.5, y 1 desde ahí', peor < 1e-4, `peor ${peor.toExponential(2)}`);
+  ok('  R enorme da EXACTAMENTE 1', E.springSb(rectM, 'T', 1e9, Em, sy) === 1 && E.springSb(rectM, 'W', 1e9, Em, sy) === 1);
+  /* de canto la altura es el ancho (30): x = Rσy/(E·30) */
+  {
+    const R = 150, x = R * sy / (Em * 30);
+    ok('  de canto la altura en el plano es el ancho', near(E.springSb(rectM, 'W', R, Em, sy), 3 * x - 4 * x ** 3, 1e-4));
+  }
+  {
+    const D = 20, rd = { kind: 'round', width: D, thickness: D, wall: 0, chamfer: 0, endLen: 0 };
+    const I = Math.PI * D ** 4 / 64, R = 0.9;      /* radio diminuto: plástico total */
+    const plast = sy * D ** 3 / 6 / (Em * I * (1 / R));
+    ok('  redonda con R pequeño → plástico total M = σy·D³/6',
+       near(E.springSb(rd, 'T', R, Em, sy), plast, 1e-3 * plast), `${E.springSb(rd, 'T', R, Em, sy).toExponential(4)} vs ${plast.toExponential(4)}`);
+    ok('  y su inercia sale exacta (πD⁴/64)', near(E.springI(rd, 'T') / I, 1, 1e-12));
+    ok('  redonda hueca: inercia = exterior − interior',
+       near(E.springI({ ...rd, wall: 3 }, 'T') / (Math.PI / 64 * (D ** 4 - (D - 6) ** 4)), 1, 1e-12));
+    ok('  rectangular hueca: inercia = exterior − interior',
+       near(E.springI({ ...rectM, wall: 2 }, 'T') / ((30 * 10 ** 3 - 26 * 6 ** 3) / 12), 1, 1e-12));
+  }
+  {
+    const s0 = E.springSb(rectM, 'T', 100, Em, sy);
+    ok('  crece con R y con σy, baja con E y con h',
+       E.springSb(rectM, 'T', 200, Em, sy) > s0 && E.springSb(rectM, 'T', 100, Em, 2 * sy) > s0
+       && E.springSb(rectM, 'T', 100, 2 * Em, sy) < s0
+       && E.springSb({ ...rectM, thickness: 20 }, 'T', 100, Em, sy) < s0);
+    let todo = true;
+    for (const R of [1, 5, 20, 80, 300, 1e4]) for (const s of [rectM, { ...rectM, wall: 2 }, mR.section, { ...mR.section, wall: 2 }])
+      for (const o of ['T', 'W']) { const v = E.springSb(s, o, R, Em, sy); todo = todo && v > 0 && v <= 1; }
+    ok('  siempre 0 < sb ≤ 1', todo);
+  }
+  {
+    const M = E.demoModel(), rows = E.springEstimate(M, E.MAT_DEFAULT, 1);
+    const rows2 = E.springEstimate(M, E.MAT_DEFAULT, 2), rows9 = E.springEstimate(M, E.MAT_DEFAULT, 99);
+    ok('  springEstimate: una fila por doblez con orientación, % y grados que vuelve = desvío × sb',
+       rows.length === M.bends.length && rows.every((r, i) => r.i === i && r.ori === E.orientations(M)[i]
+         && near(r.deg, E.bendTheta(M.bends[i]) * r.sb / 100, 1e-12)));
+    ok('  el factor multiplica (hasta el tope de 100 %)',
+       rows.every((r, i) => near(rows2[i].sb, Math.min(100, 2 * r.sb), 1e-9)) && rows9.every(r => r.sb <= 100));
+  }
+  ok('  Mat.sbFac: de fábrica 1; normMat lo topa a [0.1, 5]; un material viejo sin él abre con 1',
+     E.MAT_DEFAULT.sbFac === 1 && E.normMat({ sbFac: 99 }).sbFac === 5 && E.normMat({ sbFac: 0 }).sbFac === 0.1
+     && E.normMat({ E: 70000, yield: 250 }).sbFac === 1 && E.normMat(null).sbFac === 1);
+  {
+    const d = E.fromDoc({ model: E.demoModel(), bends: [], mat: { E: 70000, yield: 250, rho: 2700 } });
+    ok('  fromDoc de un archivo anterior (sin sbFac) → 1; y con sbFac viaja', d.mat.sbFac === 1
+       && E.fromDoc({ model: E.demoModel(), bends: [], mat: { sbFac: 1.7 } }).mat.sbFac === 1.7);
+  }
+  /* el factor no entra en la clave del amarre: cambiarlo no obliga a resolver */
+  {
+    loadModel(E.demoModel()); syncModel(); seedPinsFor(4);
+    const on0 = ST.restraint.on, f0 = ST.mat.sbFac;
+    ST.restraint.on = true; heldResult();
+    const s0 = heldStats().solves;
+    ST.mat.sbFac = 3; heldResult();
+    ok('  cambiar sbFac no vuelve a resolver el amarre (no entra en su física)', heldStats().solves === s0);
+    ST.mat.E = ST.mat.E + 1000; heldResult();
+    ok('  y cambiar E sí', heldStats().solves === s0 + 1);
+    ST.mat.E -= 1000; ST.mat.sbFac = f0; ST.restraint.on = on0; ST.pins = [];
+  }
+  /* ajuste con piezas */
+  {
+    loadModel(E.demoModel()); syncModel();
+    const M = ST.model, est = E.springEstimate(M, ST.mat, 1);
+    ST.datasets.length = 0;
+    const real = (k, src) => {
+      const cmd = M.bends.map(b => E.bendFrom(b));
+      const meas = cmd.map((b, i) => E.newBend({ ...b, angle: b.angle * (1 - k * est[i].sb / 100) }));
+      const d = addDataset({ ...M, bends: meas }, 'p' + k + src, src, cmd);
+      return d;
+    };
+    ok('5.2 sin piezas no se ofrece el ajuste (pocas lecturas)', sbFromPieces().why === 'few' && sbFromPieces().fac === null);
+    real(1.5, 'meas'); real(1.5, 'meas');
+    const p1 = sbFromPieces();
+    ok('  con 2 piezas reales (más de 3 lecturas, desvío ≥ 5°) ofrece la mediana = 1.5 y n ≥ 3',
+       p1.why === null && near(p1.fac, 1.5, 1e-6) && p1.n >= 3 && p1.pieces === 2, `fac ${p1.fac} n ${p1.n}`);
+    ok('  la dispersión es ~0 con piezas idénticas y hay resorte medido por doblez',
+       p1.sigma < 1e-6 && p1.perBend.some(b => b && b.n === 2));
+    ST.datasets.length = 0;
+    real(1.5, 'sim'); real(1.5, 'verify');
+    ok('  las piezas inventadas (sim / verify) NO cuentan', sbFromPieces().pieces === 0 && sbFromPieces().why === 'few');
+    ST.datasets.length = 0;
+    real(0.02, 'meas'); real(0.02, 'meas');
+    ok('  una mediana fuera de [0.1, 5] no se ofrece', sbFromPieces().why === 'range' && sbFromPieces().fac === null);
+    ST.datasets.length = 0;
+    real(-1, 'meas'); real(-1, 'meas');
+    ok('  una mediana no positiva no se ofrece', sbFromPieces().why === 'neg');
+    ST.datasets.length = 0;
+    /* desvíos < 5° se descartan: un modelo de una sola curva de 3° */
+    const M3 = E.normalizeModel({ ...M, bends: [E.newBend({ feed: 300, rot: 0, angle: 3, radius: 100 }),
+                                                E.newBend({ feed: 300, rot: 0, angle: 3, radius: 100 }),
+                                                E.newBend({ feed: 300, rot: 0, angle: 3, radius: 100 })] });
+    loadModel(M3); syncModel(); ST.datasets.length = 0;
+    const cmd3 = M3.bends.map(b => E.bendFrom(b));
+    addDataset({ ...M3, bends: cmd3.map(b => E.newBend({ ...b, angle: b.angle * 0.9 })) }, 'poca', 'meas', cmd3);
+    ok('  los desvíos menores de 5° se descartan: con 3° no hay lecturas que valgan', sbFromPieces().n === 0);
+    ST.datasets.length = 0;
+    loadModel(E.demoModel()); syncModel();
+  }
+
+  /* ---- 5.3 compensar solo el resto ---- */
+  {
+    loadModel(E.demoModel()); syncModel();
+    const v0 = ST.variants[0], M = ST.model;
+    const pf = { id: 'b9', name: 'Lote', spread: 20, items: [E.newBowItem({ dir: 'T', at: 0, len: 0, dev: 20 })] };
+    ST.bow = { on: true, profiles: [pf], link: { [v0.id]: 'b9' } }; bowChanged();
+    const band = E.bowScanBand(M, pf);
+    const pred = band.mid.rows.map(r => r.dInt);
+    const nomI = E.internalAngles(M);
+    const orden = pred.map((p, i) => [Math.abs(p || 0), i]).sort((a, b) => b[0] - a[0]);
+    const k = orden[0][1];
+    const vistos = [k, orden[1][1]];
+    const medir = e => nomI.map((a, i) => (vistos.includes(i) ? a + pred[i] + e : null));
+    const probar = e => {
+      ST.variants = ST.variants.slice(0, 1); ST.active = v0.id; syncModel();
+      ST.datasets.length = 0;
+      const ds = addAngleDataset('con pandeo', medir(e)); ST.dsActive = ds.id;
+      angUI.rep = -1; angUI.bow = true;
+      const S = angSummary(M), bv = bowView(M, S);
+      const nv0 = ST.variants.length, src = bv.src;
+      const intAntes = E.internalAngles(E.effectiveModel(src));
+      const id = applyAngleRecRows(bv.fixed.rows, bv.src, bv.bname, T('angBowSuffix'));
+      const w = ST.variants.find(v => v.id === id);
+      return { ds, S, bv, w, id, nv0, intAntes, intDespues: E.internalAngles(E.effectiveModel(w)), src };
+    };
+    const r = probar(0.8);
+    ok('5.3 el veredicto se arma con la convención del escáner (medido − diseño, + = más abierto): pandeo + 0.8° de máquina → resto 0.8',
+       r.bv.kind === 'ok' && near(r.bv.X.rows[k].resid, 0.8, 1e-9), `resto ${r.bv.X.rows[k] && r.bv.X.rows[k].resid}`);
+    ok('  con meas = pred + e el tablero nuevo cambia el interno en −e en cada doblez medido (bendDelta = +e)',
+       vistos.every(i => near(r.intDespues[i] - r.intAntes[i], -0.8, 1e-6)
+         && near(r.bv.fixed.rows[i].recDelta, 0.8, 1e-6)),
+       vistos.map(i => (r.intDespues[i] - r.intAntes[i]).toFixed(4)).join(','));
+    ok('  y los dobleces sin lectura no se tocan',
+       r.intDespues.every((a, i) => vistos.includes(i) || near(a, r.intAntes[i], 1e-9)));
+    ok('  el nombre lo distingue («… · comp 1 (sin pandeo)»), el original queda intacto y el clon no hereda el lote',
+       r.w.name === `${r.ds.board.name} · comp 1 (sin pandeo)` && r.src.name === r.ds.board.name
+       && ST.variants.length === r.nv0 + 1 && ST.bow.link[r.w.id] === undefined);
+    ok('  la corrección es exactamente la columna «Resto» (con el signo de siempre)',
+       vistos.every(i => near(r.bv.fixed.rows[i].recDelta, r.bv.X.rows[i].resid, 1e-6)));
+    const z = probar(0);
+    ok('  con e = 0 no cambia nada: el pandeo explica toda la desviación y no hay nada que compensar',
+       z.intDespues.every((a, i) => near(a, z.intAntes[i], 1e-6)) && z.bv.X.verdict === 'yes' || z.bv.X.verdict === 'ok');
+    /* sin lote, sin botón */
+    ST.bow = E.bowStateDefault(); bowChanged();
+    ok('  sin lote ligado no hay vista del pandeo (el botón no existe)', bowView(M, angSummary(M)).kind === 'nolink');
+    /* con el borrador (sin pieza) funciona igual */
+    ST.datasets.length = 0; ST.dsActive = '';
+    ST.bow = { on: true, profiles: [pf], link: { [ST.active]: 'b9' } }; bowChanged();
+    angUI.draft = medir(0.8); angUI.brd = '';
+    const bd = bowView(M, angSummary(M));
+    ok('  vale también con el borrador (sin pieza creada)',
+       bd.kind === 'ok' && near(bd.fixed.rows[k].recDelta, 0.8, 1e-6));
+    ST.bow = E.bowStateDefault(); bowChanged(); angUI.draft = []; angUI.bow = false;
+    ST.variants = ST.variants.slice(0, 1); ST.active = ST.variants[0].id; syncModel();
+    ST.datasets.length = 0;
+  }
+
+  /* ---- 5.4 «por puntos» con los límites de Compensar ---- */
+  {
+    const B = E.demoModel(), nom = E.ptNominal(B, 'pivot', 0);
+    const base = () => ({ edits: nom.map(() => [0, 0, 0]), meas: nom.map(() => null), gain: 1, align: 'pivot', ref: B });
+    const medida = (inp, i, d) => { inp.meas[i] = [nom[i][0] + d[0], nom[i][1] + d[1], nom[i][2] + d[2]]; return inp; };
+    const LIM = { dead: 0.05, deadFeed: 0.1, maxStep: 5, maxStepFeed: 10 };
+    const tableros = r => JSON.stringify(r.bends.map(b => [b.dFeed, b.dRot, b.dAngle]));
+    const sinL = E.pointsSolve(B, medida(base(), 4, [3, 1, 0]), 'pivot', 0);
+    ok('5.4 sin `limits` el resultado es el de siempre (no cambia ninguna cifra ni añade campos)',
+       sinL.cut === undefined && sinL.cutTail === undefined);
+    const holgados = E.pointsSolve(B, { ...medida(base(), 4, [3, 1, 0]), limits: LIM }, 'pivot', 0);
+    ok('  con límites que no actúan devuelve la barra B tal cual, bit a bit',
+       JSON.stringify(holgados) === JSON.stringify(sinL));
+    const todoCero = E.pointsSolve(B, { ...medida(base(), 4, [3, 1, 0]), limits: { dead: 0, deadFeed: 0, maxStep: 0, maxStepFeed: 0 } }, 'pivot', 0);
+    ok('  y con todo a 0 (apagados) también', JSON.stringify(todoCero) === JSON.stringify(sinL));
+    const tope = E.pointsSolve(B, { ...medida(base(), 4, [3, 1, 0]), limits: { dead: 0.05, deadFeed: 0.1, maxStep: 0.2, maxStepFeed: 0.3 } }, 'pivot', 0);
+    ok('  el tope recorta la corrección medida: ningún Δ pasa de 0.2° (ángulo y rodado) ni de 0.3 mm (avance)',
+       tope.bends.every(b => Math.abs(b.dAngle) <= 0.2 + 1e-9 && Math.abs(b.dRot) <= 0.2 + 1e-9 && Math.abs(b.dFeed) <= 0.3 + 1e-9)
+       && tope.bends.some(b => near(Math.abs(b.dAngle), 0.2, 1e-9)));
+    ok('  y dice qué recortó, por doblez y por tipo',
+       !!tope.cut && tope.cut.length === B.bends.length && tope.cut.some(c => c.angle === 'max') && tope.cut.some(c => c.feed === 'max')
+       && tope.cut.some(c => c.rot === 'max'));
+    ok('  con el recorte se recalculan got, resid y la barra: el residuo sube',
+       tope.maxResid > sinL.maxResid + 0.5 && tope.model !== sinL.model
+       && tableros(tope) !== tableros(sinL));
+    /* banda muerta: un error de 0.02 mm da correcciones de centésimas de grado */
+    const chico = E.pointsSolve(B, medida(base(), 4, [0.02, 0.01, 0]), 'pivot', 0);
+    const hay = chico.bends.some(b => Math.abs(b.dAngle) > 1e-6 || Math.abs(b.dRot) > 1e-6 || Math.abs(b.dFeed) > 1e-6);
+    const muerto = E.pointsSolve(B, { ...medida(base(), 4, [0.02, 0.01, 0]), limits: { dead: 0.05, deadFeed: 0.1, maxStep: 5, maxStepFeed: 10 } }, 'pivot', 0);
+    ok('  banda muerta: la corrección por debajo de 0.05° / 0.1 mm se ignora y queda el tablero',
+       hay && !!muerto.cut && muerto.cut.some(c => c.angle === 'dead' || c.rot === 'dead' || c.feed === 'dead')
+       && muerto.bends.every(b => b.dAngle === 0 && b.dRot === 0 && b.dFeed === 0)
+       && JSON.stringify(muerto.model.bends) === JSON.stringify(B.bends));
+    /* la banda es sobre el ERROR (= corrección / ganancia): con ganancia 0.5 la corrección es la mitad
+       pero el error que decide es el mismo */
+    const g5 = E.pointsSolve(B, { ...medida(base(), 4, [0.02, 0.01, 0]), gain: 0.5, limits: { dead: 0.05, deadFeed: 0.1, maxStep: 5, maxStepFeed: 10 } }, 'pivot', 0);
+    ok('  con ganancia 0.5 la banda muerta se aplica al error, no a la corrección ya escalada', !!g5.cut && g5.cut.some(c => c.angle === 'dead' || c.rot === 'dead'));
+    const g0 = E.pointsSolve(B, { ...medida(base(), 4, [3, 1, 0]), gain: 0, limits: LIM }, 'pivot', 0);
+    ok('  ganancia 0 no divide por cero ni da NaN', g0.bends.every(b => isFinite(b.dAngle) && isFinite(b.dRot) && isFinite(b.dFeed)) && isFinite(g0.dTail));
+    /* las ediciones NUNCA se recortan */
+    const conEd = (lim) => { const i = base(); i.edits[4] = [30, 0, 0]; medida(i, 7, [0.02, 0, 0]); return E.pointsSolve(B, { ...i, limits: lim }, 'pivot', 0); };
+    const edSolo = (() => { const i = base(); i.edits[4] = [30, 0, 0]; return E.pointsSolve(B, i, 'pivot', 0); })();
+    const edTope = conEd({ dead: 0.05, deadFeed: 0.1, maxStep: 0.1, maxStepFeed: 0.1 });
+    ok('  la edición tecleada NUNCA se recorta: con un tope de 0.1 la barra sigue llevando las ediciones completas',
+       edSolo.bends.some(b => Math.abs(b.dAngle) > 1) && tableros(edTope) === tableros(edSolo)
+       && JSON.stringify(edTope.model.bends) === JSON.stringify(edSolo.model.bends));
+    /* sin medidas, con límites: idéntico al de siempre */
+    const sinM = base(); sinM.edits[4] = [10, 0, 0];
+    ok('  sin ninguna medida los límites no cambian nada',
+       JSON.stringify(E.pointsSolve(B, { ...sinM, limits: LIM }, 'pivot', 0)) === JSON.stringify(E.pointsSolve(B, sinM, 'pivot', 0)));
+  }
+  {
+    /* el estado: ptResult() pasa los límites de ST.comp y el interruptor del borrador */
+    loadModel(E.demoModel()); syncModel();
+    ptUI.vid = ''; ptUI.sig = ''; ptUI.edits = []; ptUI.meas = []; ptUI.align = 'pivot'; ptUI.dof = 'all'; ptUI.gain = 1;
+    ptResult();
+    const nom = ptResult().rows[4].nom;
+    setPtMeas(4, 0, nom[0] + 3); setPtMeas(4, 1, nom[1] + 1); setPtMeas(4, 2, nom[2]);
+    const c0 = { ...ST.comp };
+    ST.comp.maxStep = 0.2; ST.comp.maxStepFeed = 0.3;
+    ptUI.limits = true;
+    const con = ptResult();
+    ptUI.limits = false;
+    const sin = ptResult();
+    ok('5.4 ptResult: con el interruptor encendido usa los límites de ST.comp (y entran en la clave de caché)',
+       !!con.cut && !sin.cut && con !== sin && ptUI.limits === false);
+    ptUI.limits = true; ST.comp.maxStep = 1e5; ST.comp.maxStepFeed = 1e5;
+    ok('  y cambiar el tope en Límites invalida la caché', ptResult() !== con && !ptResult().cut, JSON.stringify(ptResult().cut));
+    Object.assign(ST.comp, c0); ptUI.limits = true; ptUI.sig = ''; ptUI.meas = []; ptUI.edits = [];
+    ok('  el borrador `limits` nace encendido y no es parte de ST ni del documento',
+       ptUI.limits === true && !('limits' in ST) && !JSON.stringify(ST).includes('"limits":true'));
+  }
+
+  /* ---- 5.5 comparar dos condiciones ---- */
+  {
+    const resetAll = () => {
+      ST.restraint.on = false; ST.load.on = false; ST.load.hold = 'clamp'; ST.restraint.refHeld = false;
+      ST.pins = []; ST.view.cmp = 'design'; ST.bow = E.bowStateDefault();
+    };
+    loadModel(E.demoModel()); syncModel(); resetAll();
+    const v0 = ST.variants[0];
+    seedPinsFor(4);
+    const pf = { id: 'b7', name: 'Lote', spread: 20, items: [E.newBowItem({ dir: 'T', at: 0, len: 0, dev: 2 })] };
+    ST.bow = { on: true, profiles: [pf], link: { [v0.id]: 'b7' } }; bowChanged();
+    const fotoST = () => JSON.stringify(ST);
+    const antes = fotoST(), slots0 = heldSlots().join(',');
+
+    /* igual que lo de pantalla, y EXACTO */
+    ST.restraint.on = true; ST.restraint.refHeld = true;
+    const scr = shownFormOf(v0), fu = formUnder(v0, { bow: true, load: false, pins: true }, 'cmpB');
+    ok('5.5 con las condiciones de pantalla y mirando la sujeta, formUnder da EXACTAMENTE lo de shownFormOf',
+       fu.model === scr.model && fu.A.equals(scr.A) && JSON.stringify(fu.A.elements) === JSON.stringify(scr.A.elements));
+    ST.load.on = true; ST.load.hold = 'free';
+    const scr2 = shownFormOf(v0), fu2 = formUnder(v0, { bow: true, load: true, pins: true }, 'cmpB');
+    ok('  también con carga «libre» (lleva el asentamiento)', fu2.model === scr2.model && fu2.A.equals(scr2.A));
+    ST.load.on = false; ST.load.hold = 'clamp'; ST.restraint.on = false; ST.restraint.refHeld = false;
+
+    /* libre y recta: ni pandeo ni amarre ni carga, aunque la pantalla los tenga */
+    ST.restraint.on = true; ST.load.on = true;
+    const rec = formUnder(v0, { bow: false, load: false, pins: false }, 'cmpA');
+    ok('  A = libre y recta aunque la pantalla tenga pandeo, pines y carga: la pieza efectiva, sin `_bow`',
+       rec.held === null && !('_bow' in rec.model) && JSON.stringify(rec.model) === JSON.stringify(E.effectiveModel(v0)));
+    const curva = formUnder(v0, { bow: true, load: false, pins: false }, 'cmpB');
+    ST.load.hold = 'free';
+    const cargada = formUnder(v0, { bow: false, load: true, pins: true }, 'cmpB');
+    ST.load.hold = 'clamp';
+    ok('  con el pandeo la pieza es la pandeada, y con la carga sobre los pines cambia otra vez (y trae lo que resolvió el solver)',
+       '_bow' in curva.model && curva.held === null && !!cargada.held
+       && JSON.stringify(cargada.model.bends) !== JSON.stringify(rec.model.bends));
+    ST.restraint.on = false; ST.load.on = false;
+
+    ok('  formUnder deja ST idéntico (JSON) antes y después', fotoST() === antes);
+    let tiro = false;
+    try { formUnder(null, { bow: true, load: true, pins: true }, 'cmpA'); } catch { tiro = true; }
+    ok('  ni siquiera si lanza', tiro && fotoST() === antes);
+    ok('  usa solo dos ranuras propias, que condRelease suelta, y no toca las de pantalla',
+       heldSlots().filter(s => s.startsWith('cmp')).length <= 2);
+    condRelease();
+    ok('  condRelease las libera', !heldSlots().some(s => s.startsWith('cmp')) && heldSlots().join(',') === slots0);
+
+    /* la cuenta de comparar */
+    const P = (x) => x.map(([a, b, c]) => new Vector3(a, b, c));
+    const rectos = P([[0, 0, 0], [100, 0, 0], [200, 0, 0], [300, 0, 0]]);
+    const curv = P([[0, 0, 0], [100, 0, 0], [200, 0, 0], [300, 0, 0]]);
+    const iden = E.condCompare(rectos, curv);
+    ok('  condCompare: dos piezas iguales no se mueven ni cambian de ángulo',
+       iden.tipDist === 0 && iden.maxMove.mm === 0 && iden.maxAng.at === -1 && iden.rows.every(r => near(r.intA, 180, 1e-9) && r.dInt === 0));
+    const ang = P([[0, 0, 0], [100, 0, 0], [200, 0, 0], [300, 20, 0]]);
+    const cc = E.condCompare(rectos, ang);
+    ok('  condCompare: mover la punta 20 mm cambia el último doblez (más cerrado → Δ < 0) y sale la distancia',
+       near(cc.tipDist, 20, 1e-9) && cc.maxMove.at === 3 && cc.maxAng.at === 1 && cc.maxAng.deg < 0
+       && near(cc.tip.y, 20, 1e-9) && near(cc.rows[1].move, 0, 1e-9));
+    ok('  y el PI de un doblez se mueve en su fila', near(E.condCompare(rectos, P([[0, 0, 0], [100, 5, 0], [200, 0, 0], [300, 0, 0]])).rows[0].move, 5, 1e-9));
+    resetAll(); ST.bow = E.bowStateDefault(); bowChanged();
+  }
 }
 
 console.log(`\n${fails ? fails + ' PRUEBA(S) FALLARON' : 'todas las pruebas pasaron'}\n`);

@@ -4,6 +4,7 @@
    cuatro renders de golpe.
    ========================================================================= */
 import { ST } from '../state.ts';
+import type { Model } from '../types.ts';
 import { $, normTab } from './fmt.ts';
 import { saveFocus, restoreFocus, commitFocusIn } from './focus.ts';
 import { paneModel } from './model.ts';
@@ -16,14 +17,41 @@ import { paneMach } from './mach.ts';
 import { panePins } from './pins.ts';
 import { paneMeas } from './meas.ts';
 import { paneComp } from './comp.ts';
+import { paneCond2 } from './cond2.ts';
+import { paneSections } from './study/sections.ts';
+import { paneFaces } from './study/faces.ts';
+import { paneLevers } from './study/levers.ts';
+import { paneTol } from './study/tol.ts';
+import { panePool } from './study/pool.ts';
+import { paneLot } from './study/lot.ts';
+import { paneSheet, sheetAfterRender } from './study/sheet.ts';
+import { paneMaterial } from './study/material.ts';
+import { paneEnds } from './study/ends.ts';
+import { condClose } from '../condstate.ts';
 import { renderLeft } from './left.ts';
 import { renderStatus } from './status.ts';
 import { renderConditions } from './conditions.ts';
+import { deferred } from '../app/busy.ts';
+
+/* El desplazamiento HORIZONTAL de cada tabla: el panel se reconstruye entero y
+   sin esto una tabla ancha vuelve a la izquierda con el cursor fuera de vista. */
+const saveWide = (host: Element): number[] =>
+  [...host.querySelectorAll('.tw')].map(x => x.scrollLeft);
+const restoreWide = (host: Element, w: number[]): void =>
+  host.querySelectorAll('.tw').forEach((x, i) => { if (w[i]) x.scrollLeft = w[i]; });
+
+/** Quién pinta cada pestaña. Una nueva: aquí, en TABS_OF y en TAB_GROUPS. */
+const PANES: Record<string, (M: Model) => string> = {
+  model: paneModel, section: paneSection, bow: paneBow, points: panePoints, fixture: paneFixture,
+  pins: panePins, lims: paneLims, mach: paneMach, comp: paneComp, cond2: paneCond2,
+  ssec: paneSections, sface: paneFaces, slever: paneLevers, stol: paneTol, spool: panePool, slot: paneLot, sheet: paneSheet, mat: paneMaterial, ends: paneEnds,
+};
 
 /* ====================================== lateral derecho: la desviación ==== */
 /* No es una pestaña: es lo que hay que tener delante mientras se edita la
    tabla de abajo. Estadísticas, proceso simulado y desviación por doblez. */
 export function renderSide(): void {
+  if (deferred('side', renderSide)) return;
   /* en Modelar y en Compensar el lateral no está en pantalla: reconstruir su
      HTML sería armar una tabla de desviación que nadie va a ver */
   if (ST.mode !== 'meas') return;
@@ -34,15 +62,20 @@ export function renderSide(): void {
   const side = $('#side')!;
   const f = saveFocus();
   commitFocusIn(side);
+  const wide = saveWide(side);
   side.innerHTML = paneMeas(ST.model!);
+  restoreWide(side, wide);
   if (host) host.scrollTop = keep;
   restoreFocus(f);
 }
 
 /* ================================= bloque de abajo: la tabla a todo ancho = */
 export function renderRight(): void {
+  if (deferred('right', renderRight)) return;
   /* la tira de condiciones lee pines, carga y pandeo: se repinta con lo que los cambie */
   renderConditions();
+  /* las dos ranuras de caché de «Comparar» se sueltan al salir de su pestaña */
+  if (ST.tab !== 'cond2' || ST.mode !== 'model') condClose();
   /* Medir no tiene bloque de abajo: lo suyo vive en el lateral. */
   if (ST.mode === 'meas') return;
   const host = $('#panes'), keep = host ? host.scrollTop : 0;
@@ -76,17 +109,19 @@ export function renderRight(): void {
   /* la sub-pestaña tiene que existir DENTRO del modo: un archivo guardado en
      'meas', o en 'comp' mientras se modela, cae en la primera del modo */
   normTab();
-  const pane = { model: paneModel, section: paneSection, bow: paneBow, points: panePoints,
-                 fixture: paneFixture, pins: panePins, lims: paneLims,
-                 mach: paneMach, comp: paneComp
-               }[ST.tab as 'model' | 'section' | 'bow' | 'points' | 'fixture' | 'pins'
-                 | 'lims' | 'mach' | 'comp'];
+  const pane = PANES[ST.tab] || paneModel;
+  const wide = saveWide(host!);
   $('#panes')!.innerHTML = pane(M!);
+  restoreWide(host!, wide);
   if (ST.tab === 'bow') bowAfterRender();
+  if (ST.tab === 'sheet') sheetAfterRender();
   if (host) host.scrollTop = keep;
   restoreFocus(f);
 }
 
 /* Los cuatro de golpe. renderSide() y renderRight() se saltan solos cuando su
    sitio no está en pantalla, así que esto no dibuja de balde. */
-export const renderPanels = (): void => { renderLeft(); renderSide(); renderRight(); renderStatus(); };
+export function renderPanels(): void {
+  if (deferred('panels', renderPanels)) return;
+  renderLeft(); renderSide(); renderRight(); renderStatus();
+}

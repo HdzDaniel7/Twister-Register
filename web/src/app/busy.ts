@@ -49,8 +49,63 @@ export function flushBusy(): void {
   try { timed(job); } finally { show(false); }
 }
 
+/* ------------------------------------------------------------------ LOTE ---
+   Pegar, rellenar o vaciar un rango son muchas ediciones que se ven como UNA:
+   cada celda pasa por su `change` de siempre, pero los repintados y el commit()
+   se apuntan y corren una sola vez al final. Quien repinta pregunta con
+   `deferred()`; el orden de abajo es el de ejecución. */
+type BatchKey = 'all' | 'panels' | 'left' | 'side' | 'right' | 'scene' | 'ribbon' | 'commit';
+const ORDER: BatchKey[] = ['all', 'panels', 'left', 'side', 'right', 'scene', 'ribbon', 'commit'];
+/* lo que un repintado mayor ya incluye */
+const COVERS: Partial<Record<BatchKey, BatchKey[]>> = {
+  all: ['panels', 'left', 'side', 'right', 'scene', 'ribbon'],
+  panels: ['left', 'side', 'right'],
+};
+
+export type Rejected = { key: string; text: string; why: string };
+let depth = 0;
+const jobs = new Map<BatchKey, () => void>();
+let rejected: Rejected[] = [];
+
+export const inBatch = (): boolean => depth > 0;
+
+/** true = hay un lote en curso y `job` quedó apuntado: quien llama no hace nada. */
+export function deferred(key: BatchKey, job: () => void): boolean {
+  if (!depth) return false;
+  jobs.set(key, job);
+  return true;
+}
+
+/** Una celda del lote que no se aceptó: se marca DESPUÉS de repintar. */
+export function batchReject(r: Rejected): void { rejected.push(r); }
+
+/** Corre `fn` como un lote y devuelve las celdas rechazadas. Lo apuntado corre
+ *  aunque `fn` falle a la mitad: la pantalla no se puede quedar atrás. */
+export function runBatch(fn: () => void): Rejected[] {
+  depth++;
+  try { fn(); } finally {
+    depth--;
+    if (!depth) {
+      const todo = new Map(jobs);
+      jobs.clear();
+      for (const k of ORDER) {
+        const job = todo.get(k);
+        if (!job) continue;
+        for (const c of COVERS[k] ?? []) todo.delete(c);
+        job();
+      }
+    }
+  }
+  if (depth) return [];
+  const out = rejected;
+  rejected = [];
+  return out;
+}
+
 /** Corre una edición: en el acto si se espera rápida, o con el aviso delante. */
 export function runEdit(job: () => void): void {
+  /* dentro de un lote ya se decidió por el lote entero */
+  if (depth) { job(); return; }
   flushBusy();
   if (!heldOn() || BUSY.last <= BUSY.limit) { timed(job); return; }
   pending = job;

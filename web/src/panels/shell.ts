@@ -46,19 +46,20 @@ export function langSeg(): string {
 }
 
 const MODE_LAB: Record<Mode, I18nKey> = {
-  model: 'modeModel', meas: 'modeMeas', comp: 'modeComp',
+  model: 'modeModel', meas: 'modeMeas', comp: 'modeComp', study: 'modeStudy',
 };
 const MODE_TIP: Record<Mode, I18nKey> = {
-  model: 'modeModelTip', meas: 'modeMeasTip', comp: 'modeCompTip',
+  model: 'modeModelTip', meas: 'modeMeasTip', comp: 'modeCompTip', study: 'modeStudyTip',
 };
 
 /* ============================================================== armazón == */
 export function renderShell(): void {
   normTab();
+  document.documentElement.lang = LANG.cur;
   $('#hd')!.innerHTML = `
    <div class="brand"><b>BARCOMP</b><span class="v">α</span><span class="sub">${T('sub')}</span></div>
    <div class="seg modes" role="group" aria-label="${esc(T('modesAria'))}" style="margin-left:14px">
-     ${MODES.filter(m => m !== 'comp' || ST.mode === 'comp' || !ST.phone).map(m => `<button data-md="${m}" title="${T(MODE_TIP[m])}"
+     ${MODES.filter(m => (m !== 'comp' && m !== 'study') || ST.mode === m || !ST.phone).map(m => `<button data-md="${m}" title="${T(MODE_TIP[m])}"
        class="${ST.mode === m ? 'on' : ''}" ${ST.mode === m ? 'aria-current="true"' : ''}>${T(MODE_LAB[m])}</button>`).join('')}</div>
    ${ST.phone ? '' : `<button class="btn hdrep" data-a="report">${T('bRep')}</button>`}
    <div class="hspace"></div>

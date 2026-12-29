@@ -78,7 +78,13 @@ try {
   const ready = await evaluate('!!(window.BARCOMP && window.BARCOMP.ST.model && document.querySelector("[data-md]"))');
   if (!ready) throw new Error('la aplicación no arrancó (window.BARCOMP ausente)');
 
-  const probe = fs.readFileSync(PROBE, 'utf8');
+  /* el guion grande y, dentro de su mismo ámbito, uno por función (tools/probes) */
+  const END = "return log.join('\\n');";
+  const DIR = path.join(HERE, 'probes');
+  const extra = fs.readdirSync(DIR).filter(f => f.endsWith('.js')).sort()
+    .map(f => `{\n${fs.readFileSync(path.join(DIR, f), 'utf8')}\n}`).join('\n');
+  const raw = fs.readFileSync(PROBE, 'utf8'), cut = raw.lastIndexOf(END);
+  const probe = process.argv[3] || cut < 0 ? raw : raw.slice(0, cut) + extra + '\n' + END;
   const log = await evaluate(`(function(){${probe}})()`);
   console.log(log);
   const bad = String(log).split('\n').filter(l => /^(FALLA|ERROR|ALERT)/.test(l));

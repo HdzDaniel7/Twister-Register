@@ -16,9 +16,9 @@ import { T } from '../i18n.ts';
 import { pivotName } from '../pivotlabel.ts';
 import * as E from '../engine.ts';
 import {
-  ST, pivotK, shownPath, marksPis, refModelFree, heldResult, heldOn, heldOfVariant, placeMatrix,
+  ST, pivotK, shownPath, marksPis, refModelFree, heldResult, heldOn, placeMatrix,
   refHeldOn, pedCarrying, datumResult, settleLocal, frameMatrix, bowedPath, REF, physRefOf,
-  devOf, cmpBowOn, shownFormOf,
+  devOf, shownFormOf, shownPisOf, devRefOf, measBase, measForm, pathOf,
 } from '../state.ts';
 import { bowSelItem } from '../bowstate.ts';
 import { groups, cssVar, devThreeColor, ghost, solidMat, extraLabels, sharedGeometry } from './stage.ts';
@@ -161,7 +161,7 @@ export function layerHeld(ctx: SceneCtx): void {
   const bad = cssVar('--bad', '#FF4D5E');
   const rombo = sharedGeometry('oct12', () => new OctahedronGeometry(12));
   for (const e of held) {
-    for (const c of heldOfVariant(e.v).clash) {
+    for (const c of e.hr!.clash) {
       const q = c.p.clone().applyMatrix4(taller);
       const m = new Mesh(rombo, new MeshBasicMaterial({ color: bad }));
       m.position.copy(q);
@@ -185,6 +185,8 @@ export function layerHeld(ctx: SceneCtx): void {
     g.dispose();
   }
 
+  /* con la activa oculta no hay forma suya que dibujar */
+  if (!ctx.act) return;
   const R = heldResult();
   if (!R.iters && !R.held.length) return;
   const col = cssVar('--held', '#F5A9E0');
@@ -203,14 +205,14 @@ export function layerHeld(ctx: SceneCtx): void {
      usan la tabla y las cotas (ver `settleLocal()`), o lo que se dibuja y lo que
      se calcula dejan de ser la misma pieza. Con mordaza es `Axf` tal cual. */
   const hA = settleLocal(R).multiply(Axf);
-  const geo = barGeometry(E.buildPath(R.model), M.section, null);
-  if (mapOn()) { /* la pinta layerMap */ }
-  else if (refHeldOn() || !L.nom.on) {
-    const m = new Mesh(geo, solidMat());
-    m.applyMatrix4(hA);
-    groups.held.add(m);
-  }
+  /* con el mapa entre modelos la barra la pinta layerMap */
   if (!mapOn()) {
+    const geo = barGeometry(pathOf(R.model), M.section, null);
+    if (refHeldOn() || !L.nom.on) {
+      const m = new Mesh(geo, solidMat());
+      m.applyMatrix4(hA);
+      groups.held.add(m);
+    }
     const alambre = ghost(geo, col, L.nom.on ? .9 : .5);
     alambre.applyMatrix4(hA);
     groups.held.add(alambre);
@@ -219,7 +221,9 @@ export function layerHeld(ctx: SceneCtx): void {
   /* Y el desplazamiento de cada PI, de la forma libre a la sujeta. Es la
      lectura que convierte «se movió» en «se movió AQUÍ y tanto»: sin estos
      segmentos hay que adivinar a ojo qué parte de la barra cedió. */
-  const libre = E.applyMat(Axf, E.fk(M).pis);
+  /* «libre» es la forma física, la pandeada si su material lo es: la misma que
+     se le dio al solver */
+  const libre = E.applyMat(Axf, E.fk(ctx.act.m).pis);
   const suj = E.applyMat(hA, E.fk(R.model).pis);
   const n = Math.min(libre.length, suj.length);
   const pos: number[] = [];
@@ -293,19 +297,19 @@ const scenePis = (ds: Dataset) => (devOf(ds) ? devOf(ds)!.pis : ds.pis);
 const scenePoint = (ds: Dataset): number[] | null => (devOf(ds) ? devOf(ds)!.point : null);
 
 export function layerMeasured(ctx: SceneCtx): void {
-  const { M, Axf, L } = ctx;
+  const { M, L } = ctx;
   if (L.meas.on) {
     for (const ds of ST.datasets) {
       if (!ds.visible) continue;
-      const p2 = E.buildPath(ds.model);
+      const f = measForm(ds);
+      const p2 = pathOf(f.model);
       const base = new Color(ds.color);
       /* «Color: desviación»: punto a punto, la distancia de la pieza colocada
          como en sus cifras a su referencia FÍSICA en la misma abscisa del
          material —el diseño recto, o con el pandeo de su modelo si así se
          eligió en «Comparar contra»—. */
       const dv = ST.view.cmode === 'dev' && ds.dev
-        ? E.devAlong(cmpBowOn(ds) ? physRefOf(ds) : E.straightModel(physRefOf(ds)),
-                     ds.model, ST.datum, pivotK()) : null;
+        ? E.devAlong(devRefOf(ds), ds.model, ST.datum, pivotK()) : null;
       const g = barGeometry(p2, M.section, q => {
         if (dv) {
           const c = devThreeColor(dv(q.s), M.tol.point);
@@ -314,7 +318,7 @@ export function layerMeasured(ctx: SceneCtx): void {
         return [base.r * .8, base.g * .8, base.b * .8];
       });
       const m = new Mesh(g, solidMat());
-      m.applyMatrix4(Axf); groups.meas.add(m);
+      m.applyMatrix4(f.A); groups.meas.add(m);
     }
   }
 }
@@ -323,7 +327,7 @@ export function layerMeasured(ctx: SceneCtx): void {
 export function layerPredicted(ctx: SceneCtx): void {
   const { M, Axf, L } = ctx;
   if (L.pred.on && ST.pred) {
-    const p3 = E.buildPath(ST.pred);
+    const p3 = pathOf(ST.pred);
     const g = barGeometry(p3, M.section, null);
     const w = ghost(g, L.pred.color, .85);
     w.applyMatrix4(Axf); groups.pred.add(w);
@@ -337,7 +341,7 @@ export function layerPredicted(ctx: SceneCtx): void {
    cuánto se movió. La escala es relativa al MAYOR desplazamiento del cuadro,
    no a la tolerancia: aquí se comparan diseños, no piezas contra tolerancia. */
 export function layerDiff(ctx: SceneCtx): void {
-  const { L, ref, anchor } = ctx;
+  const { L } = ctx;
   /* Compara lo que se está VIENDO: con el interruptor en libre, los diseños; en
      sujeta, las piezas tal como quedan montadas. Un desplazamiento medido entre
      dos formas que no son las dibujadas es un número que nadie puede comprobar
@@ -346,18 +350,14 @@ export function layerDiff(ctx: SceneCtx): void {
      hablaban de la sujeta. */
   const shown = ctx.primary;
   if (L.diff.on && shown.length > 1) {
-    /* shown.find() puede no hallar coincidencia; el objeto de respaldo se
-       afirma con `pis` opcional para tipar el `.pis` sin tocar su valor. */
-    /* El respaldo —la referencia oculta— se ancla como todo lo demás: contra la
-       LIBRE, que es la matriz con la que se colocaron las entradas de `shown`.
-       Anclarlo contra sí mismo lo dejaba en otro marco y el desplazamiento salía
-       con un desfase rígido de regalo en cuanto se medía contra la sujeta. */
-    const rp = (shown.find(e => e.v.id === ST.ref) || {} as { pis?: Vector3[] }).pis
-      || E.anchoredPis(ref, refModelFree(), anchor, pivotK(), ST.datums);
+    /* La referencia, donde la escena la dibujaría aunque esté oculta: ver
+       `shownPisOf()`. Con la sujeta en pantalla, anclar la forma sujeta otra vez
+       contra la libre la ponía en un sitio que no es el de ninguna barra. */
+    const rp = shown.find(e => e.v.id === ST.ref)?.pis || shownPisOf(REF());
     const segs: [Vector3, Vector3][] = [], mags: number[] = [];
     /* si el punto de coincidencia cae en la mitad final, las listas se alinean
        por el final (ver alignsFromEnd) */
-    const deFin = E.alignsFromEnd(refModelFree(), anchor, pivotK());
+    const deFin = E.alignsFromEnd(refModelFree(), ST.anchor, pivotK());
     for (const e of shown) {
       if (e.v.id === ST.ref) continue;
       let a = e.pis, b = rp;
@@ -480,7 +480,7 @@ export function layerMarks(ctx: SceneCtx): void {
 
 /* --- puntos PI -------------------------------------------------------- */
 export function layerPoints(ctx: SceneCtx): void {
-  const { M, primary, Axf, L } = ctx;
+  const { M, primary, L } = ctx;
   /* Sobre la barra que se MUESTRA: ver `primary` en build.ts. Las piezas
      medidas, más abajo, siguen en su sitio: son medidas, no se sujetan. */
   const act = primary.find(e => e.v.id === ST.active) || null;
@@ -511,7 +511,7 @@ export function layerPoints(ctx: SceneCtx): void {
     }
     for (const ds of ST.datasets) {
       if (!ds.visible) continue;
-      const Q = E.applyMat(Axf, scenePis(ds));
+      const Q = E.applyMat(measBase(ds), scenePis(ds));
       const pt = scenePoint(ds);
       for (let i = 0; i < Q.length; i++) {
         const dv = pt ? pt[i] ?? 0 : 0;
@@ -526,13 +526,8 @@ export function layerPoints(ctx: SceneCtx): void {
 }
 
 /* --- vectores de desviación (piezas medidas) -------------------------- */
-export function layerDev(ctx: SceneCtx): void {
-  const { M, Axf, L, act } = ctx;
-  /* El origen de cada vector es el diseño contra el que se mide. Con la activa
-     pandeada, `nomPis` son los PI de la pandeada: sirven con «Diseño + pandeo»;
-     con «Diseño» el origen son los de su forma RECTA, con el mismo anclaje. */
-  const nomPis = ST.view.cmp !== 'bow' && act && E.modelBow(act.m)
-    ? E.applyMat(Axf, E.fk(E.straightModel(act.m)).pis) : ctx.nomPis;
+export function layerDev(ctx: Pick<SceneCtx, 'M' | 'L'>): void {
+  const { M, L } = ctx;
   if (L.dev.on && ST.datasets.length) {
     /* TOPE de la exageración. El vector se dibuja ×exag para que una décima se
        vea, pero con una punta a 20 mm y ×25 salen barras de medio metro que
@@ -543,7 +538,12 @@ export function layerDev(ctx: SceneCtx): void {
     const pos = [], col = [];
     for (const ds of ST.datasets) {
       if (!ds.visible) continue;
-      const Q = E.applyMat(Axf, scenePis(ds));
+      /* El origen es el PI de la referencia contra la que salió la cifra —no el
+         del tablero, que lleva los Δ— puesto en el mismo marco que lo medido:
+         el vector mide lo que dice `dev` (antes de exagerarlo). */
+      const T0 = measBase(ds);
+      const nomPis = E.applyMat(T0, E.fk(devRefOf(ds)).pis);
+      const Q = E.applyMat(T0, scenePis(ds));
       for (let i = 0; i < Math.min(Q.length, nomPis.length); i++) {
         const a = nomPis[i], d = Q[i].clone().sub(a);
         const largo = Math.min(d.length() * ST.view.exag, tope);
@@ -643,8 +643,8 @@ export function layerDatums(ctx: SceneCtx): void {
   const fit = datumResult();
   const resid = new Map((fit ? fit.resid : []).map(x => [x.id, x]));
   const act = ctx.act;
-  const Sref = E.buildPath(refM).samples;
-  const Sact = act ? E.buildPath(act.m).samples : [];
+  const Sref = pathOf(refM).samples;
+  const Sact = act ? pathOf(act.m).samples : [];
   const axDir = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
   const pos: number[] = [], col: number[] = [], apos: number[] = [], acol: number[] = [];
   for (const d of ST.datums) {
@@ -788,7 +788,10 @@ export function layerProx(ctx: SceneCtx): void {
   const st = proxResult();
   if (!st) return;
   const signed = proxUI.axis !== 'mag';
-  const path = E.buildPath(st.model);
+  /* las muestras YA ANCLADAS de A (y asentadas si va cargada): reconstruir la
+     trayectoria desde el modelo perdía su matriz y el mapa se pintaba al lado
+     de la barra en cuanto el anclaje o la carga la movían */
+  const path = { samples: st.samples, total: st.total };
   if (path.samples.length !== st.res.rows.length) return;
   const sec = st.model.section || ctx.M.section;
   const fat = { ...sec, width: (+sec.width || 0) + 1.2, thickness: (+sec.thickness || 0) + 1.2 };
@@ -831,7 +834,7 @@ export function layerBow(ctx: SceneCtx): void {
     const prof = E.bowProfileOf(ST.bow, e.v.id);
     if (!prof || !E.modelBow(e.m)) continue;
     const recta = E.straightModel(e.m);
-    const path = E.buildPath(recta);
+    const path = pathOf(recta);
     const AS = anchorOf(recta);
     /* ALAMBRE, como toda barra de referencia en esta escena, en el color de la
        variante aclarado */
@@ -866,8 +869,12 @@ export function layerBow(ctx: SceneCtx): void {
       if (d > 0.05) {
         const sg = new BufferGeometry().setFromPoints([p0, p1]);
         groups.bow.add(new Line(sg, new LineBasicMaterial({ color: L.bow.color })));
+        /* Sombra y cifra son de la pieza LIBRE (recta contra pandeada). Con la
+           sujeta en pantalla se dice: la barra que se ve es otra, y resolver
+           además la recta sujeta costaría otro amarre por modelo. */
         extraLabels.push({ p: p1, color: e.v.color,
-          txt: `${e.v.name} · ${T('bwStraight')} · ${d.toFixed(1)} mm` });
+          txt: `${e.v.name} · ${T('bwStraight')} · ${d.toFixed(1)} mm`
+            + (refHeldOn() ? ` · ${T('pinShowFree')}` : '') });
       }
     }
   }
@@ -952,7 +959,7 @@ export function layerMap(ctx: SceneCtx): void {
   else if (refHeldOn() && ctx.held.length && REF()) {
     ({ model: rm, A: RA } = shownFormOf(REF()!));
   }
-  const RS = re ? re.path.samples : E.buildPath(rm).samples;
+  const RS = re ? re.path.samples : pathOf(rm).samples;
   const tol = M.tol.point;
   for (const e of primary) {
     if (e === re) {

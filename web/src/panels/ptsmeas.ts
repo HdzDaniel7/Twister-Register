@@ -7,6 +7,7 @@
    ========================================================================= */
 import { T } from '../i18n.ts';
 import { shopAxisLabel, shopShow, SHOP_ORDER } from '../i18n/axes.ts';
+import * as E from '../engine.ts';
 import type { Model } from '../types.ts';
 import { ST } from '../state.ts';
 import { ptUI, ptSync, ptResult, ptVariant, ptAllMeasured, ptFrameToTyped, ptEditTyped } from '../ptstate.ts';
@@ -24,6 +25,33 @@ const axV = (a: number, v: number): number => shopShow(a, v);
 /** Valor de un campo: vacío si no hay, 3 decimales como mucho. */
 const val = (x: number | null | undefined): string =>
   x === null || x === undefined || !isFinite(x) ? '' : String(+x.toFixed(3));
+
+/** Cuándo actuaron los límites de Compensar sobre la corrección medida, con
+ *  nombres y topes. Vacío si no actuaron. Si el tope recortó algo, tono de
+ *  aviso: lo que queda sin corregir es grande y hay que revisar la medida. */
+function limitsNote(R: E.PtResult): string {
+  if (!R.cut && !R.cutTail) return '';
+  const c = ST.comp, D = E.COMP_DEFAULT;
+  const maxA = c.maxStep ?? D.maxStep!, maxF = c.maxStepFeed ?? D.maxStepFeed!;
+  let dead = 0;
+  const items: string[] = [];
+  const one = (nm: string, k: I18nKey, cut: E.PtCutKind | undefined, lim: number, u: string): void => {
+    if (cut === 'dead') dead++;
+    else if (cut === 'max') items.push(`${nm} ${T(k).toLowerCase()} ${lim}${u}`.trim());
+  };
+  (R.cut || []).forEach((x, i) => {
+    one(`B${i + 1}`, 'ptAngle', x.angle, maxA, '°');
+    one(`B${i + 1}`, 'ptRot', x.rot, maxA, '°');
+    one(`B${i + 1}`, 'ptFeed', x.feed, maxF, ' mm');
+  });
+  one('', 'ptTail', R.cutTail, maxF, ' mm');
+  const parts = [T('ptLimHead')];
+  if (dead) parts.push(T('ptLimDead').replace('{n}', String(dead)));
+  if (items.length) parts.push(T('ptLimMax').replace('{items}', items.join(', ')));
+  parts.push(T('ptLimWhere'));
+  return `<div class="hintline ${items.length ? 'v-warn' : ''}" role="status">${parts.join(' ')}${
+    items.length ? ' ' + T('ptLimBig') : ''}</div>`;
+}
 
 export function ptPane(M: Model): string {
   const n = ptSync();
@@ -65,16 +93,22 @@ export function ptPane(M: Model): string {
 
   /* el valor de la barra resultante y, debajo, su Δ contra el tablero: la misma
      celda de dos líneas que la tabla de ángulos. Cero se pinta atenuado. */
-  const dcell = (x: number, d: number): string => {
+  const dcell = (x: number, d: number, cut?: E.PtCutKind): string => {
     const z = Math.abs(d) < 5e-4;
-    return `<td class="angrc">${fx(x, 2)}<span class="corr ${z ? '' : 'v-warn'}">${z ? '·' : sgn(d, 2)}</span></td>`;
+    /* una celda que los límites tocaron lo dice: ⊘ la ignoró por ruido, ⚠ la
+       recortó al tope (con tono de aviso) */
+    const mark = cut === 'max'
+      ? ` <span class="v-warn" title="${esc(T('ptLimCellMax'))}" aria-label="${esc(T('ptLimCellMax'))}">⚠</span>`
+      : cut === 'dead'
+        ? ` <span class="v-dim" title="${esc(T('ptLimCellDead'))}" aria-label="${esc(T('ptLimCellDead'))}">⊘</span>` : '';
+    return `<td class="angrc">${fx(x, 2)}<span class="corr ${z ? '' : 'v-warn'}">${z ? '·' : sgn(d, 2)}${mark}</span></td>`;
   };
   const brows = R.bends.map(b => {
     const hot = Math.abs(b.dFeed) >= 5e-4 || Math.abs(b.dRot) >= 5e-4 || Math.abs(b.dAngle) >= 5e-4;
     return `<tr class="${hot ? 'ptchg' : ''}"><td>B${b.i + 1}</td>
-      ${dcell(b.res.feed, b.dFeed)}${dcell(b.res.rot, b.dRot)}${dcell(b.res.angle, b.dAngle)}</tr>`;
+      ${dcell(b.res.feed, b.dFeed, R.cut?.[b.i]?.feed)}${dcell(b.res.rot, b.dRot, R.cut?.[b.i]?.rot)}${dcell(b.res.angle, b.dAngle, R.cut?.[b.i]?.angle)}</tr>`;
   }).join('');
-  const tail = `<tr class="${Math.abs(R.dTail) >= 5e-4 ? 'ptchg' : ''}"><td>${T('ptTail')}</td>${dcell(R.model.tail, R.dTail)}<td></td><td></td></tr>`;
+  const tail = `<tr class="${Math.abs(R.dTail) >= 5e-4 ? 'ptchg' : ''}"><td>${T('ptTail')}</td>${dcell(R.model.tail, R.dTail, R.cutTail)}<td></td><td></td></tr>`;
 
   const name = ptUI.name || `${T('ptDefName')} ${ST.datasets.length + 1}`;
   const axHead = (): string => ord().map(a => `<th scope="col">${axL(a)}</th>`).join('');
@@ -102,6 +136,7 @@ export function ptPane(M: Model): string {
     <div class="rangerow"><input type="range" id="ptgain" data-pg="1" min="0" max="1" step="0.05" value="${ptUI.gain}">
       <span class="val">${fx(ptUI.gain, 2)}</span></div>
     <label class="row"><input type="checkbox" data-psh="1" ${ptUI.show ? 'checked' : ''}> ${T('ptShow')}</label>
+    <label class="row" title="${esc(T('ptLimOnTip'))}"><input type="checkbox" data-pli="1" ${ptUI.limits ? 'checked' : ''}> ${T('ptLimOn')}</label>
     <div class="tw mt6"><table class="pttab"><thead>
       <tr><th></th>${hdr('ptNominal', 'nom')}${hdr('ptEdit', 'ed')}${hdr('ptTarget', 'tg')}${hdr('ptMeasured', 'ms')}<th colspan="2"></th></tr>
       <tr><th scope="col">PI</th>${axHead()}${axHead()}${axHead()}${axHead()}
@@ -112,6 +147,7 @@ export function ptPane(M: Model): string {
       <th scope="col">${T('ptFeed')}</th><th scope="col">${T('ptRot')}</th><th scope="col">${T('ptAngle')}</th></tr></thead>
       <tbody>${brows}${tail}</tbody></table></div>
     ${R.changed && R.maxResid > tol ? `<div class="hintline v-warn">${T('ptUnreach')}</div>` : ''}
+    ${limitsNote(R)}
     <div class="stats">
       ${stat(T('ptStatResid'), fx(R.maxResid, 3) + '<span class="u">mm</span>', R.changed ? cls(R.maxResid, tol) : '')}
       ${stat(T('ptStatErr'), (R.nMeas ? fx(R.maxErr, 3) : '—') + '<span class="u">mm</span>', R.nMeas ? cls(R.maxErr, tol) : '')}

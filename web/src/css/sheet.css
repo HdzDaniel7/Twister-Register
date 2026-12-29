@@ -1,0 +1,109 @@
+/* Hoja de cálculo (pestaña «sheet» del modo Estudio). */
+.shpane.on{display:flex;flex-direction:column;height:100%;min-height:0;position:relative}
+.shpane > *{flex:none}
+.shtools{display:flex;gap:5px;padding:5px 8px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
+.shtools .helpbtn{margin-left:auto}
+.shtools [aria-pressed=true]{background:var(--sel);border-color:var(--selBd);color:var(--selTxt)}
+.shins{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:end;padding:6px 8px;background:var(--panel2);
+  border-bottom:1px solid var(--line)}
+.shins label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--dim);min-width:120px;flex:1 1 150px;max-width:280px}
+.shins select{min-height:var(--hit)}
+.shins .shrow{flex:1 0 100%}
+.shrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 0}
+.shbar{display:flex;align-items:center;gap:6px;padding:4px 8px}
+.shref{flex:none;min-width:54px;text-align:center;font-family:var(--mono);font-size:12px;color:var(--txt);
+  border:1px solid var(--line2);border-radius:3px;padding:4px 3px}
+.shfx{font-style:italic;color:var(--dim);font-size:12px}
+.shbar input{flex:1;min-width:0;font-family:var(--mono);min-height:var(--hit)}
+.shbar input:read-only{color:var(--dim);border-style:dashed}
+.shhint{min-height:20px;padding:0 8px 3px;font-size:11.5px;line-height:18px;color:var(--dim);
+  white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.shac{background:var(--panel3);color:var(--txt);border:1px solid var(--line2);border-radius:3px;margin-right:4px;
+  font:600 11px var(--mono);cursor:pointer;padding:0 6px}
+.shac.on{background:var(--sel);border-color:var(--selBd);color:var(--selTxt);text-decoration:underline}
+#app.phone .shhint{min-height:26px;line-height:24px}
+.shkeys{display:none;gap:3px;padding:0 6px 4px}
+.shkeys .btn{flex:1;justify-content:center;font-family:var(--mono)}
+#app.phone .shkeys{display:flex}
+#app.phone .shkeys .btn{padding:0;font-size:15px;min-width:0}
+
+.shpane > .shscroll{flex:1 1 0;min-height:90px;overflow:auto;position:relative;background:var(--inputbg);
+  border-top:1px solid var(--line2);border-bottom:1px solid var(--line2);overscroll-behavior:contain;
+  -webkit-user-select:none;user-select:none;outline:0}
+.shinner{position:relative;width:max-content}
+/* bordes separados y altura fija: la ventana virtual cuenta filas en píxeles */
+table.shtable{table-layout:fixed;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}
+table.shtable th,table.shtable td{height:var(--shrow);box-sizing:border-box;line-height:calc(var(--shrow) - 1px);
+  padding:0 4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+table.shtable tbody tr:hover{background:none}
+/* el teléfono da relleno vertical a todos los encabezados: aquí agrandaría la
+   fila y la ventana virtual contaría mal */
+#app.phone #bt table.shtable th{padding-top:0;padding-bottom:0}
+table.shtable th{position:sticky;top:0;z-index:3;background:var(--panel3);color:var(--dim);text-align:center;
+  font-size:11px;letter-spacing:0;text-transform:none;cursor:pointer}
+table.shtable tbody th{left:0;top:auto;z-index:2}
+table.shtable th.shcorner{left:0;z-index:4}
+table.shtable th.on{background:var(--sel);color:var(--selTxt);text-decoration:underline}
+table.shtable .shgap{padding:0;border:0}
+table.shtable th.shgap{background:var(--panel3)}
+table.shtable td{text-align:left;font-size:12px;color:var(--txt);cursor:cell}
+table.shtable td.n{text-align:right}
+table.shtable td.err{color:var(--bad);text-align:center;font-weight:600}
+table.shtable td.sel{background:var(--sel);color:var(--selTxt)}
+table.shtable td.act{outline:2px solid var(--nominal);outline-offset:-2px}
+table.shtable td.fill{outline:1px dashed var(--nominal);outline-offset:-2px}
+/* las referencias de la fórmula: cada una con su trazo, no solo con su color */
+table.shtable td.ref0{outline:2px dashed var(--measured);outline-offset:-3px}
+table.shtable td.ref1{outline:2px dotted var(--corrected);outline-offset:-3px}
+table.shtable td.ref2{outline:3px double var(--pincol);outline-offset:-3px}
+/* entrada de una guía: fondo, raya de guiones y un triángulo en la esquina */
+table.shtable td.in{position:relative;background:var(--warnBg);border-bottom:2px dashed var(--warnBd)}
+table.shtable td.in::after{content:"";position:absolute;top:0;right:0;border-style:solid;border-width:0 9px 9px 0;
+  border-color:transparent var(--warnBd) transparent transparent}
+table.shtable td.in.sel{background:var(--sel)}
+table.shtable th .shrz{position:absolute;top:0;right:0;bottom:0;width:7px;cursor:col-resize;touch-action:none}
+#app.phone table.shtable th .shrz{width:14px;border-right:3px double var(--line2)}
+
+/* el campo de la celda: invisible mientras no se escribe, pero con el foco */
+.shpane input.shed{position:absolute;z-index:1;opacity:0;pointer-events:none;padding:0 4px;margin:0;min-height:0;
+  border-radius:0;font-size:12px}
+.shpane input.shed.on{opacity:1;pointer-events:auto;border:2px solid var(--nominal);font-family:var(--mono)}
+#app.phone .shpane input.shed{min-height:0}
+.shfill{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;background:var(--nominal);
+  border:1px solid var(--inputbg);cursor:crosshair;touch-action:none;z-index:1}
+.shfill[hidden]{display:none}
+#app.phone .shfill{width:16px;height:16px;margin:-9px 0 0 -9px;border-width:2px}
+/* la zona que responde es mayor que el cuadro que se ve */
+.shfill::after{content:"";position:absolute;inset:-8px}
+
+.shtabs{display:flex;align-items:center;gap:6px;padding:4px 8px;min-width:0;overflow-x:auto;scrollbar-width:none}
+.shlist{display:flex;gap:3px;flex:1 0 auto}
+.shtab{background:var(--panel2);color:var(--dim);border:1px solid var(--line2);border-radius:3px;
+  padding:0 12px;min-height:var(--hit);cursor:pointer;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.shtab.on{background:var(--sel);color:var(--selTxt);border-color:var(--selBd);font-weight:700}
+.shlist input{width:150px;min-height:var(--hit)}
+.shops{display:flex;gap:4px;flex:none}
+.shconfirm{flex:1;font-size:12px}
+
+.shmenu{position:fixed;z-index:50;display:flex;flex-direction:column;min-width:210px;max-height:calc(100vh - 8px);
+  overflow-y:auto;background:var(--panel);border:1px solid var(--line2);border-radius:4px;box-shadow:0 6px 18px #0006;padding:3px}
+.shmenu button{background:none;border:0;color:var(--txt);text-align:left;padding:0 10px;min-height:var(--hit);
+  flex:none;cursor:pointer;font-size:12px}
+.shmenu button:hover,.shmenu button:focus{background:var(--sel);color:var(--selTxt)}
+.shmenu button:disabled{opacity:.4;cursor:default;background:none;color:var(--txt)}
+.shmenu .hintline{padding:2px 10px;max-width:220px}
+
+.shcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;padding:4px 0 8px}
+.shcards .shcard{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;
+  text-align:left;white-space:normal;padding:8px 10px;min-height:58px}
+.shcard span{font-size:11px;color:var(--dim)}
+
+/* En el teléfono la hoja no usa el 3D y necesita el alto entero */
+#app.phone.m-study:not(.solo):not(.kbd):has(.shpane){grid-template-rows:var(--h) var(--condH) minmax(0,1fr) var(--statusH);
+  grid-template-areas:"hd" "cd" "pn" "st"}
+#app.phone.m-study:not(.solo):has(.shpane) #ct{display:none}
+/* barra de herramientas y de hojas en una fila que se desplaza */
+#app.phone .shtools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+#app.phone .shtools > *{flex:none}
+#app.phone.kbd .shtools,#app.phone.kbd .shtabs{display:none}

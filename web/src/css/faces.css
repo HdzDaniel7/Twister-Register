@@ -1,0 +1,73 @@
+/* Estudio: secciones, caras y la tabla de todas las barras. */
+.secpick{margin-bottom:6px;font-size:12px;flex-wrap:nowrap}
+.secpick select{flex:1;min-width:0;min-height:var(--hit)}
+.secsense{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;justify-content:space-between;margin-bottom:5px;font-size:12px}
+.secsense .seg button{min-height:var(--hit)}
+.secliverow{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.seclive{font-size:11px;border:1px solid var(--line);border-radius:3px;padding:1px 5px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.seclive b{color:var(--txt);font-weight:600}
+.seccard{border:1px solid var(--line);border-radius:4px;padding:7px;margin-top:8px;background:var(--panel2);display:flex;flex-direction:column;gap:6px}
+.seccard.on{border-color:var(--nominal);box-shadow:0 0 0 1px var(--selRing) inset}
+.sechead{flex-wrap:nowrap}
+.sechead input[type=color]{flex:none;width:var(--hit);height:var(--hit);padding:1px;border:1px solid var(--line2);border-radius:3px;background:var(--inputbg)}
+.sechead input.secname{flex:1;min-width:0;min-height:var(--hit)}
+.sechead .btn{flex:none;min-height:var(--hit)}
+.seccard .btn,.fares,.faslot .btn{min-height:var(--hit)}
+.secchips{display:flex;flex-wrap:wrap;gap:4px}
+.secchip{min-width:52px;min-height:var(--hit);display:flex;align-items:center;justify-content:space-between;gap:6px;padding:2px 7px;cursor:pointer;
+  border:1px dashed var(--line2);border-radius:4px;background:var(--panel);color:var(--dim);font-size:11.5px}
+.secchip b{font-size:14px;min-width:10px}
+.secchip.plus{border:1px solid var(--selBd);background:var(--sel);color:var(--selTxt)}
+.secchip.minus{border:1px solid var(--warnBd);background:var(--warnBg);color:var(--warnTxt)}
+.secnum{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--dim)}
+.secnum input{width:68px;min-height:var(--hit);box-sizing:border-box}
+.secrange input{width:92px}
+.secnum input.badcell{border-color:var(--bad)}
+.secgap{flex:1}
+.secstats{grid-template-columns:repeat(3,1fr);margin:0}
+.secnot{color:var(--warnTxt);border-left:3px solid var(--warnBd);padding-left:6px}
+input[type=text].secfac{width:52px;text-align:right}
+table.seccombos td{text-align:right}
+table.seccombos td:first-child{text-align:left;min-width:130px}
+table.seccombos input.secname{width:100%;box-sizing:border-box}
+.secformula{display:block;font-size:10.5px;color:var(--dim)}
+.faswatch{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+table.secbars td{text-align:right;white-space:nowrap}
+/* la primera columna se queda: sin ella, desplazada la tabla no se sabe qué fila es */
+table.secbars th:first-child{position:sticky;left:0;z-index:2;text-align:left}
+table.secbars tbody th{background:var(--panel);text-transform:none;letter-spacing:0;font-size:11.5px;color:var(--txt);font-weight:500;
+  white-space:normal;min-width:110px;max-width:170px;top:auto;border-right:1px solid var(--line)}
+table.secbars thead th{vertical-align:bottom}
+.secbar{display:block;text-transform:none;letter-spacing:0;max-width:110px;margin-left:auto;overflow:hidden;text-overflow:ellipsis}
+.seckind{display:block;font-weight:400;opacity:.8}
+.secstat{border-left:2px solid var(--line2)}
+.secj{margin-left:4px}
+.secmiss{display:block;font-size:10px}
+.secmsg{font-size:11px;color:var(--dim)}
+.faopen{background:none;border:0;padding:0;min-height:var(--hit);cursor:pointer;color:var(--nominal);text-align:left;font:inherit;text-decoration:underline}
+.faopen[aria-pressed=true]{font-weight:700}
+.faslots{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px}
+.faslot{border:1px solid var(--line);border-left:4px solid var(--held);border-radius:4px;padding:6px 7px;display:flex;flex-direction:column;gap:5px;background:var(--panel2);min-width:0}
+.faslot.b{border-left-color:var(--measured)}
+.faslot label{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--dim)}
+.faslot label span{width:54px;flex:none}
+.faslot select{flex:1;min-width:0;min-height:var(--hit)}
+.falab{font-size:12px}
+.falab span{color:var(--dim);font-size:11px}
+.falist{display:flex;flex-direction:column;gap:4px}
+.fares{display:flex;align-items:center;gap:8px;text-align:left;width:100%;padding:4px 8px;cursor:pointer;
+  background:var(--panel2);border:1px solid var(--line);border-radius:4px;color:var(--txt)}
+.fares.on{border-color:var(--selBd);background:var(--sel)}
+.fares:disabled{opacity:.45;cursor:not-allowed}
+.fatxt{flex:1;min-width:0;display:flex;flex-direction:column}
+.fatxt b{font-size:12px}
+.fatxt small{font-size:11px;color:var(--dim);line-height:1.3}
+.fares.on small{color:var(--selTxt)}
+.faval{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fapic{width:48px;height:32px;flex:none;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.fapic .a{stroke:var(--held)}
+.fapic .b{stroke:var(--measured)}
+.fapic .m{stroke:var(--txt);stroke-width:2.4}
+.fapic .d{stroke:var(--dim);stroke-dasharray:3 3}
+.fanm{flex:1 1 180px}
+.fanm input{flex:1;width:auto}

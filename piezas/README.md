@@ -34,5 +34,5 @@ los CSV se conservan solo como copia de lo que salió del escáner.
 
 ## El único ejemplo que sí se versiona
 
-`web/test/fixtures/demo-2.3.json`, y **no es un ejemplo**: es un candado de
+`web/test/fixtures/demo-2.6.json`, y **no es un ejemplo**: es un candado de
 formato. Antes de tocarlo, `web/test/fixtures/README.md`.

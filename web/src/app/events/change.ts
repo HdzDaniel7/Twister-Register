@@ -14,14 +14,15 @@
    quedarse atras cuando alguien agregue un campo.                          */
 import * as E from '../../engine.ts';
 import { ST, V, syncModel, recomputeAll, seedDatums321, setDatum, setPlaceIn, setPlaceAngle, plAtText } from '../../state.ts';
-import { rebuildScene } from '../../scene.ts';
+import { rebuildScene, rebuildDev } from '../../scene.ts';
 import { renderShell, renderLeft, renderRight, renderStatus, renderPanels } from '../../panels.ts';
 import type { AnchorMode, DeltaKey } from '../../types.ts';
 import { safeColor } from '../../safe.ts';
 import { $ } from '../../dom.ts';
 import { refresh } from '../render.ts';
 import { commit } from '../history.ts';
-import { runEdit } from '../busy.ts';
+import { runEdit, inBatch, batchReject } from '../busy.ts';
+import { cellKey } from '../../panels/focus.ts';
 import { T } from '../../i18n.ts';
 import { shopRead } from '../../i18n/axes.ts';
 import { angUI, angleDs, angVals, angRepIdx, parseDec, angSummary, angDispToAbs } from '../../panels/angles.ts';
@@ -104,6 +105,18 @@ function setShopNum(obj: object, keys: Set<string>, k: string | undefined, v: st
 }
 /** Los ejes de la dirección de la carga (dx, dy, dz) en el taller. */
 const LOAD_AX: Record<string, number> = { dx: 0, dy: 1, dz: 2 };
+
+/** Fuera de [0,180]: se devuelve lo que había y se avisa. Pegando un rango no
+ *  sale un aviso por celda: se apunta y la celda queda marcada al terminar. */
+function outOfRange(t: HTMLInputElement, orig: string | undefined): true {
+  const typed = t.value;
+  t.value = orig ?? '';
+  t.title = T('angRange');
+  const key = inBatch() ? cellKey(t) : null;
+  if (key) batchReject({ key, text: typed, why: T('angRange') });
+  else alert(T('angRange'));
+  return true;
+}
 
 export function bindChange(): void {
   /* Un `change` confirmado es una edición del documento: se apila después, y
@@ -248,6 +261,7 @@ function onPoints(t: HTMLInputElement, d: DOMStringMap): boolean {
   }
   if (d.pbd !== undefined) { setPtBoard(t.value); renderPanels(); rebuildScene(); return true; }
   if (d.psh !== undefined) { ptUI.show = t.checked; rebuildScene(); return true; }
+  if (d.pli !== undefined) { ptUI.limits = t.checked; renderPanels(); rebuildScene(); return true; }
   if (d.pnm !== undefined) { ptUI.name = t.value.trim(); return true; }
   return false;
 }
@@ -289,7 +303,7 @@ function onAngles(t: HTMLInputElement, d: DOMStringMap): boolean {
     else {
       const v = parseDec(t.value);
       if (v === null && t.value.trim()) { t.value = d.orig ?? ''; return true; }
-      if (v !== null && (v < 0 || v > 180)) { t.value = d.orig ?? ''; t.title = T('angRange'); alert(T('angRange')); return true; }
+      if (v !== null && (v < 0 || v > 180)) return outOfRange(t, d.orig);
       setPlanNominal(i, v);
     }
     renderPanels();
@@ -319,7 +333,7 @@ function onAngles(t: HTMLInputElement, d: DOMStringMap): boolean {
   const v = tv === null ? null : angDispToAbs(tv, angSummary(ST.model!).rows[i].refInt);
   /* el motor topa el ángulo interno a [0,180]: fuera de eso no es una medida
      sino un error de dedo, y se rechaza en vez de dejar que se recorte solo */
-  if (v !== null && (v < 0 || v > 180)) { t.value = d.orig ?? ''; t.title = T('angRange'); alert(T('angRange')); return true; }
+  if (v !== null && (v < 0 || v > 180)) return outOfRange(t, d.orig);
   const ds = angleDs(), cur = angVals(ST.model!).slice();
   cur[i] = v;
   if (ds) { setReportVals(ds, angRepIdx(), cur); renderPanels(); rebuildScene(); drawRibbon(); }
@@ -422,7 +436,7 @@ function onModelField(t: HTMLInputElement, d: DOMStringMap): boolean {
   if (d.pr !== undefined) { setNum(ST.proc, PROC_KEYS, d.pr, t.value); return true; }
   if (d.pn !== undefined || d.pnv !== undefined || d.pnh !== undefined
       || d.pns !== undefined || d.rs !== undefined || d.mt !== undefined
-      || d.ld !== undefined) return onPin(t, d);
+      || d.ld !== undefined || d.sbf !== undefined) return onPin(t, d);
   if (d.mc !== undefined || d.mf !== undefined) return onMachine(t, d);
   if (d.lm !== undefined) {
     if (!LIMS_KEYS.has(d.lm)) return true;
@@ -496,6 +510,17 @@ function onPin(t: HTMLInputElement, d: DOMStringMap): boolean {
     pintar();
     return true;
   }
+  /* el factor de la recuperación estimada (Medir): escala una estimación y no
+     mueve la pieza ni la carga, así que solo repinta los paneles */
+  if (d.sbf !== undefined) {
+    const n = num(t.value);
+    if (n !== null) {
+      ST.mat.sbFac = n;
+      Object.assign(ST.mat, E.normMat(ST.mat));
+    }
+    renderPanels();
+    return true;
+  }
   if (d.mt !== undefined) {
     /* El material NO mueve un PI CON LA CARGA QUITADA —ver engine/pins.ts— pero
        en cuanto la pieza pesa, E y ρ deciden cuánto se cuelga y la escena sí
@@ -506,6 +531,8 @@ function onPin(t: HTMLInputElement, d: DOMStringMap): boolean {
          que uno leído a cero. Se repinta siempre, así la celda enseña el valor
          que se está usando y no el que se tecleó. */
       Object.assign(ST.mat, E.normMat(ST.mat));
+      /* `sbFac` solo escala la estimación de resorte: no mueve la pieza ni la
+         carga, así que no pide repintar la escena */
       if (ST.load.on) pintar(); else renderRight();
     }
     return true;
@@ -705,7 +732,7 @@ function bindInput(): void {
       if (n === null) return;
       ST.view.exag = n;
       $('#exagv')!.textContent = t.value + '×';
-      rebuildScene();
+      rebuildDev();
     }
     /* la ganancia de «Por puntos»: solo el número junto al deslizador; el
        repintado entero es del `change`, al soltar */

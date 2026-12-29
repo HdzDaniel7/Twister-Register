@@ -11,6 +11,7 @@ import type { Bend, Model, Variant, AnchorMode } from './model.ts';
 import type { Comp, Lims, Load, Mat, Proc, Restraint, Deviations } from './process.ts';
 import type { MachineFmt } from '../engine/machine.ts';
 import type { Datum } from '../engine/datums.ts';
+import type { Extras, ViewPrefs } from '../engine/extras.ts';
 
 /* -------------------------------------------------------------- documento */
 
@@ -257,8 +258,8 @@ export type AngleRow = {
   boardInt: number;
   /** interno informado, °; null = ese doblez no se midió */
   measInt: number | null;
-  /** measInt − refInt, °. Positivo = más abierto que el plano = le falta
-   *  doblez */
+  /** refInt − measInt, °. Positivo = más cerrado que el plano = SOBREDOBLADO.
+   *  Es el contrario de `bowScan` y de «Comparar» (medido − diseño) */
   dev: number | null;
   /** true = la desviación media no supera el ruido entre reportes (ver
    *  `isNoise()`); null/ausente = menos de dos lecturas */
@@ -408,14 +409,16 @@ export type UiPrefs = {
   /** modo de trabajo; opcional, un archivo sin él abre en Modelar */
   mode?: Mode;
   ptStyle?: PtStyle;
+  /** color, capas y par comparado. Ver ViewPrefs en engine/extras.ts */
+  view?: Partial<ViewPrefs>;
 };
 
-/** Los tres trabajos del programa. No son pestañas de una tabla: cada uno se
+/** Los cuatro trabajos del programa. No son pestañas de una tabla: cada uno se
  *  queda la pantalla entera y deja de solo lectura lo que no le toca.
  *
  *  `comp` es además el modo taller: al no haber en pantalla nada que no sea
  *  compensación, no hace falta un interruptor de bloqueo aparte. */
-export type Mode = 'model' | 'meas' | 'comp';
+export type Mode = 'model' | 'meas' | 'comp' | 'study';
 
 /**
  * Documento del esquema `barcomp/2.3`, tal como lo ESCRIBE `toDoc()`: todas las
@@ -478,8 +481,8 @@ export type Doc = {
   /** el pandeo del material. Opcional y solo si hay perfiles: un documento
    *  sin pandeo sale idéntico al de antes. Ver `BowState`. */
   bow?: BowState;
-  ui: Required<UiPrefs>;
-};
+  ui: Required<Omit<UiPrefs, 'view'>> & Pick<UiPrefs, 'view'>;
+} & Partial<Extras>;
 
 /**
  * Un documento tal como puede LLEGAR de un archivo: el de hoy o uno de cualquier
@@ -537,6 +540,9 @@ export type LoadedDoc = {
   plan: Plan;
   /** el pandeo, saneado; vacío y apagado si el archivo no lo traía */
   bow: BowState;
+  /** estudio, hojas, materiales, extremos, marcas y stock; vacíos si no venían */
+  extras: Extras;
   /** null = el archivo no dijo nada: no se pisa la preferencia actual */
-  ui: { theme: string | null; lang: string | null; mode: string | null; ptStyle: PtStyle | null } | null;
+  ui: { theme: string | null; lang: string | null; mode: string | null; ptStyle: PtStyle | null;
+        view: Partial<ViewPrefs> | null } | null;
 };

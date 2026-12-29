@@ -9,7 +9,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "test": "node test_motor.js",
+    "test": "node test_motor.js && node test/estudio.test.js && node test/hoja.test.js && node test/material.test.js && node test/modos.test.js && node test/guardado.test.js && node test/revision.test.js",
     "test:ui": "node tools/ui_test.mjs",
     "demo:amarre": "node tools/demo_amarre.mjs",
     "demo:carga": "node tools/demo_carga.mjs",

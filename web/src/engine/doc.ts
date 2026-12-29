@@ -1,5 +1,5 @@
 /* =========================================================================
-   ESQUEMA Y DOCUMENTO — el esquema `barcomp/2.4`, la lectura/escritura del
+   ESQUEMA Y DOCUMENTO — el esquema `barcomp/2.6`, la lectura/escritura del
    JSON y la migración de archivos de versiones anteriores.
 
    El esquema lo escribe y lo lee una sola implementación desde el 2026-09-08:
@@ -37,6 +37,8 @@ import { safeColor } from '../safe.ts';
 import { normPtStyle } from './ptstyle.ts';
 import { normBow, bowOut } from './bow.ts';
 import type { BowState } from '../types.ts';
+import { extrasOut, normExtras, normView } from './extras.ts';
+import type { Extras } from './extras.ts';
 
 export const SCHEMA = 'barcomp/2.6';
 /** Esquemas anteriores, cada uno con su cinemática. Se convierten al abrirlos.
@@ -155,7 +157,10 @@ export type ToDocExtra = {
   plan?: Plan;
   /** el pandeo del material. Ver engine/bow.ts */
   bow?: BowState;
-  ui?: { theme?: UiPrefs['theme']; lang?: UiPrefs['lang']; mode?: UiPrefs['mode']; ptStyle?: UiPrefs['ptStyle'] };
+  /** estudio, hojas, materiales, extremos, marcas y stock. Ver engine/extras.ts */
+  extras?: Extras;
+  ui?: { theme?: UiPrefs['theme']; lang?: UiPrefs['lang']; mode?: UiPrefs['mode']; ptStyle?: UiPrefs['ptStyle'];
+         view?: UiPrefs['view'] };
 };
 
 export function toDoc(
@@ -265,6 +270,8 @@ export function toDoc(
     /* El pandeo, solo si hay perfiles: la clave añade, no reinterpreta, así
        que no sube SCHEMA y un documento sin pandeo sale idéntico al de antes. */
     ...bowOut(extra.bow),
+    /* lo mismo con el estudio y compañía: solo lo que tenga contenido */
+    ...(extra.extras ? extrasOut(extra.extras) : {}),
     /* Preferencias de la interfaz. No hay localStorage en este proyecto, así
        que tema e idioma viajan con el documento. Clave opcional: un archivo
        sin `ui` no pisa lo que el usuario tenga puesto. */
@@ -275,6 +282,7 @@ export function toDoc(
          pantalla, no un dato de la pieza */
       mode: (extra.ui && extra.ui.mode) || 'model',
       ptStyle: normPtStyle(extra.ui && extra.ui.ptStyle),
+      ...(extra.ui && extra.ui.view ? { view: extra.ui.view } : {}),
     },
   };
 }
@@ -569,9 +577,12 @@ export function fromDoc(d: DocIn): LoadedDoc {
     plan: normPlan(d.plan),
     /* sin `bow`, sin pandeo: la barra recta, como antes de que existiera */
     bow: normBow(d.bow),
+    extras: normExtras(d, Math.max(model.bends.length, ...variants.map(v => v.base.bends.length)),
+      (variants.find(v => v.id === d.ref) || variants[0])?.base.bends.length ?? model.bends.length),
     /* null = el archivo no dijo nada: no se pisa la preferencia actual */
     ui: d.ui ? { theme: d.ui.theme || null, lang: d.ui.lang || null,
                  mode: d.ui.mode || null,
-                 ptStyle: d.ui.ptStyle ? normPtStyle(d.ui.ptStyle) : null } : null,
+                 ptStyle: d.ui.ptStyle ? normPtStyle(d.ui.ptStyle) : null,
+                 view: normView(d.ui.view) } : null,
   };
 }

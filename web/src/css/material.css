@@ -1,0 +1,41 @@
+/* Material, extremos y marcas. El barreno en el 3D es oscuro en los dos temas:
+   es un agujero, no un color de estado. */
+:root{--mtHole:#05070A}
+:root[data-theme="light"]{--mtHole:#1A212C}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--mtHole:#1A212C}}
+
+.mtwarn{margin:0 0 6px}
+.mtname{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:2px 0 6px;font-size:14px}
+.mtfields{max-width:340px}
+.fgrid input[type=text],.fgrid select{width:100%;min-height:var(--hit)}
+.fgrid input:disabled{opacity:.45}
+.mtq{width:100%;max-width:340px;min-height:var(--hit)}
+.mtlib td{text-align:right}
+.mtlib td:first-child,.mtlib td:nth-child(2){text-align:left;white-space:nowrap}
+.mtlib .mtn{display:inline-block;white-space:normal;min-width:110px}
+.mtlib tr.mtgrp th{text-align:left;position:static}
+.mtown td input.mtnm{min-width:130px}
+.mtown td select{min-width:130px;min-height:var(--hit)}
+.mtown td input,.entab td input[type=text]{min-height:var(--hit)}
+.mtwrap{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}
+.mtsvg{flex:1 1 220px;max-width:340px;max-height:200px}
+.mtax{stroke-dasharray:6 3 1 3}
+.mtkv{flex:1 1 250px;grid-template-columns:1fr auto}
+.mtstrip{display:block;width:100%;height:26px;margin-top:8px;border:1px solid var(--line2)}
+.mtstrip *{vector-effect:non-scaling-stroke}
+.mtrest{fill:var(--inputbg)}
+.mtpiece{fill:var(--nominal);fill-opacity:.35;stroke:var(--nominal);stroke-width:1}
+.mtclamp{fill:var(--line2);stroke:var(--dim);stroke-dasharray:3 2}
+
+.enends{display:flex;flex-wrap:wrap;gap:14px}
+.enend{flex:1 1 280px;min-width:0}
+.enend .fgrid{grid-template-columns:auto 1fr}
+.enfigs{display:flex;gap:8px;margin-top:6px}
+.enfig{flex:1;min-width:0;margin:0;text-align:center;font-size:11px;color:var(--dim)}
+.ensvg{width:100%;height:90px}
+.entab td input.ennm{min-width:96px}
+.entab td select{min-height:var(--hit);min-width:122px}
+.entab td input[type=checkbox]{vertical-align:middle}
+.entab td input[type=color]{width:var(--hit);height:var(--hit);padding:2px}
+.entab td.enwarn{text-align:left;font-size:11px;min-width:130px;white-space:normal}
+.enpat .fgrid{grid-template-columns:auto 1fr;max-width:340px}

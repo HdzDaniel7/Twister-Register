@@ -18,6 +18,7 @@ import { commit } from '../history.ts';
 import { runEdit } from '../busy.ts';
 import { angUI, angleDs } from '../../panels/angles.ts';
 import { ptUI } from '../../ptstate.ts';
+import { condToggle } from '../../condstate.ts';
 import { bowUI, bowCur } from '../../panels/bow.ts';
 import { bowRedraw, bowLeg, bowDir, bowShape } from '../bowedit.ts';
 
@@ -56,7 +57,10 @@ export function bindClick(): void {
   document.body.addEventListener('click', e => {
     /* los dos interruptores de la tira también resuelven: mismo aviso */
     const a = (e.target as HTMLElement).closest<HTMLElement>('[data-a]')?.dataset.a;
-    if (a === 'cdload' || a === 'cdpins') { runEdit(() => { onClick(e); commit(); }); return; }
+    const cx = (e.target as HTMLElement).closest<HTMLElement>('[data-cx]');
+    if (a === 'cdload' || a === 'cdpins' || a === 'cxnow' || a === 'cxswap' || cx) {
+      runEdit(() => { onClick(e); commit(); }); return;
+    }
     onClick(e); commit();
   });
 }
@@ -80,7 +84,7 @@ function onClick(e: MouseEvent): void {
       if (Object.keys(campo.dataset).length) return;
     }
     const t = (e.target as HTMLElement).closest(
-      '[data-help],[data-a],[data-v],[data-dm],[data-l],[data-th],[data-md],[data-dr],[data-dx],[data-dsel],[data-cm],[data-cmp],[data-mx],[data-px],' +
+      '[data-help],[data-a],[data-cx],[data-v],[data-dm],[data-l],[data-th],[data-md],[data-dr],[data-dx],[data-dsel],[data-cm],[data-cmp],[data-mx],[data-px],' +
       '[data-mm],[data-pa],[data-pdof],[data-arv],[data-vsel],[data-vx],[data-vd],[data-vr],[data-r],[data-pnx],[data-hv],[data-sk],[data-km],[data-dtb],[data-bx],[data-bs],[data-bc],[data-bpd],[data-bph],[data-bpl]') as HTMLElement | null;
     if (!t) return;
     const d = t.dataset;
@@ -119,6 +123,9 @@ function onClick(e: MouseEvent): void {
     if (d.bpl !== undefined) { bowLeg(+d.bpl); return; }
     if (d.bpd !== undefined) { bowDir(d.bpd); return; }
     if (d.bph !== undefined) { bowShape(d.bph); return; }
+    /* «Comparar»: un conmutador de A o de B. Es borrador de interfaz (no toca ST
+       ni apila un paso) y solo repinta la tabla; la escena no cambia. */
+    if (d.cx !== undefined) { condToggle(d.cx); renderRight(); return; }
     if (d.l !== undefined) { setLang(d.l); renderAll(); return; }
     if (d.th !== undefined) { setTheme(d.th); return; }
     if (d.md !== undefined) {

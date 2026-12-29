@@ -1,0 +1,11 @@
+/* Modo Estudio: la rejilla es la de Modelar (3D a la izquierda, tabla a la
+   derecha). Ver #app.m-model en app.css. */
+#app.m-study{
+  grid-template-columns:minmax(max(320px,40%),1fr) minmax(0,var(--btW));
+  grid-template-rows:var(--h) var(--condH) minmax(200px,1fr) var(--ribbon) var(--statusH);
+  grid-template-areas:"hd hd" "cd cd" "ct bt" "rb bt" "st st"}
+#app.m-study #rt{display:none}
+#app.phone.m-study{
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:var(--h) var(--condH) calc(var(--vpPhone) - var(--condH)) minmax(0,1fr) var(--statusH);
+  grid-template-areas:"hd" "cd" "ct" "pn" "st"}

@@ -143,14 +143,14 @@ tbody tr[tabindex]:focus-visible{outline:2px solid var(--nominal);outline-offset
 
 /* --- MODELAR: teclear ángulos sin desplazar --- */
 #app.m-model{
-  grid-template-columns:minmax(320px,1fr) var(--btW);
+  grid-template-columns:minmax(max(320px,40%),1fr) minmax(0,var(--btW));
   grid-template-rows:var(--h) var(--condH) minmax(200px,1fr) var(--ribbon) var(--statusH);
   grid-template-areas:"hd hd" "cd cd" "ct bt" "rb bt" "st st"}
 #app.m-model #rt{display:none}
 
 /* --- MEDIR: mirar la pieza --- */
 #app.m-meas{
-  grid-template-columns:minmax(320px,1fr) var(--rtW);
+  grid-template-columns:minmax(320px,1fr) minmax(0,var(--rtW));
   grid-template-rows:var(--h) var(--condH) minmax(200px,1fr) calc(var(--ribbon) + 46px) var(--statusH);
   grid-template-areas:"hd hd" "cd cd" "ct rt" "rb rb" "st st"}
 #app.m-meas #bt{display:none}
@@ -313,6 +313,9 @@ tbody tr[tabindex]:focus-visible{outline:2px solid var(--nominal);outline-offset
 .btn.pri{background:var(--sel);border-color:var(--selBd);color:var(--selTxt)}
 .btn.pri:hover{background:var(--selHov)}
 .btn.sm{padding:3px 7px;font-size:11px}
+/* un botón apagado se tiene que ver apagado, también en el teléfono */
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:disabled:active{transform:none}
 .seg{display:flex;border:1px solid var(--line2);border-radius:3px;overflow:hidden}
 .seg button{background:var(--panel3);border:0;padding:5px 9px;cursor:pointer;color:var(--dim)}
 .seg button+button{border-left:1px solid var(--line2)}
@@ -760,6 +763,11 @@ input[type=text].angin.plan::placeholder{color:var(--dim);opacity:.55}
 .fold{margin:8px 0 0}.fold>summary{cursor:pointer;font-size:11.5px;color:var(--dim);padding:6px 0}
 #tabs{overflow-x:auto}
 #tabs .subtabs{display:flex;margin-left:auto;border-left:1px solid var(--line)}
+/* en escritorio los rótulos van en una línea; si las sub-pestañas no caben al
+   lado de los grupos bajan a su propia fila, sin barra de desplazamiento */
+#app:not(.phone) #tabs{flex-wrap:wrap}
+#app:not(.phone) #tabs button{white-space:nowrap}
+#app:not(.phone) #tabs .subtabs{flex-wrap:wrap}
 #tabs .subtabs button{font-size:.92em;opacity:.85}
 /* blancos táctiles: la ✕ de 18 px junto a una casilla se fallaba con el dedo */
 .anghelp{margin:0 0 4px}.anghelp summary{cursor:pointer;font-size:11.5px;color:var(--dim)}
@@ -1090,3 +1098,33 @@ label.row > .lbt{flex:1 1 0;min-width:0}
 label.row > .lbt .nw{white-space:nowrap}
 /* las cifras de las tablas del teléfono caben enteras («140.000» se cortaba) */
 #app.phone #bt table td input:not([type=checkbox]):not([type=radio]):not([type=color]){padding-left:2px;padding-right:2px;font-size:12.5px}
+/* «Comparar»: las dos condiciones lado a lado; en teléfono, una debajo de otra */
+.cxcols{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#app.phone .cxcols{grid-template-columns:1fr}
+.cxcol .row{flex-wrap:wrap;gap:4px}
+/* en el teléfono, el nombre de la condición va en la fila de sus conmutadores,
+   y las tablas de cinco columnas doblan el encabezado en vez de esconder la
+   última columna, que es la que se busca */
+#app.phone .cxcol{display:flex;align-items:center;gap:6px}
+#app.phone .cxcol .eyebrow{padding:0;flex:none}
+#app.phone .cxcol .row{flex-wrap:nowrap}
+#app.phone .cxtab th,#app.phone .angbow th,#app.phone .solidtab th{white-space:normal;vertical-align:bottom}
+#app.phone .angbow td .u{display:block}
+.cd[disabled]{opacity:.5;cursor:not-allowed}
+.cxtab td:not(:first-child),.cxtab th:not(:first-child){text-align:right}
+.cxtab tr.cxtip td{border-top:1px solid var(--line2);font-weight:600}
+
+/* ---------- tablas como hoja de cálculo (app/events/grid.ts) ----------
+   Los dos estados se distinguen por la FORMA del borde, no solo por el color:
+   seleccionada = contorno continuo; edición = contorno a rayas. */
+td.gact{outline:2px solid var(--nominal);outline-offset:-2px}
+td.gact.gedit{outline-style:dashed}
+td.gact.gedit input{cursor:text}
+tbody td.gsel,tfoot td.gsel{background:var(--sel);box-shadow:inset 0 0 0 1px var(--nominal)}
+table.gdrag{-webkit-user-select:none;user-select:none}
+/* al traer una celda a la vista, que no quede bajo la cabecera */
+td input,td select{scroll-margin:44px 8px 12px}
+#gridmsg{position:fixed;bottom:calc(var(--statusH,26px) + 10px);left:50%;transform:translateX(-50%);z-index:60;
+  max-width:92vw;padding:6px 14px;border-radius:16px;background:var(--panel3);border:1px solid var(--warn);
+  color:var(--txt);font:600 12.5px/1.3 var(--sans);box-shadow:0 2px 10px #0006;pointer-events:none}
+#gridmsg[hidden]{display:none}

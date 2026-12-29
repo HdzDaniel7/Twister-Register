@@ -7,9 +7,10 @@
 import * as E from '../engine.ts';
 import { T } from '../i18n.ts';
 import type { Model, Deviations } from '../types.ts';
-import { ST, activeDataset, measuredSpringback, simCount, devOf, hasBowCmp, cmpBowOn } from '../state.ts';
+import { ST, activeDataset, measuredSpringback, simCount, devOf, hasBowCmp, cmpBowOn,
+         sbFromPieces, SBFIT_MIN_N, SBFIT_MIN_DEG } from '../state.ts';
 import { pivotName } from '../pivotlabel.ts';
-import { fx, esc, cls, oriTag, sgn, srcTag, eyebrowH } from './fmt.ts';
+import { fx, esc, cls, oriTag, sgn, srcTag, eyebrowH, nfield } from './fmt.ts';
 import { angUI, angPane } from './angles.ts';
 import { ptPane } from './ptsmeas.ts';
 import type { I18nKey } from './fmt.ts';
@@ -66,6 +67,48 @@ export function paneMeas(M: Model): string {
       ${sb && (sb.W.stat.n || sb.T.stat.n) ? '' : 'disabled'}>${T('sbUse')}</button></div>
     ${sbSim ? `<div class="hintline v-warn">${T('sbCircular').replace('%n', String(sbSim))}</div>` : ''}
   </div></div>`;
+  /* LA RECUPERACIÓN ESTIMADA: lo que dice la teoría, junto a lo medido. Es una
+     ESTIMACIÓN y no toca el tablero; ver engine/springest.ts. */
+  const sbEstBlock = (): string => {
+    const fac = ST.mat.sbFac ?? 1;
+    const rows = E.springEstimate(M, ST.mat, fac);
+    const pieces = sbFromPieces();
+    const capped = E.springEstimate(M, ST.mat, 1).some(r => r.sb * fac > 100);
+    const wide = rows.some(r => r.sb > 4);
+    const prov = ST.mat.E === E.MAT_DEFAULT.E && ST.mat.yield === E.MAT_DEFAULT.yield;
+    const [lo, hi] = E.SBFAC_RANGE;
+    const why = pieces.why === 'few'
+      ? T('sbEstFitFew').replace('{n}', String(pieces.n)).replace('{m}', String(SBFIT_MIN_N))
+          .replace('{d}', String(SBFIT_MIN_DEG))
+      : pieces.why === 'neg' ? T('sbEstFitNeg').replace('{v}', fx(pieces.med, 2))
+      : pieces.why === 'range' ? T('sbEstFitRange').replace('{v}', fx(pieces.med, 2))
+          .replace('{lo}', String(lo)).replace('{hi}', String(hi))
+      : T('sbEstFitOk').replace('{v}', fx(pieces.med, 2)).replace('{s}', fx(pieces.sigma, 2))
+          .replace('{n}', String(pieces.n));
+    return `<div class="grp">${eyebrowH('sbest', T('sbEst'), T('sbEstNote'))}<div class="body">
+    <div class="tw"><table><thead><tr><th scope="col">${T('nBend')}</th><th scope="col">${T('ori')}</th>
+      <th scope="col">${T('sbEstEst')} <span class="u">(%)</span></th>
+      <th scope="col">${T('sbEstDeg')} <span class="u">(°)</span></th>
+      <th scope="col">${T('sbEstMeas')} <span class="u">(%)</span></th></tr></thead><tbody>
+      ${rows.map(r => {
+        const m = pieces.perBend[r.i];
+        return `<tr><td>B${r.i + 1}</td><td>${oriTag(r.ori, redonda)}</td>
+          <td>${fx(r.sb, 2)}</td><td>${fx(r.deg, 2)}</td>
+          <td class="${m ? '' : 'v-dim'}">${m ? fx(m.med, 2) : '—'}</td></tr>`;
+      }).join('')}</tbody></table></div>
+    <div class="hintline">${T('sbEstMat').replace('{E}', String(ST.mat.E)).replace('{y}', String(ST.mat.yield))}
+      ${prov ? `<span class="v-warn">· ${T('sbEstProv')}</span>` : ''}
+      <button class="btn sm" data-a="sbgopins" title="${esc(T('sbEstGoTip'))}">${T('sbEstGo')}</button></div>
+    <div class="fgrid mt6"><label title="${esc(T('sbEstFacTip'))}">${T('sbEstFac')}</label>
+      ${nfield('.05', `data-sbf="1" min="${lo}" max="${hi}" title="${esc(T('sbEstFacTip'))}"`, fac)}</div>
+    <div class="row mt6">
+      <button class="btn sm grow" data-a="sbfit" ${pieces.fac === null ? 'disabled' : ''}>${T('sbEstFit')}</button>
+      <button class="btn sm grow" data-a="usesbest" title="${esc(T('sbEstUseTip'))}">${T('sbEstUse')}</button></div>
+    <div class="hintline ${pieces.why ? 'v-dim' : ''}">${why}</div>
+    ${capped ? `<div class="hintline v-warn">${T('sbEstCap')}</div>` : ''}
+    ${wide ? `<div class="hintline">${T('sbEstWide')}</div>` : ''}
+  </div></div>`;
+  };
   /* EL MÉTODO DE MEDIDA. La nube/CSV es lo de siempre; «Por ángulos» es la
      pieza que se midió con goniómetro y solo tiene un número por doblez. El
      selector sale de una lista (`E.MEAS_METHODS`) para que el siguiente método
@@ -113,5 +156,5 @@ export function paneMeas(M: Model): string {
         <td class="${cls(DV.feed[i], M.tol.feed)}">${sgn(DV.feed[i], 2)}</td>
         <td class="${cls(DV.point[i + 1], M.tol.point)}">${fx(DV.point[i + 1], 2)}</td></tr>`).join('')}
     </tbody></table></div>
-  </div></div>`}${sbBlock}</div>`;
+  </div></div>`}${sbBlock}${sbEstBlock()}</div>`;
 }

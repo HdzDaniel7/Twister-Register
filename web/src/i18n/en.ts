@@ -1,12 +1,12 @@
 /* INGLÉS.
    ========================================================================= */
-import type { I18nKey } from './keys.ts';
+import type { BaseKey } from './keys.ts';
 import { AXIS_LABEL } from './axes.ts';
 
-/* `Record<I18nKey, string>` y no un objeto suelto: con la anotacion, una clave
+/* `Record<BaseKey, string>` y no un objeto suelto: con la anotacion, una clave
    que falte aqui es un error de compilacion y una de mas tambien. Es la unica
    forma de que la paridad entre los tres idiomas no dependa de acordarse. */
-export const en: Record<I18nKey, string> = {
+export const en: Record<BaseKey, string> = {
  sub: 'Bend compensation · alpha',
  bNew: 'New model', bOpen: 'Open JSON', bSave: 'Save JSON',
  bRep: 'Report', bDemo: 'Load demo',
@@ -55,7 +55,7 @@ export const en: Record<I18nKey, string> = {
  tailDeltaTip: 'Post-bend tail compensation: Δ of the exit straight. + lengthens the tail, − shortens it. Stored apart from the base, like the other Δ.',
  tailFootTip: 'Tail straight, tangent to tangent like every other length. The PI-to-PI feed is what gets saved and sent to the machine; the difference is the last bend trim.',
  lenNote: 'Straight = tangent-to-tangent run, and the only length you type — the tail one included, typed in the footer. L = arc length the bend generates (radius × deflection). Σ L = running developed length on the neutral axis: straight, arc, straight, arc. Every editable column sits on the base with its Δ beside it, and the two add up to the piece: that is why the Straight Δ is in millimetres of STRAIGHT and not of feed. And the Δ table only says what was typed into it: an angle or radius Δ leaves the straights put and shifts the feeds underneath, just like changing an angle or a radius on the base. The PI-to-PI feed is what gets saved and sent to the machine, and that is why it is the one that moves. L and Σ L are counted on the NEUTRAL FIBRE, the bar that truly gets consumed; the axis that gets drawn and the ribbon below still measure through the centre of the section, so the two numbers part ways as soon as K stops being 0.5.',
- kbdNote: 'Keyboard: Tab / ⇧Tab move across · Enter and ↑ ↓ move down and up · Esc discards the cell · mouse wheel or Ctrl+↑ ↓ step the value. Entering a cell selects its value: typing replaces it. Up to three decimals are accepted.',
+ kbdNote: 'Keyboard, as in Excel: a cell you move to is SELECTED (typing replaces, ← → ↑ ↓ move). F2, double click or a second tap switch to EDIT (← → move the text cursor; dashed border). Enter goes down and ⇧Enter up; Tab and ⇧Tab go sideways and after a run of Tabs, Enter returns to the starting column. Home / End: ends of the row; with Ctrl, of the table. PgUp / PgDn: one screen. Esc discards. ⇧+arrows or mouse drag select a range, Ctrl+A the whole table; Ctrl+C and Ctrl+V copy and paste from and to Excel, Ctrl+D fills down, Del clears (angles and points). On checkboxes and lists, Space or Alt+↓. Ctrl+↑ ↓ or the mouse wheel step the value. Ctrl+Z / Ctrl+Y undo and redo. Up to three decimals are accepted.',
  twnote: 'Twist len = straight run (mm) the torsion is spread over, centred on the straight. 0 = whole straight. It moves no PI: it only sets where the torsion happens.',
  proc: 'Simulated process (virtual part)',
  sbW: 'Springback hard way', sbT: 'Springback easy way', slip: 'Feed slip',
@@ -783,7 +783,7 @@ export const en: Record<I18nKey, string> = {
  subtabsAria: 'Tabs in this group',
  modesAria: 'Work mode',
  psTitle: 'Point style',
- helpBtn: 'Help',
+ helpBtn: 'Help', gridPasted: 'Pasted: {ok} cells entered, {no} did not.', gridBad: 'The pasted value could not be read.',
  cdAria: 'Working conditions',
  cdBow: 'Bow',
  cdBowTip: 'Bow of the material applied to the active model. Tap to open the Bow tab.',
@@ -818,4 +818,80 @@ export const en: Record<I18nKey, string> = {
 
  /* fase 3: menús y entorno */
  rcInvented: 'There are {n} invented part(s) in the program: they are not real measurements.',
+
+ /* fase 5 */
+ lim_solidRfac: 'Minimum radius, solid bar',
+ lim_solidRfacTip: 'Minimum INNER radius of a SOLID bar, in times the measure across the bending plane (the diameter on a round bar, the width on an edge bend, the thickness on a flat one). It is a MATERIAL warning: it does not stop fabrication, because a softer temper bends fine. Factory value 2, PROVISIONAL: it is the order of magnitude of 6061-T6 aluminium SHEET tables, which publish 1 to 4 times the thickness and grow with it; it is not bar data nor this shop\'s data. A test piece decides. 0 = do not watch. Note: the tube minimum compares the mid-line radius against the diameter (tube convention); this one compares the inner radius.',
+ fabSolid: 'Tight radius for a solid bar: {b}. Details in Section.',
+ secSolidHead: 'Tight radius for a solid bar',
+ secSolidNote: 'Material warning, not a machine limit: the rule ({n} × the measure across the plane) is provisional and comes from sheet tables. With a softer temper or a test piece that holds, lower or switch it off in Machine › Limits.',
+ secSolidIn: 'Inner R',
+ secSolidReq: 'Rule asks',
+ secSolidStrain: 'Outer-face strain',
+
+ /* fase 5 */
+ sbEst: 'Estimated springback',
+ sbEstNote: 'Computed from the section, the material (E, σy) and each bend radius with a perfectly elastic-plastic model: it tells how much of the bend is lost on release. It is an ESTIMATE to get orders of magnitude: it does not touch the board or the part. Note: the bender board usually carries its own springback compensation already, so do not simply add them. The adjustment factor brings it closer to this shop; it can be fitted with real measured parts.',
+ sbEstEst: 'Estimated',
+ sbEstDeg: 'Returns',
+ sbEstMeas: 'Measured',
+ sbEstMat: 'Modulus E {E} MPa · yield σy {y} MPa',
+ sbEstProv: 'provisional (factory)',
+ sbEstGo: 'Change',
+ sbEstGoTip: 'Typed in Model › Pins (material).',
+ sbEstFac: 'Adjustment factor',
+ sbEstFacTip: '1 = the theoretical estimate; between 0.1 and 5. Scales every bend equally.',
+ sbEstFit: 'Fit with measured parts',
+ sbEstFitFew: 'Cannot fit: {n} of the {m} readings needed (real parts, bend ≥ {d}°).',
+ sbEstFitNeg: 'No fit offered: the measured/estimated median is not positive ({v}).',
+ sbEstFitRange: 'No fit offered: the measured/estimated median ({v}) is outside {lo}–{hi}.',
+ sbEstFitOk: 'Measured/estimated: median {v} ± {s} from {n} readings.',
+ sbEstUse: 'Use in the prediction',
+ sbEstUseTip: 'Writes the estimated median per orientation into the springback sliders (File › Invented data), which feed the prediction. It does not change the board.',
+ sbEstCap: 'With the factor the estimate exceeds 100 % at some bend: it is capped at 100 %.',
+ sbEstWide: 'The estimate is above 4 %: the sliders in File › Invented data are widened so it is not clipped.',
+
+ /* fase 5 */
+ angBowRest: 'Compensate only the remainder',
+ angBowRestNote: 'Creates a compensated board that corrects the «Remainder» column; the bow is left alone because it comes from the material, not the machine.',
+ angBowRestNo: 'The bow explains the deviation (or it is already within tolerance): no need to compensate. If you still want to correct the remainder, the button stays available.',
+ angBowSuffix: ' (no bow)',
+ angBowRestDone: 'Board «{v}»: corrects only what the bow does not explain.',
+
+ /* fase 5 */
+ ptLimOn: 'Apply limits',
+ ptLimOnTip: 'Applies Compensate\'s dead band and per-cycle cap to the MEASURED correction (Machine › Limits). Off, the measured correction goes in full. What you type as an edit is never clipped.',
+ ptLimHead: 'Limits:',
+ ptLimDead: '{n} correction(s) below the dead band, ignored.',
+ ptLimMax: '{items} capped.',
+ ptLimWhere: 'Change them in Machine › Limits.',
+ ptLimBig: 'What is left uncorrected is large: check the measurement before trusting it.',
+ ptLimCellDead: 'Below the dead band: not corrected',
+ ptLimCellMax: 'Capped',
+
+ /* fase 5 */
+ cond2: 'Compare',
+ cxHelp: 'Puts the SAME part under two sets of conditions (batch bow, self-weight load, pins) and shows what changes: the apparent inner angle of each bend and how far each PI moves in the shop. Read-only: it does not change the model, the scene or the board, and clicks do not spend undo steps. By default A is the free, straight part and B is what is set on screen.',
+ cxNow: 'B = what is on screen',
+ cxSwap: 'Swap',
+ cxNoBow: 'No bow batch is linked to this model (Material & bow › Bow).',
+ cxNoPins: 'There are no pins (Holding & load › Pins).',
+ cxCondA: 'Condition A',
+ cxCondB: 'Condition B',
+ cxIntA: 'Inner A',
+ cxIntB: 'Inner B',
+ cxDelta: 'Change B−A',
+ cxDeltaTip: 'Δ = B − A of the apparent inner angle. + = more OPEN. Note: this is NOT the compensation sign (+ = bends more, closes the angle): a part that ends up more open in B has a positive Δ and would ask for positive compensation.',
+ cxMove: 'PI moves',
+ cxMoveTip: 'Distance between the PI in A and in B, in the shop, with the part already placed.',
+ cxTip: 'Tip',
+ cxStatMove: 'Largest displacement',
+ cxStatAng: 'Largest angle change',
+ cxSame: 'A and B have the same conditions: nothing to compare.',
+ cxSum: 'From A to B the tip moves {d} mm; the bend that changes most is {b} ({v}°, {s}).',
+ cxSumNoAng: 'From A to B the tip moves {d} mm; no bend changes angle.',
+ cxOpen: 'more open',
+ cxClosed: 'more closed',
+ cxBad: 'The figures for {c} are not reliable and are not shown: the solution did not reach a defensible result.',
+ cxWarnOf: 'In {c}: {w}',
 };

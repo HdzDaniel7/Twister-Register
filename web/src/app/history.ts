@@ -31,6 +31,7 @@
    ========================================================================= */
 import { Vector3 } from 'three';
 import * as E from '../engine.ts';
+import { deferred } from './busy.ts';
 import type { ToDocExtra } from '../engine/doc.ts';
 import { ST, trackPivot, placeMatrix, loadModel, setMarks, setPedestals, setPins, syncTweak, addDataset, setReports, syncPlan, refModelFree, adoptCommand } from '../state.ts';
 import type { Doc, DocIn, LoadedDoc } from '../types.ts';
@@ -68,6 +69,7 @@ export function currentDoc(ui?: ToDocExtra['ui']): Doc {
     pins: ST.pins, restraint: ST.restraint, load: ST.load, mat: ST.mat,
     plan: ST.plan,
     bow: ST.bow,
+    extras: ST.ext,
   };
   return E.toDoc(ST.model!, ST.command, ST.comp, ST.proc, ST.datasets,
                  ST.variants, ST.ref, ST.anchor, { ...extra, ui });
@@ -143,6 +145,8 @@ export function applyDoc(d: LoadedDoc): void {
   syncPlan(ST.model!.bends.length);
   /* copia honda: el deshacer guarda texto, pero ST se edita en sitio */
   ST.bow = E.normBow(d.bow);
+  /* recién salido de fromDoc(): nadie más lo tiene, no hace falta copiarlo */
+  ST.ext = d.extras;
   for (const x of d.datasets) {
     const ds = addDataset({ ...d.model, bends: (x.bends || []).map(E.bendFrom),
                             tail: x.tail ?? d.model.tail },
@@ -191,6 +195,8 @@ export function initHistory(): void {
 /** Apila el estado de AHORA si cambió algo. Devuelve true si apiló. */
 export function commit(): boolean {
   if (restoring) return false;
+  /* un lote es UN paso de deshacer: se apila al cerrarlo */
+  if (deferred('commit', commit)) return false;
   const s = snapshot();
   if (!s || s === past[past.length - 1]) return false;
   past.push(s);
@@ -235,6 +241,12 @@ function restore(text: string): void {
   } finally {
     restoring = false;
   }
+  /* Lo que se comparará en el próximo commit() es lo que QUEDÓ, no el texto que
+     se leyó: si al sanearlo cambia algo (la variante activa, un orden de claves),
+     el siguiente clic apilaría un paso fantasma y borraría el «rehacer». */
+  const now = snapshot();
+  if (savedMark === text) savedMark = now;
+  past[past.length - 1] = now;
 }
 
 /** Deshace un paso. Devuelve false si no había a dónde volver. */

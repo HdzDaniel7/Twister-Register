@@ -27,7 +27,7 @@ export { $ } from '../dom.ts';
 /** Las sub-pestañas de cada MODO. Modelar tiene dos tablas —la LRA y la de
  *  puntos—; Medir y Compensar tienen una sola cosa que enseñar y por eso no
  *  gastan una fila de pestañas en decirlo. */
-export const MODES: Mode[] = ['model', 'meas', 'comp'];
+export const MODES: Mode[] = ['model', 'meas', 'comp', 'study'];
 /* «Límites» vive SOLO en Modelar, y no en Compensar aunque cuatro de sus ocho
    números sean del lazo: en Compensar no hay fila de pestañas —sería una
    etiqueta de una sola opción— y añadirla le come una fila de comando a la
@@ -35,8 +35,9 @@ export const MODES: Mode[] = ['model', 'meas', 'comp'];
    dejan puestos antes de doblar, no en mitad del lazo.
    «Estilo de puntos» (`ptstyle`) ya no es pestaña: vive en el cajón Vista. */
 export const TABS_OF: Record<Mode, string[]> = {
-  model: ['model', 'points', 'section', 'bow', 'fixture', 'pins', 'mach', 'lims'],
+  model: ['model', 'points', 'section', 'mat', 'ends', 'bow', 'fixture', 'pins', 'cond2', 'mach', 'lims'],
   meas: [], comp: ['comp'],
+  study: ['ssec', 'sface', 'slever', 'stol', 'spool', 'slot', 'sheet'],
 };
 /** Cómo se AGRUPAN en la barra: por PROCESO, en el orden en que se piensa una
  *  pieza (fase 3 del plan 2026-12-22). Diseño = la tabla y sus coordenadas ·
@@ -46,9 +47,11 @@ export const TABS_OF: Record<Mode, string[]> = {
  *  pestañas del grupo. `ST.tab` sigue guardando la pestaña real, así que un
  *  archivo viejo abre donde estaba. */
 export const TAB_GROUPS: Record<Mode, [string, string[]][]> = {
-  model: [['tabDesign', ['model', 'points']], ['tabMat', ['section', 'bow']],
-          ['tabHold', ['fixture', 'pins']], ['mach', ['mach', 'lims']]],
+  model: [['tabDesign', ['model', 'points']], ['tabMat', ['section', 'mat', 'ends', 'bow']],
+          ['tabHold', ['fixture', 'pins', 'cond2']], ['mach', ['mach', 'lims']]],
   meas: [], comp: [['comp', ['comp']]],
+  study: [['stRel', ['ssec', 'sface']], ['stPred', ['slever', 'stol']],
+          ['stRead', ['spool', 'slot']], ['stSheet', ['sheet']]],
 };
 
 /** Una pestaña que ya no existe (`ptstyle`, que se mudó al cajón Vista) o que
@@ -99,11 +102,13 @@ export const lineH = (id: string, line: string, text: string, cls: string = 'hin
 /** Rótulo de una sub-pestaña cuando no es la clave de su id. */
 export const SUB_LABEL: Record<string, string> = {
   model: 'tabTable', points: 'tabCoords', section: 'secCross', bow: 'bwTab',
-  fixture: 'fixture', pins: 'tabPins', mach: 'mach', lims: 'lims',
+  fixture: 'fixture', pins: 'tabPins', cond2: 'cond2', mach: 'mach', lims: 'lims',
+  mat: 'stMat', ends: 'stEnds', ssec: 'stSec', sface: 'stFace', slever: 'stLever', stol: 'stTol',
+  spool: 'stPool', slot: 'stLot', sheet: 'stSheet',
 };
 
 /** Compatibilidad: la lista plana que usaba renderRight() antes de los modos. */
-export const TABS = ['model', 'points', 'section', 'bow', 'fixture', 'pins', 'mach', 'lims', 'comp'];
+export const TABS = ['model', 'points', 'section', 'bow', 'fixture', 'pins', 'cond2', 'mach', 'lims', 'comp'];
 export const fx = (v: number | null | undefined, n: number = 2): string =>
   (v === null || v === undefined || !isFinite(v)) ? '—' : v.toFixed(n);
 /** Valor para un campo EDITABLE. Al menos `min` decimales y hasta `max`, sin

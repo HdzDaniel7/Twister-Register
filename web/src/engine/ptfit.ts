@@ -37,10 +37,11 @@
    ========================================================================= */
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { AnchorMode, Bend, Model } from '../types.ts';
-import { bendDelta, wrapTurn } from './math.ts';
+import { bendDelta, bendSense, wrapTurn } from './math.ts';
 import { fk, alignModelBranch } from './kinematics.ts';
 import { modelFromPoints } from './model.ts';
 import { anchorTransform, frameAtPi, kabsch } from './fitting.ts';
+import { guard } from './compensate.ts';
 
 export type Xyz = [number, number, number];
 
@@ -71,7 +72,20 @@ export type PtInput = {
    *  el error. Sin ella, o con otro número de PI, se mide contra el tablero,
    *  que es lo mismo mientras el tablero no lleve compensación */
   ref?: Model;
+  /** los límites del lazo de Compensar (banda muerta y tope por ciclo), para
+   *  que la corrección MEDIDA no se salte lo que Compensar sí respeta. Sin
+   *  esto el resultado es idéntico al de siempre. Ver `pointsSolve()`. */
+  limits?: PtLimits;
 };
+
+/** Banda muerta y tope, como en `Comp`: grados para ángulo y rodado, mm para
+ *  avance y cola. 0 = esa guarda apagada. */
+export type PtLimits = { dead: number; deadFeed: number; maxStep: number; maxStepFeed: number };
+
+/** Qué guarda actuó sobre una corrección: 'dead' la ignoró por ruido, 'max' la
+ *  recortó al tope. */
+export type PtCutKind = 'dead' | 'max';
+export type PtCut = { angle?: PtCutKind; rot?: PtCutKind; feed?: PtCutKind };
 
 export type PtRow = {
   i: number;
@@ -111,6 +125,10 @@ export type PtResult = {
   nEdit: number;
   /** ¿hubo algo que pedir? Sin ediciones ni medidas el resultado es el tablero */
   changed: boolean;
+  /** SOLO si con límites algo se recortó: por doblez, qué guarda actuó, y la
+   *  de la cola. Sin esto, los límites no tocaron nada. */
+  cut?: PtCut[];
+  cutTail?: PtCutKind;
 };
 
 const ZERO: Xyz = [0, 0, 0];
@@ -339,11 +357,72 @@ function alignMeas(nom: Xyz[], meas: (Xyz | null)[], align: PtAlign): (Xyz | nul
  *  los suyos: este método no añade ni quita dobleces. El radio y la torsión
  *  de cada doblez se arrastran del tablero, porque los puntos no los dicen. */
 export function pointsSolve(board: Model, inp: PtInput, anchor: AnchorMode = 'pivot', k = 0): PtResult {
+  const B = pointsCore(board, inp, anchor, k, true);
+  const lim = inp.limits;
+  if (!lim || !B.nMeas) return B;
+  /* CON LÍMITES. La barra A lleva solo lo que el usuario tecleó (las ediciones
+     NUNCA se recortan) y la B además la corrección medida; B − A es lo que la
+     medida pide por doblez, y a eso se le aplica la regla de Compensar: banda
+     muerta sobre el ERROR (= corrección / ganancia) y tope sobre la corrección
+     ya escalada. Resultado = A + correcciones guardadas. */
+  const A = pointsCore(board, inp, anchor, k, false);
+  const gain = Math.min(1, Math.max(0, isFinite(+inp.gain) ? +inp.gain : 1));
+  /* `gain` = 0 no puede dividir: no hay corrección que guardar. */
+  const keep = (c: number, dead: number, max: number): { v: number; cut?: PtCutKind } => {
+    /* ruido numérico de la resta B − A (un doblez sin medida sale con 1e-13):
+       no es una corrección y no se cuenta como recorte */
+    if (Math.abs(c) < 1e-7) return { v: 0 };
+    const err = gain > 0 ? c / gain : 0;
+    if (!err || guard(err, dead, 0) === 0) return { v: 0, cut: 'dead' };
+    const v = guard(c, 0, max);
+    return v === c ? { v } : { v, cut: 'max' };
+  };
+  let any = false;
+  const cut: PtCut[] = [];
+  const bends = A.model.bends.map((a, i) => {
+    const b = B.model.bends[i] || a;
+    const ca = keep(bendDelta(a.angle, b.angle), lim.dead, lim.maxStep);
+    const cr = keep(wrapTurn(b.rot - a.rot), lim.dead, lim.maxStep);
+    const cf = keep(b.feed - a.feed, lim.deadFeed, lim.maxStepFeed);
+    const c: PtCut = {};
+    if (ca.cut) c.angle = ca.cut;
+    if (cr.cut) c.rot = cr.cut;
+    if (cf.cut) c.feed = cf.cut;
+    if (ca.cut || cr.cut || cf.cut) any = true;
+    cut.push(c);
+    return { ...a, angle: a.angle + bendSense(a.angle) * ca.v, rot: wrapTurn(a.rot + cr.v), feed: a.feed + cf.v };
+  });
+  const ct = keep(B.model.tail - A.model.tail, lim.deadFeed, lim.maxStepFeed);
+  if (ct.cut) any = true;
+  if (!any) return B;
+  const model: Model = { ...A.model, bends, tail: A.model.tail + ct.v };
+  const cmd = B.rows.map(r => r.cmd);
+  const gotPts = gotter(board, cmd, anchor, k)(model);
+  const rows = B.rows.map((r, i) => {
+    const got = gotPts[i] || r.nom;
+    return { ...r, got, resid: v3(got).distanceTo(v3(r.cmd)) };
+  });
+  return {
+    ...B, rows, model, cut, cutTail: ct.cut,
+    bends: board.bends.map((b0, i) => {
+      const r = model.bends[i] || b0;
+      return { i, board: b0, res: r, dFeed: r.feed - b0.feed, dRot: wrapTurn(r.rot - b0.rot),
+               dAngle: bendDelta(b0.angle, r.angle) };
+    }),
+    dTail: model.tail - board.tail,
+    maxResid: rows.reduce((m, r) => Math.max(m, r.resid), 0),
+  };
+}
+
+/** El cálculo de siempre. `useMeas` apagado ignora las medidas: es la barra
+ *  con solo las ediciones tecleadas (la A de `pointsSolve()`). */
+function pointsCore(board: Model, inp: PtInput, anchor: AnchorMode, k: number,
+                    useMeas: boolean): PtResult {
   const F = ptFrame(board, anchor, k);
   const nom = ptNominal(board, anchor, k);
   const gain = Math.min(1, Math.max(0, isFinite(+inp.gain) ? +inp.gain : 1));
   const edits = nom.map((_, i) => (finite3(inp.edits[i]) ? inp.edits[i] as Xyz : ZERO));
-  const rawMeas = nom.map((_, i) => (finite3(inp.meas[i]) ? (inp.meas[i] as Xyz).slice() as Xyz : null));
+  const rawMeas = nom.map((_, i) => (useMeas && finite3(inp.meas[i]) ? (inp.meas[i] as Xyz).slice() as Xyz : null));
   /* EL ERROR MEDIDO ES CONTRA EL DISEÑO, no contra el tablero: un tablero que
      ya lleva compensación no es donde debe caer la pieza, y medir contra él
      volvería a pedir lo que ya tiene puesto (auditoría 2026-11-12, PROC-01).

@@ -146,7 +146,8 @@ export function bowScan(model: Model, items: BowItem[] | null): BowScan {
    lote FINGE en el escáner.
 
    Las dos van en la misma convención: medido − diseño en ángulo interno,
-   + = más abierto (`AngleRow.dev` y `BowScanRow.dInt`). El resto
+   + = más abierto (`BowScanRow.dInt`). OJO: `AngleRow.dev` va AL REVÉS
+   (plano − medido); quien llame pasa `measInt − refInt`. El resto
    (medido − predicho) es lo que el pandeo NO explica: el error de máquina de
    verdad. Ese resto es la única parte que el lazo debería corregir, y en modo
    «Desviación» va literal al tablero como cualquier otra (+ dobla más).
@@ -190,7 +191,7 @@ export type BowExplain = {
  *  pandeo. `tol` = tolerancia de ángulo de la pieza, °. */
 export function bowExplain(meas: (number | null)[],
   band: { lo: BowScan; mid: BowScan; hi: BowScan }, tol: number): BowExplain {
-  let sm = 0, sr = 0, n = 0;
+  let sm = 0, sr = 0, n = 0, mm = 0, mr = 0;
   const rows = band.mid.rows.map((r, i): BowExplainRow => {
     const m = meas[i];
     const pred = r.dInt, a = band.lo.rows[i]?.dInt ?? null, b = band.hi.rows[i]?.dInt ?? null;
@@ -200,15 +201,19 @@ export function bowExplain(meas: (number | null)[],
       return { i, meas: m ?? null, pred, lo, hi, resid: null, inBand: null };
     const resid = m - pred;
     n++; sm += m * m; sr += resid * resid;
+    mm = Math.max(mm, Math.abs(m)); mr = Math.max(mr, Math.abs(resid));
     const w = tol / 2;
     return { i, meas: m, pred, lo, hi, resid,
              inBand: lo !== null && hi !== null && m >= lo - w && m <= hi + w };
   });
   const rmsMeas = n ? Math.sqrt(sm / n) : 0, rmsResid = n ? Math.sqrt(sr / n) : 0;
   const explained = sm > 0 ? Math.max(0, 1 - sr / sm) : 0;
+  /* «En tolerancia» y «sí lo explica» se deciden por el PEOR doblez, no por la
+     media: un solo doblez 1° fuera entre quince da un RMS de 0.26° y salía
+     «no hay nada que compensar». */
   const verdict: BowVerdict = !n ? 'none'
-    : rmsMeas <= tol ? 'ok'
-    : explained >= 0.7 && rmsResid <= tol ? 'yes'
+    : mm <= tol ? 'ok'
+    : explained >= 0.7 && mr <= tol ? 'yes'
     : explained >= 0.3 ? 'partly' : 'no';
   return { rows, n, rmsMeas, rmsResid, explained, verdict };
 }

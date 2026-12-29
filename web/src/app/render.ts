@@ -10,8 +10,12 @@ import {
   renderShell, renderLeft, renderSide, renderRight, renderStatus, renderPanels,
   updateModelDerived,
 } from '../panels.ts';
+import { deferred } from './busy.ts';
 
-export function renderAll(): void { renderShell(); renderPanels(); rebuildScene(); drawRibbon(); }
+export function renderAll(): void {
+  if (deferred('all', renderAll)) return;
+  renderShell(); renderPanels(); rebuildScene(); drawRibbon();
+}
 export function refresh(): void { recomputeAll(); renderPanels(); rebuildScene(); drawRibbon(); }
 export function selectBend(i: number): void { ST.sel = i; renderPanels(); rebuildScene(); drawRibbon(); }
 

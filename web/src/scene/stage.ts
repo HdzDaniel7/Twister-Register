@@ -11,7 +11,7 @@ import {
   LineBasicMaterial, MeshStandardMaterial,
   Color, Vector2, Vector3, Matrix4, Raycaster, SRGBColorSpace,
 } from 'three';
-import type { Object3D } from 'three';
+import type { Intersection, Object3D } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import * as E from '../engine.ts';
 import { ST, anchoredShownPis, placeMatrix, shownBasis } from '../state.ts';
@@ -42,11 +42,45 @@ export let root: Group, world: Group;
    forma de comprobar desde fuera que esa capa dibujó algo. */
 export const groups: Record<string, Group> = {};
 let labelHost: HTMLElement | null, gizmoHost: HTMLElement | null, dirty = true;
+/* el fotograma pedido (0 = el bucle está parado), los que lleva sin nada que
+   hacer y si es el primero tras arrancar (su intervalo no mide nada) */
+let raf = 0, idle = 0, woke = true, inFrame = false;
+/* cuántos fotogramas quietos aguanta antes de parar: la inercia de OrbitControls
+   avisa cada cambio cuando lo ACUMULADO pasa de su umbral, no en cada uno */
+const IDLE_STOP = 30;
 export const extraLabels: ExtraLabel[] = [];
 export const clearLabels = (): void => { extraLabels.length = 0; };
 let onPick: PickHandler = () => {};
 export const setOnPick = (fn: PickHandler): void => { onPick = fn; };
-export const markDirty = (): void => { dirty = true; };
+export const markDirty = (): void => { dirty = true; wake(); };
+function wake(): void {
+  /* dentro del propio fotograma no: `controls.update()` avisa de su inercia ahí,
+     y contarlo como un arranque dejaba la nitidez sin medir nunca */
+  if (raf || inFrame || !renderer || glLost) return;
+  woke = true; idle = 0;
+  raf = requestAnimationFrame(frame);
+}
+/** ¿Está corriendo el bucle de dibujo? Para las pruebas. */
+export const loopRunning = (): boolean => raf !== 0;
+function frame(): void {
+  raf = 0;
+  if (glLost) return;
+  let moved = false;
+  inFrame = true;
+  /* Un fallo al dibujar no puede repetirse sesenta veces por segundo: `dirty`
+     se baja ANTES de dibujar, así que el siguiente intento es el del siguiente
+     cambio, y el fallo se dice una vez. */
+  try {
+    moved = controls.update();
+    if (moved) dirty = true;
+    paceRatio(performance.now());
+    if (dirty) { dirty = false; renderer.render(scene, camera); drawLabels(); drawGizmo(); moved = true; }
+  } catch (err) { fault(err); }
+  inFrame = false;
+  idle = moved ? 0 : idle + 1;
+  /* sigue mientras haya gesto, inercia, algo por pintar o nitidez por recuperar */
+  if (!raf && (dirty || dragging || PACE.low || idle < IDLE_STOP)) raf = requestAnimationFrame(frame);
+}
 
 /* --------------------------------------------------------------- avisos --
    Una sola franja sobre el 3D para lo que el programa no puede arreglar solo:
@@ -130,6 +164,29 @@ export function applyTheme(): void {
 }
 
 /* ------------------------------------------------------------- arranque -- */
+/** Los dos grupos de la escena y uno por capa. Aparte de `initScene()` porque no
+ *  necesitan WebGL: las pruebas de Node arman la escena y la inspeccionan. */
+export function initGroups(): void {
+  if (!scene) scene = new Scene();
+  /* el taller: no lo toca la colocación */
+  world = new Group();
+  scene.add(world);
+  /* la pieza: su matriz es la colocación */
+  root = new Group();
+  root.matrixAutoUpdate = false;
+  scene.add(root);
+  for (const k of ['nom', 'var', 'meas', 'pred', 'held', 'diff', 'dev', 'marks', 'pts', 'coin', 'datums', 'prox', 'bow', 'bowhl', 'study', 'barmk']) {
+    groups[k] = new Group();
+    root.add(groups[k]);
+  }
+  /* Los pines están atornillados a la mesa igual que los pedestales: van en
+     `world`, que la colocación de la pieza no toca. */
+  for (const k of ['grid', 'fix', 'pins']) {
+    groups[k] = new Group();
+    world.add(groups[k]);
+  }
+}
+
 export function initScene(): void {
   /* #vp es el canvas fijo de index.html; initScene() se llama tras el DOM listo. */
   const cv = $<HTMLCanvasElement>('#vp')!;
@@ -162,28 +219,12 @@ export function initScene(): void {
     lastPos.copy(camera.position);
     if (dragging || paso > 2e-3 * camera.position.distanceTo(controls.target)) lastMove = performance.now();
   });
-  controls.addEventListener('start', () => { dragging = true; });
-  controls.addEventListener('end', () => { dragging = false; });
+  controls.addEventListener('start', () => { dragging = true; wake(); });
+  controls.addEventListener('end', () => { dragging = false; wake(); });
   scene.add(new AmbientLight(0xffffff, 1.7));
   const d1 = new DirectionalLight(0xffffff, 2.6); d1.position.set(1, -1.4, 2); scene.add(d1);
   const d2 = new DirectionalLight(0x7fb0ff, 1.1); d2.position.set(-1.5, 1, -.6); scene.add(d2);
-  /* el taller: no lo toca la colocación */
-  world = new Group();
-  scene.add(world);
-  /* la pieza: su matriz es la colocación */
-  root = new Group();
-  root.matrixAutoUpdate = false;
-  scene.add(root);
-  for (const k of ['nom', 'var', 'meas', 'pred', 'held', 'diff', 'dev', 'marks', 'pts', 'coin', 'datums', 'prox', 'bow', 'bowhl']) {
-    groups[k] = new Group();
-    root.add(groups[k]);
-  }
-  /* Los pines están atornillados a la mesa igual que los pedestales: van en
-     `world`, que la colocación de la pieza no toca. */
-  for (const k of ['grid', 'fix', 'pins']) {
-    groups[k] = new Group();
-    world.add(groups[k]);
-  }
+  initGroups();
   labelHost = $('#labels');
   gizmoHost = $('#gizmo');
   noteHost = $('#vpnote');
@@ -206,23 +247,16 @@ export function initScene(): void {
   cv.addEventListener('webglcontextrestored', () => {
     glLost = false;
     if (noteKind === 'gl') setNote(null);
-    dirty = true;
+    markDirty();
   });
+  /* al volver de otra pestaña o de otra aplicación el lienzo puede venir en
+     blanco: con el bucle parado hay que pedir el dibujo */
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) markDirty(); });
+  addEventListener('pageshow', markDirty);
   onResize();
   addEventListener('resize', onResize);
   cv.addEventListener('pointerdown', pick);
-  (function loop() {
-    requestAnimationFrame(loop);
-    if (glLost) return;
-    /* Un fallo al dibujar no puede repetirse sesenta veces por segundo: `dirty`
-       se baja ANTES de dibujar, así que el siguiente intento es el del siguiente
-       cambio, y el fallo se dice una vez. */
-    try {
-      if (controls.update()) dirty = true;
-      paceRatio(performance.now());
-      if (dirty) { dirty = false; renderer.render(scene, camera); drawLabels(); drawGizmo(); }
-    } catch (err) { fault(err); }
-  })();
+  wake();
 }
 
 /* --- nitidez mientras se gira ----------------------------------------------
@@ -245,8 +279,11 @@ function setLow(on: boolean): void {
 function paceRatio(now: number): void {
   const dt = now - lastFrame;
   lastFrame = now;
+  const first = woke;
+  woke = false;
   if (now - lastMove > PACE.rest) { avg = 0; seen = 0; setLow(false); return; }
-  if (PACE.low) return;
+  /* tras un parón el intervalo es el parón, no lo que tarda en dibujar */
+  if (PACE.low || first) return;
   /* media corrida de los fotogramas del gesto; el primero trae la espera */
   if (seen++) avg = avg ? avg * .8 + dt * .2 : dt;
   if (seen > 8 && avg > PACE.slow) setLow(true);
@@ -272,7 +309,7 @@ export function onResize(): void {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  dirty = true;
+  markDirty();
   onResizeExtra();
 }
 
@@ -345,7 +382,19 @@ export const edgesRef = (g: BufferGeometry): BufferGeometry => new EdgesGeometry
 
 /* --------------------------------------------------------------- picking */
 const ray = new Raycaster(), mouse = new Vector2();
+/** Quien quiera el toque antes que los puntos (elegir una cara en Estudio). */
+let onPrePick: (ev: PointerEvent | MouseEvent) => boolean = () => false;
+export const setOnPrePick = (fn: typeof onPrePick): void => { onPrePick = fn; };
+/** El rayo del cursor contra una lista de objetos. */
+export function rayAt(ev: PointerEvent | MouseEvent, objs: Object3D[]): Intersection[] {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
+  mouse.y = -((ev.clientY - r.top) / r.height) * 2 + 1;
+  ray.setFromCamera(mouse, camera);
+  return ray.intersectObjects(objs, true);
+}
 function pick(ev: PointerEvent | MouseEvent) {
+  if (onPrePick(ev)) return;
   const r = renderer.domElement.getBoundingClientRect();
   mouse.x = ((ev.clientX - r.left) / r.width) * 2 - 1;
   mouse.y = -((ev.clientY - r.top) / r.height) * 2 + 1;

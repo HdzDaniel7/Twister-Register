@@ -15,10 +15,17 @@
 export type { ViewName } from './scene/types.ts';
 export {
   renderer, scene, camera, controls,
-  setOnPick, markDirty, cssVar, devThreeColor, devCssColor,
+  setOnPick, setOnPrePick, markDirty, cssVar, devThreeColor, devCssColor,
   groups, groupHost, applyTheme, initScene, setOnResize, onResize,
   drawGizmo, drawLabels, setNote, showFault, edgesRef,
 } from './scene/stage.ts';
 export { barGeometry, edgesGeometry } from './scene/geometry.ts';
-export { rebuildScene } from './scene/build.ts';
+/* con lote (pegar un rango) la escena se rehace una sola vez, al final */
+import { rebuildScene as buildNow } from './scene/build.ts';
+import { deferred } from './app/busy.ts';
+export function rebuildScene(): void {
+  if (!deferred('scene', rebuildScene)) buildNow();
+}
+/* solo los vectores de desviación: para el deslizador de exageración */
+export { rebuildDev } from './scene/build.ts';
 export { fitView, setView, captureViews } from './scene/view.ts';

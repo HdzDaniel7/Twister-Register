@@ -4,7 +4,7 @@
    ========================================================================= */
 import * as E from '../engine.ts';
 import { T } from '../i18n.ts';
-import { ST, activeDataset, activeShift, heldResult, heldOn, devOf } from '../state.ts';
+import { ST, activeDataset, activeShift, heldResult, refHeldOn, devOf, pathOf } from '../state.ts';
 import { anchorLabel, datumLabel } from '../pivotlabel.ts';
 import { $, fx, cls, esc } from './fmt.ts';
 import { renderConditions } from './conditions.ts';
@@ -37,7 +37,9 @@ export const buildTag = (): string => BUILD.sha + (BUILD.sucio ? '+sucio' : '');
  *  Lleva el peor esfuerzo en el mismo chip: el número que decide si la pieza
  *  vuelve al soltarla o se queda deformada. */
 function held(): string {
-  if (!heldOn()) return '';
+  /* solo cuando de verdad se MIRA la sujeta: con «Libre» la barra del 3D y de la
+     tabla no lo está, y el interruptor sigue a la vista en la tira de condiciones */
+  if (!refHeldOn()) return '';
   const R = heldResult();
   const malo = R.worst >= 1;
   /* Dos interruptores y un solo chip, así que el rótulo dice CUÁL está puesto.
@@ -61,7 +63,7 @@ function held(): string {
 /* ============================================================ barra de estado */
 export function renderStatus(): void {
   const M = ST.model!, D = activeDataset();
-  const path = E.buildPath(M);
+  const path = pathOf(M);
   const anchorLab = anchorLabel();
   const shift = activeShift();
   $('#st')!.innerHTML = `

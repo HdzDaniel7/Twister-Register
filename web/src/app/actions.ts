@@ -15,10 +15,12 @@ import {
   marksPis, repivot,
   addPin, setPins, seedPinsFor,
   syncTweak, zeroTweak, compensatedCommand, loopMeasured, loopPieces,
-  measuredSpringback, addAngleDataset, setBoard, angleSummary, applyAngleRec, applyAngleRecRows, angMode, splitReports, applyAngleRecEach, reportsOf, addNominalVariant, addRealVariant, designOf, nominalModel,
+  measuredSpringback, sbFromPieces, addAngleDataset, setBoard, angleSummary, applyAngleRec, applyAngleRecRows, angMode, splitReports, applyAngleRecEach, reportsOf, addNominalVariant, addRealVariant, designOf, nominalModel,
   addReport, refModel, bowChanged,
 } from '../state.ts';
-import { angUI, angVals, angleDs, angRepIdx, angSummary, countTyped, draftBoard } from '../panels/angles.ts';
+import { bendsMoved, mapDel, mapIns } from '../studystate.ts';
+import { angUI, angVals, angleDs, angRepIdx, angSummary, countTyped, draftBoard, bowView } from '../panels/angles.ts';
+import { condNow, condSwap } from '../condstate.ts';
 import { ptUI, applyPointsTarget, addPointsDataset, clearPt, ptAllMeasured } from '../ptstate.ts';
 import { rebuildScene, fitView } from '../scene.ts';
 import { drawRibbon } from '../ribbon.ts';
@@ -521,10 +523,12 @@ export function action(a: string): void {
     case 'verify': return simPart(true);
 
     case 'addb':
+      bendsMoved(v, mapIns(v.base.bends.length, v.base.bends.length), v.base.bends.length + 1);
       v.base.bends.push(E.newBend({ feed: 100, rot: 0, angle: 30, radius: 30 }));
       E.syncDeltas(v); syncModel(); syncCommand(); return refresh();
     case 'delb':
       if (ST.sel >= 0 && ST.sel < v.base.bends.length && v.base.bends.length > 1) {
+        bendsMoved(v, mapDel(v.base.bends.length, ST.sel), v.base.bends.length - 1);
         v.base.bends.splice(ST.sel, 1);
         E.syncDeltas(v); ST.sel = -1;
         syncModel(); resetCommand(); refresh();
@@ -555,14 +559,18 @@ export function action(a: string): void {
     case 'insp': {
       if (!bakeGuard()) return;
       const n = E.fk(v.base).pis.length;
-      v.base = E.insertPi(v.base, clamp(ST.sel + 1, 0, n - 2));
+      const at = clamp(ST.sel + 1, 0, n - 2), nb = v.base.bends.length;
+      v.base = E.insertPi(v.base, at);
+      bendsMoved(v, mapIns(nb, at), v.base.bends.length);
       E.syncDeltas(v); ST.sel = -1;
       syncModel(); resetCommand(); return refresh();
     }
     case 'delp': {
       if (ST.sel < 0) return;
       if (!bakeGuard()) return;
+      const nb = v.base.bends.length;
       v.base = E.deletePi(v.base, ST.sel + 1);
+      if (v.base.bends.length < nb) bendsMoved(v, mapDel(nb, ST.sel), v.base.bends.length);
       E.syncDeltas(v); ST.sel = -1;
       syncModel(); resetCommand(); return refresh();
     }
@@ -602,6 +610,31 @@ export function action(a: string): void {
       if (sb.W.stat.n) ST.proc.sbW = +sb.W.stat.med.toFixed(3);
       if (sb.T.stat.n) ST.proc.sbT = +sb.T.stat.med.toFixed(3);
       /* los deslizadores viven en el cajón Archivo › Datos inventados */
+      renderSide(); renderLeft(); renderRight(); return;
+    }
+    /* «Comparar»: dos botones de borrador de interfaz; no tocan ST */
+    case 'cxnow': condNow(); renderRight(); return;
+    case 'cxswap': condSwap(); renderRight(); return;
+    /* LA RECUPERACIÓN ESTIMADA. Ninguna de las tres toca el tablero: una escribe
+       el factor de ajuste, otra los deslizadores de la predicción —por el mismo
+       camino que `usesb`— y la tercera lleva a donde se teclean E y σy. */
+    case 'sbgopins': return goTab('pins');
+    case 'sbfit': {
+      const p = sbFromPieces();
+      if (p.fac === null) return;
+      ST.mat.sbFac = +p.fac.toFixed(3);
+      Object.assign(ST.mat, E.normMat(ST.mat));
+      renderRight(); return;
+    }
+    case 'usesbest': {
+      const rows = E.springEstimate(M, ST.mat, ST.mat.sbFac ?? 1);
+      const med = (o: 'W' | 'T'): number | null => {
+        const v = rows.filter(r => r.ori === o).map(r => r.sb);
+        return v.length ? +E.statOf(v).med.toFixed(3) : null;
+      };
+      const w = med('W'), t = med('T');
+      if (w !== null) ST.proc.sbW = w;
+      if (t !== null) ST.proc.sbT = t;
       renderSide(); renderLeft(); renderRight(); return;
     }
     /* MEDIR POR ÁNGULOS. «Crear» convierte lo tecleado en una pieza medida
@@ -658,6 +691,19 @@ export function action(a: string): void {
       const id = applyAngleRecRows(S.rows, src, (ds && ds.board && ds.board.name) || src.name);
       const nv = variantById(id);
       angUI.note = T('angRecDone').replace('{v}', nv ? nv.name : id);
+      predict();
+      renderAll(); rebuildScene(); drawRibbon();
+      return;
+    }
+    /* «Compensar solo el resto»: lo mismo que «angboard» pero con la lectura sin
+       el pandeo del lote (`bowView().fixed`, la columna «Resto»). El panel y esto
+       leen la misma función, así que el tablero que sale es el que se ve. */
+    case 'angbowrec': {
+      const bv = bowView(M, angSummary(M));
+      if (bv.kind !== 'ok' || !bv.fixed || !bv.fixed.n) { alert(T('noMeas')); return; }
+      const id = applyAngleRecRows(bv.fixed.rows, bv.src, bv.bname, T('angBowSuffix'));
+      const nv = variantById(id);
+      angUI.note = T('angBowRestDone').replace('{v}', nv ? nv.name : id);
       predict();
       renderAll(); rebuildScene(); drawRibbon();
       return;

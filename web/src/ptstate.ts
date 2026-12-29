@@ -41,13 +41,16 @@ export type PtUI = {
   show: boolean;
   /** firma de la barra para la que valen `edits` y `meas` */
   sig: string;
+  /** ¿se aplican a la corrección MEDIDA la banda muerta y el tope de Compensar?
+   *  Borrador de interfaz: nace encendido y no viaja en el JSON */
+  limits: boolean;
   /** ¿está elegido el método «Por puntos» en Medición? Lo pone el selector de
    *  método; la escena lo mira para dibujar o no los objetivos */
   on: boolean;
 };
 
 export const ptUI: PtUI = {
-  vid: '', edits: [], meas: [], gain: 1, align: 'pivot', dof: 'all', note: '', name: '', show: true, sig: '', on: false,
+  vid: '', edits: [], meas: [], gain: 1, align: 'pivot', dof: 'all', note: '', name: '', show: true, limits: true, sig: '', on: false,
 };
 
 /** ¿Se dibuja el método en la escena? */
@@ -130,9 +133,16 @@ export function ptResult(): PtResult {
   ptSync();
   const B = ptBoard();
   const ref = baseModelOf(ptVariant());
-  const key = JSON.stringify([B.bends, B.tail, ref.bends, ref.tail, ST.anchor, pivotK(), ST.datums, ST.ptsFrame, placeMatrix().elements, ptUI.edits, ptUI.meas, ptUI.gain, ptUI.align, ptUI.dof]);
+  /* Los límites de Compensar (con los de fábrica de respaldo, como en la
+     pestaña Límites) solo si el interruptor está encendido. Entran en la clave. */
+  const c = ST.comp, D = E.COMP_DEFAULT;
+  const limits = ptUI.limits ? {
+    dead: c.dead ?? D.dead!, deadFeed: c.deadFeed ?? D.deadFeed!,
+    maxStep: c.maxStep ?? D.maxStep!, maxStepFeed: c.maxStepFeed ?? D.maxStepFeed!,
+  } : undefined;
+  const key = JSON.stringify([B.bends, B.tail, ref.bends, ref.tail, ST.anchor, pivotK(), ST.datums, ST.ptsFrame, placeMatrix().elements, ptUI.edits, ptUI.meas, ptUI.gain, ptUI.align, ptUI.dof, limits ?? null]);
   if (memo && key === memoKey) return memo;
-  memo = E.pointsSolve(B, { edits: ptUI.edits, meas: ptMeasFrame(), gain: ptUI.gain, align: ptUI.align, dof: ptUI.dof, ref },
+  memo = E.pointsSolve(B, { edits: ptUI.edits, meas: ptMeasFrame(), gain: ptUI.gain, align: ptUI.align, dof: ptUI.dof, ref, limits },
                        ST.anchor, pivotK());
   memoKey = key;
   return memo;

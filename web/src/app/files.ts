@@ -10,7 +10,7 @@
    el paso de deshacer se apila aqui dentro y no en el evento.              */
 import * as E from '../engine.ts';
 import { T, LANG, setLang } from '../i18n.ts';
-import { ST, addDataset, commandModel } from '../state.ts';
+import { ST, addDataset, commandModel, recomputeAll } from '../state.ts';
 import { rebuildScene, fitView } from '../scene.ts';
 import { drawRibbon } from '../ribbon.ts';
 import { renderPanels, buildTag } from '../panels.ts';
@@ -20,6 +20,8 @@ import { useTheme } from './theme.ts';
 import { commit, markSaved, currentDoc, applyDoc } from './history.ts';
 import { angUI } from '../panels/angles.ts';
 import { ptUI } from '../ptstate.ts';
+import { proxUI } from '../proxstate.ts';
+import type { ViewPrefs } from '../engine/extras.ts';
 
 /** Lo tecleado sin dar de alta (ángulos, puntos) es de la pieza que había:
  *  al abrir otro archivo se tira, aunque tenga el mismo número de dobleces. */
@@ -28,9 +30,32 @@ function resetDrafts(): void {
   ptUI.vid = ''; ptUI.sig = ''; ptUI.edits = []; ptUI.meas = []; ptUI.note = ''; ptUI.name = '';
 }
 
+/** Cómo está puesta la vista, para el archivo. No entra en el deshacer. */
+export function viewPrefs(): ViewPrefs {
+  return {
+    cmode: ST.view.cmode, cmp: ST.view.cmp, exag: ST.view.exag, datum: ST.datum,
+    layers: Object.fromEntries(Object.entries(ST.layers).map(([k, l]) => [k, l.on])),
+    prox: { on: proxUI.on, a: proxUI.a, b: proxUI.b, axis: proxUI.axis },
+  };
+}
+export function applyView(v: Partial<ViewPrefs>): void {
+  if (v.cmode) ST.view.cmode = v.cmode;
+  if (v.cmp) ST.view.cmp = v.cmp;
+  if (v.exag !== undefined) ST.view.exag = v.exag;
+  if (v.datum === 'pivot' || v.datum === 'best' || v.datum === 'start') ST.datum = v.datum;
+  for (const [k, on] of Object.entries(v.layers || {})) if (Object.hasOwn(ST.layers, k)) ST.layers[k].on = on;
+  if (v.prox) {
+    /* un id que ya no exista cae solo al modelo activo: ver proxstate.ts */
+    Object.assign(proxUI, v.prox, { axis: E.PROX_AXES.find(a => a === v.prox!.axis) || 'mag' });
+  }
+  /* el datum cambia contra qué se mide cada pieza */
+  recomputeAll();
+}
+
 export function saveJson(): void {
   /* El mismo documento que guarda el deshacer, más la pantalla: ver currentDoc(). */
-  const doc = currentDoc({ theme: ST.theme, lang: LANG.cur, mode: ST.mode, ptStyle: ST.ptStyle });
+  const doc = currentDoc({ theme: ST.theme, lang: LANG.cur, mode: ST.mode, ptStyle: ST.ptStyle,
+                           view: viewPrefs() });
   download(safeName(ST.model!.name) + '.json', JSON.stringify(doc, null, 1));
   /* A partir de aquí el trabajo está en disco: el aviso al cerrar deja de
      saltar hasta que se vuelva a tocar algo. */
@@ -40,7 +65,13 @@ export function openJson(): void {
   pickFile('.json', txt => {
     try {
       const d = E.fromDoc(JSON.parse(txt));
+      const own = ST.ext.mats;
       applyDoc(d);
+      /* los materiales propios son una biblioteca: abrir otra pieza suma los
+         suyos y no borra los que ya había */
+      const sig = (m: E.MatDef): string => JSON.stringify({ ...m, id: '' });
+      const have = new Set(d.extras.mats.map(sig));   // por contenido: el id «u1» lo usan todos los archivos
+      ST.ext.mats = E.normMaterials([...d.extras.mats, ...own.filter(m => !have.has(sig(m)))]);
       resetDrafts();
       /* Un archivo guardado con la barra sujeta tiene que ABRIRSE enseñándolo:
          las capas no viajan en el JSON, así que sin esto el amarre queda
@@ -52,9 +83,11 @@ export function openJson(): void {
         if (d.ui.lang) setLang(d.ui.lang);
         if (d.ui.theme) useTheme(d.ui.theme);
         if (d.ui.ptStyle) ST.ptStyle = d.ui.ptStyle;
-        if (d.ui.mode === 'model' || d.ui.mode === 'meas' || d.ui.mode === 'comp') {
+        if (d.ui.mode === 'model' || d.ui.mode === 'meas' || d.ui.mode === 'comp'
+            || d.ui.mode === 'study') {
           ST.mode = d.ui.mode;
         }
+        if (d.ui.view) applyView(d.ui.view);
       }
       renderAll(); fitView();
       /* mismo caso que el CSV: el diálogo es asíncrono. Abrir un archivo es un

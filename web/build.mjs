@@ -44,7 +44,12 @@ const result = await build({
 });
 
 let js = result.outputFiles[0].text;
-const css = fs.readFileSync(path.join(SRC, 'app.css'), 'utf8');
+/* app.css primero (tokens y base); luego un archivo por función, en orden
+   alfabético para que el build salga igual en todas partes */
+const CSSDIR = path.join(SRC, 'css');
+const css = [path.join(SRC, 'app.css'),
+  ...fs.readdirSync(CSSDIR).filter(f => f.endsWith('.css')).sort().map(f => path.join(CSSDIR, f))]
+  .map(f => fs.readFileSync(f, 'utf8')).join('\n');
 
 /* `</script` dentro del bundle cerraría el bloque antes de tiempo. Solo puede
    aparecer dentro de una cadena (el HTML del reporte), y ahí `<\/script` es
@@ -91,6 +96,12 @@ if (!/Three\.js Authors/i.test(html)) {
   process.exit(1);
 }
 
+/* BARCOMP_OUT: escribir solo ahí, para probar sin tocar la página publicada */
+if (process.env.BARCOMP_OUT) {
+  fs.writeFileSync(process.env.BARCOMP_OUT, html, 'utf8');
+  console.log(`${(html.length / 1024).toFixed(0)} KB  ->  ${process.env.BARCOMP_OUT}`);
+  process.exit(0);
+}
 fs.writeFileSync(PAGE, html, 'utf8');
 fs.writeFileSync(LOCAL, html, 'utf8');
 console.log(`${(html.length / 1024).toFixed(0)} KB  ->  ${PAGE}`);

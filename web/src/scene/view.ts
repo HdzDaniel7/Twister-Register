@@ -4,24 +4,21 @@
    ========================================================================= */
 import { Box3, Vector3 } from 'three';
 import * as E from '../engine.ts';
-import { ST, pivotK, refModelFree, refHeldOn, heldOfVariant, placeMatrix, frameMatrix, physModel } from '../state.ts';
+import { ST, shownPisOf, placeMatrix, frameMatrix } from '../state.ts';
 import { renderer, scene, camera, controls, V3, markDirty, groups, fullSharp } from './stage.ts';
 import type { ViewName } from './types.ts';
 
 /* ------------------------------------------------------------- encuadre -- */
 function modelBox() {
   const box = new Box3();
-  /* Contra la referencia LIBRE y con la forma que se MUESTRA, como la escena: si
-     el encuadre anclara distinto, «encuadrar» centraba una barra que no está en
-     pantalla. */
-  const ref = refModelFree();
+  /* La forma que se MUESTRA y donde se muestra (con su asentamiento), como la
+     escena: si el encuadre anclara distinto, «encuadrar» centraba una barra que
+     no está en pantalla. */
   const W = placeMatrix();
   let any = false;
   for (const v of ST.variants) {
     if (!v.visible) continue;
-    const vm = physModel(v);
-    const forma = refHeldOn() ? heldOfVariant(v).model : vm;
-    E.applyMat(E.anchorTransform(vm, ref, ST.anchor, pivotK(), ST.datums), E.fk(forma).pis)
+    shownPisOf(v)
       .forEach(p => { box.expandByPoint(p.applyMatrix4(W)); any = true; });
   }
   if (!any) E.fk(ST.model!).pis.forEach(p => box.expandByPoint(p.clone().applyMatrix4(W)));

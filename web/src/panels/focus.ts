@@ -13,6 +13,7 @@ import * as E from '../engine.ts';
 import { ST, V } from '../state.ts';
 import { $, fx, nx } from './fmt.ts';
 import { feasNote } from './model.ts';
+import { inBatch, batchReject } from '../app/busy.ts';
 
 /* Los atributos de las celdas cuyo foco hay que devolver después de repintar.
    Una tabla que no esté aquí pierde el cursor en cada confirmación: se va a
@@ -38,7 +39,15 @@ import { feasNote } from './model.ts';
      · `px`, `pnx`, `rh` y `hv` — son botones, y cellKey() solo mira <input> y
        <select>: aquí no harían nada. */
 const CELL_ATTRS = ['b', 'bd', 'st', 'p', 'mk', 'tw', 'm', 's', 't', 'c', 'pr', 'pl', 'plp',
-                    'pd', 'pn', 'pns', 'rs', 'mt', 'ld', 'ai', 'apn', 'apv', 'ps', 'bw', 'bi', 'bm', 'bq'];
+                    'pd', 'pn', 'pns', 'rs', 'mt', 'ld', 'ai', 'apn', 'apv', 'ps', 'bw', 'bi', 'bm', 'bq',
+                    'pe', 'pt', 'pm', 'pg', 'pbd', 'psh', 'pli', 'pnm', 'lm', 'sbf', 'mc', 'mf', 'dd', 'abd', 'ann',
+                    'aru', 'arn', 'pv', 'pnv', 'pnh', 'mv', 'mkc', 'vv', 'vn', 'vc', 'dv', 'dc', 'ly', 'lc', 'an',
+                    'plf', 'mkf', 'ptf', 'prxon', 'prxa', 'prxb', 'prxx', 'sef', 'faf',
+                    'mtm', 'mtd', 'mtst', 'mtq', 'mtdt', 'enk', 'enf', 'enn', 'enm', 'enp',
+                    'odname', 'pon', 'pov', 'posel', 'lvq', 'lvsrc', 'lvgoal', 'lvmax', 'lvb', 'lvtol',
+                    'shf', 'shn', 'shi'];
+/* lo que distingue dos campos que comparten el atributo de arriba */
+const SUB_ATTRS = ['k', 'df'];
 
 /** Selector estable de una celda editable, o null si el nodo no lo es. */
 export function cellKey(el: Element | null): string | null {
@@ -47,7 +56,8 @@ export function cellKey(el: Element | null): string | null {
   const d = (el as HTMLElement).dataset;
   for (const a of CELL_ATTRS) {
     if (d[a] !== undefined) {
-      return `[data-${a}="${d[a]}"]` + (d.k ? `[data-k="${d.k}"]` : '');
+      return `[data-${a}="${d[a]}"]`
+        + SUB_ATTRS.map(s => (d[s] !== undefined ? `[data-${s}="${d[s]}"]` : '')).join('');
     }
   }
   return null;
@@ -122,11 +132,15 @@ export function dropPendingEdit(): void {
  *  No roba el foco: el `change` salta al salir del campo, o sea que el usuario
  *  ya está en otro sitio y devolverle el cursor a la fuerza es peor. */
 export function markRejected(key: string, text: string, why: string): void {
-  const el = $<HTMLInputElement>('#panes ' + key);
+  /* dentro de un lote el panel aún no se repintó: se marca al cerrarlo */
+  if (inBatch()) { batchReject({ key, text, why }); return; }
+  const el = $<HTMLInputElement>('#panes ' + key) || $<HTMLInputElement>(key);
   if (!el) return;
   el.value = text;
   el.classList.add('badcell');
   el.title = why;
+  /* lo marcado no es una edición pendiente: salir de la celda no la confirma */
+  el.dataset.sent = el.value;
 }
 
 /** Reescribe SOLO las celdas derivadas de la tabla de modelo, sin tocar el
@@ -136,7 +150,10 @@ export function updateModelDerived(): boolean {
   const M = ST.model;
   if (!M || ST.tab !== 'model') return false;
   const body = $<HTMLTableSectionElement>('#panes table.lra tbody');
-  if (!body || body.rows.length !== M.bends.length) return false;
+  /* por `data-r` y no por posición: en orden libre las filas van barajadas. Con
+     grupos, un cambio de rodado puede cambiar de grupo: se repinta entero. */
+  if (!body || body.querySelectorAll('tr[data-r]').length !== M.bends.length) return false;
+  if (ST.ext.study.order.free && ST.ext.study.order.group !== 'none') return false;
 
   const v = V();
   E.syncDeltas(v);
@@ -150,7 +167,7 @@ export function updateModelDerived(): boolean {
   };
 
   M.bends.forEach((b, i) => {
-    const row = body.rows[i];
+    const row = body.querySelector(`tr[data-r="${i}"]`);
     if (!row) return;
 
     const o = row.querySelector('.ori');

@@ -13,6 +13,7 @@
    sobre lo que la cinemática produjo—. La dependencia va en un solo sentido.  */
 import { bendTheta, orientations, straightOf, tailStraight, BEND_MAX_DEG } from './kinematics.ts';
 import { LIMS_DEFAULT } from './lims.ts';
+import { isHollow } from './section.ts';
 import type { Model, Lims, Orientation, Section } from '../types.ts';
 
 /* La recta mínima entre tangencias es `lims.straightMin`: se teclea en la
@@ -34,6 +35,10 @@ export type Feasibility = {
   /** tubo: dobleces con menos radio del que el taller admite. Redondo o
    *  rectangular; ver `tubeRmin()` */
   tightTube: number[];
+  /** barra MACIZA: dobleces cuyo radio interior no llega a `solidRfac` veces la
+   *  medida en el plano de doblado. AVISO de material, NO entra en `ok`: con un
+   *  temple más blando la pieza se dobla. Vacío en un tubo. Ver `solidRmin()` */
+  tightSolid: number[];
   /** ¿hay algo que impida fabricar la pieza tal como está? */
   ok: boolean;
 };
@@ -60,6 +65,26 @@ export const overBent = (model: Model): number[] =>
  *  se multiplica esa cifra. Para un redondo devuelve exactamente lo de antes. */
 export const tubeRmin = (sec: Section, ori: Orientation, fac: number): number =>
   fac * (sec.kind === 'round' ? sec.width : ori === 'W' ? sec.width : sec.thickness);
+
+/** Lo que mide la sección EN EL PLANO de doblado de una estación, mm: el
+ *  diámetro en la redonda, el ancho en un doblez de canto ('W') y el espesor en
+ *  uno de plano ('T'). La misma elección de `tubeRmin()`. */
+export const solidDepth = (sec: Section, ori: Orientation): number =>
+  sec.kind === 'round' ? sec.width : ori === 'W' ? sec.width : sec.thickness;
+
+/** Radio INTERIOR mínimo de una barra maciza en ese doblez, mm: `fac` veces la
+ *  medida en el plano. Se compara con `radius − h/2` porque las tablas de
+ *  doblado de chapa hablan de radio interior; el tubo, en cambio, compara el
+ *  radio de línea media contra el diámetro (convenio de tubo) y no se toca. */
+export const solidRmin = (sec: Section, ori: Orientation, fac: number): number =>
+  fac * solidDepth(sec, ori);
+
+/** Alargamiento de la cara EXTERIOR al doblar con `radius` (línea media), como
+ *  fracción: h/(2·radius). Es la deformación de la fibra más lejana con la
+ *  neutra en el centro; con K de DIN el real es algo mayor, pero esto es el
+ *  orden de magnitud que se quiere ver. 0 si el radio no es positivo. */
+export const fibreStrain = (sec: Section, ori: Orientation, radius: number): number =>
+  radius > 0 ? solidDepth(sec, ori) / (2 * radius) : 0;
 
 /** Qué le impide a esta pieza salir de la máquina. Todo en índices base 0; a
  *  quien lo pinta le toca sumar uno, que es como se numeran los dobleces en la
@@ -91,8 +116,16 @@ export function feasibility(model: Model, lims: Lims = LIMS_DEFAULT): Feasibilit
     ? model.bends.reduce<number[]>((out, b, i) =>
         (b.radius < tubeRmin(sec, ori[i], lims.tubeRfac) - 1e-9 ? (out.push(i), out) : out), [])
     : [];
+  /* El radio de la barra MACIZA: solo aviso. Un doblez de desvío ~0 no se juzga
+     (no hay radio que forzar) y el tubo tiene su propia regla arriba. */
+  const tightSolid = lims.solidRfac > 0 && !isHollow(sec)
+    ? model.bends.reduce<number[]>((out, b, i) =>
+        (bendTheta(b) >= 1 &&
+         b.radius - solidDepth(sec, ori[i]) / 2 < solidRmin(sec, ori[i], lims.solidRfac) - 1e-9
+          ? (out.push(i), out) : out), [])
+    : [];
   return {
-    short, negative, overBent: over, tailShort, tightTube,
+    short, negative, overBent: over, tailShort, tightTube, tightSolid,
     ok: !short.length && !over.length && !tailShort && !tightTube.length,
   };
 }

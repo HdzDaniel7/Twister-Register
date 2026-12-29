@@ -5,6 +5,7 @@
 import type { Bend, Model, Variant, AnchorMode, DatumMode } from './model.ts';
 import type { Comp, Lims, Load, Mat, Proc, Restraint } from './process.ts';
 import type { MachineFmt } from '../engine/machine.ts';
+import type { Extras } from '../engine/extras.ts';
 import type { Dataset, Place, Frame, Mark, Pedestal, Pin, Tweak, Mode, Plan, PtStyle, BowState } from './doc.ts';
 import type { Settled } from '../engine/load.ts';
 import type { Datum } from '../engine/datums.ts';
@@ -140,4 +141,7 @@ export type State = {
   /** el pandeo del material por lote. Entra en el JSON y en el deshacer.
    *  Ver `BowState` y engine/bow.ts */
   bow: BowState;
+  /** estudio, hojas, materiales propios, extremos, marcas y stock. Un objeto
+   *  solo: entra entero en el JSON y en el deshacer. Ver engine/extras.ts */
+  ext: Extras;
 };

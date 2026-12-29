@@ -4,6 +4,7 @@
    uno es un error de COMPILACION y no solo de prueba, que era la promesa desde
    el principio.
    ========================================================================= */
+import type { FeatKey } from './feat/index.ts';
 export type Lang = 'es' | 'en' | 'de';
 
 /** Las 913 claves que deben existir en LOS TRES diccionarios.
@@ -12,7 +13,10 @@ export type Lang = 'es' | 'en' | 'de';
  *  a mano y a veces se olvida. Lo que de verdad sujeta la paridad no es este
  *  comentario sino el tipo —y la prueba de `test_motor.js`, que las cuenta y
  *  escribe el total—, así que aquí va el número que esa prueba imprime. */
-export type I18nKey =
+/** Las claves de los diccionarios grandes; las de cada función nueva viven en
+ *  i18n/feat/, con sus tres idiomas juntos. */
+export type I18nKey = BaseKey | FeatKey;
+export type BaseKey =
   | 'angSenseTip' | 'angDevTip' | 'sub' | 'bNew' | 'bOpen' | 'bSave' | 'bRep' | 'bDemo' | 'layers' | 'datasets'
   | 'model' | 'meas' | 'thSys' | 'thLight' | 'thDark' | 'comp' | 'points' | 'lNom'
   | 'lVar' | 'lDiff' | 'lMeas' | 'lPred' | 'lDev' | 'lPts' | 'lLbl' | 'lGrid'
@@ -130,8 +134,13 @@ export type I18nKey =
   /* comparar contra, condiciones del reporte */
   | 'cmpVs' | 'cmpDesign' | 'cmpBow' | 'cmpTip' | 'cmpNowDesign' | 'cmpNowBow' | 'rcTitle' | 'rcBow' | 'rcBowNone' | 'rcLoad' | 'rcRestraint' | 'rcPinsN' | 'rcYes' | 'rcNo' | 'rcVs' | 'rcVsDesign' | 'rcVsBow' | 'rcPhotos' | 'rcPhotosFree' | 'rcPhotosHeld'
   /* fase 3: menús y entorno */
-  | 'calcBusy' | 'tabTable' | 'tabCoords' | 'tabMat' | 'tabPins' | 'tabsAria' | 'subtabsAria' | 'modesAria' | 'psTitle' | 'helpBtn' | 'cdAria' | 'cdBow' | 'cdBowTip' | 'cdLoad' | 'cdLoadTip' | 'cdYes' | 'cdNo' | 'cdPins' | 'cdPinsOnTip' | 'cdPinsOffTip' | 'cdPinsNoneTip' | 'cdLoose' | 'cdNone' | 'cdVs' | 'cdVsShort' | 'cdVsDesign' | 'cdVsBow' | 'cdVsTip' | 'cdVsNoTip' | 'fakeTitle' | 'fakeNote' | 'angB1' | 'angB2' | 'angB3' | 'ribLabel' | 'ribAnn' | 'ribAnnNo'
+  | 'calcBusy' | 'tabTable' | 'tabCoords' | 'tabMat' | 'tabPins' | 'tabsAria' | 'subtabsAria' | 'modesAria' | 'psTitle' | 'helpBtn' | 'gridPasted' | 'gridBad' | 'cdAria' | 'cdBow' | 'cdBowTip' | 'cdLoad' | 'cdLoadTip' | 'cdYes' | 'cdNo' | 'cdPins' | 'cdPinsOnTip' | 'cdPinsOffTip' | 'cdPinsNoneTip' | 'cdLoose' | 'cdNone' | 'cdVs' | 'cdVsShort' | 'cdVsDesign' | 'cdVsBow' | 'cdVsTip' | 'cdVsNoTip' | 'fakeTitle' | 'fakeNote' | 'angB1' | 'angB2' | 'angB3' | 'ribLabel' | 'ribAnn' | 'ribAnnNo'
   /* fase 3: menús y entorno */
   | 'cdBowOffTip'
   /* fase 3: menús y entorno */
-  | 'rcInvented';
+  | 'rcInvented'
+  | 'lim_solidRfac' | 'lim_solidRfacTip' | 'fabSolid' | 'secSolidHead' | 'secSolidNote' | 'secSolidIn' | 'secSolidReq' | 'secSolidStrain'
+  | 'sbEst' | 'sbEstNote' | 'sbEstEst' | 'sbEstDeg' | 'sbEstMeas' | 'sbEstMat' | 'sbEstProv' | 'sbEstGo' | 'sbEstGoTip' | 'sbEstFac' | 'sbEstFacTip' | 'sbEstFit' | 'sbEstFitFew' | 'sbEstFitNeg' | 'sbEstFitRange' | 'sbEstFitOk' | 'sbEstUse' | 'sbEstUseTip' | 'sbEstCap' | 'sbEstWide'
+  | 'angBowRest' | 'angBowRestNote' | 'angBowRestNo' | 'angBowSuffix' | 'angBowRestDone'
+  | 'ptLimOn' | 'ptLimOnTip' | 'ptLimHead' | 'ptLimDead' | 'ptLimMax' | 'ptLimWhere' | 'ptLimBig' | 'ptLimCellDead' | 'ptLimCellMax'
+  | 'cond2' | 'cxHelp' | 'cxNow' | 'cxSwap' | 'cxNoBow' | 'cxNoPins' | 'cxCondA' | 'cxCondB' | 'cxIntA' | 'cxIntB' | 'cxDelta' | 'cxDeltaTip' | 'cxMove' | 'cxMoveTip' | 'cxTip' | 'cxStatMove' | 'cxStatAng' | 'cxSame' | 'cxSum' | 'cxSumNoAng' | 'cxOpen' | 'cxClosed' | 'cxBad' | 'cxWarnOf';

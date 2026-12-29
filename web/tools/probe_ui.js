@@ -57,13 +57,15 @@ const motivoStp = bl => !bl ? 'null'
    (Diseño, Material y pandeo, Sujeción y carga, Máquina), y Compensar vive en la
    cabecera de escritorio y en el cajón ☰ del teléfono. Los pasos viejos siguen
    pidiendo el destino; aquí se recorre el camino nuevo hasta él. */
-const GRUPO_DE = { model: 'model', points: 'model', section: 'section', bow: 'section',
-                   fixture: 'fixture', pins: 'fixture', mach: 'mach', lims: 'mach' };
+const GRUPO_DE = { model: 'model', points: 'model', section: 'section', bow: 'section', mat: 'section', ends: 'section',
+                   fixture: 'fixture', pins: 'fixture', cond2: 'fixture', mach: 'mach', lims: 'mach',
+                   ssec: 'ssec', sface: 'ssec', slever: 'slever', stol: 'slever',
+                   spool: 'spool', slot: 'spool', sheet: 'sheet' };
 const click = sel => {
   if (!document.querySelector(sel)) {
     const m = /^#tabs(?: >| \.subtabs)? \[data-t="(\w+)"\]$/.exec(sel);
     if (m && GRUPO_DE[m[1]]) q(`#tabs > [data-t="${GRUPO_DE[m[1]]}"]`).click();
-    else if (sel === '[data-md="comp"]') { drawer('menu'); q('#lf [data-md="comp"]').click(); return; }
+    else if (m === null && /^\[data-md="(comp|study)"\]$/.test(sel)) { drawer('menu'); q('#lf ' + sel).click(); return; }
   }
   q(sel).click();
 };
@@ -1764,9 +1766,9 @@ step('la cota lleva su color en un punto y el texto legible', () => {
 });
 step('Modelar, Medir, Compensar y Reporte están arriba (escritorio), y la medición no es pestaña', () => {
   const modos = [...document.querySelectorAll('#hd [data-md]')].map(b => b.dataset.md);
-  if (modos.join(',') !== 'model,meas,comp') throw new Error('modos: ' + modos.join(','));
+  if (modos.join(',') !== 'model,meas,comp,study') throw new Error('modos: ' + modos.join(','));
   const orden = [...document.querySelectorAll('#hd .modes [data-md], #hd .hdrep')].map(b => b.dataset.md || b.dataset.a);
-  if (orden.join(',') !== 'model,meas,comp,report') throw new Error('orden de la cabecera: ' + orden.join(','));
+  if (orden.join(',') !== 'model,meas,comp,study,report') throw new Error('orden de la cabecera: ' + orden.join(','));
   if (document.querySelector('#tabs [data-t="meas"]')) throw new Error('sigue habiendo pestaña');
 });
 step('en Medir no hay bloque de abajo y el lateral manda', () => {
@@ -1781,7 +1783,8 @@ step('el lateral derecho trae las estadísticas y la desviación por doblez', ()
   click('[data-md="meas"]');
   const side = q('#side');
   if (side.querySelectorAll('.stat').length !== 4) throw new Error('faltan estadísticas');
-  const filas = side.querySelectorAll('table tbody tr').length;
+  /* la PRIMERA tabla es la de desviación: tras ella viene la de «Recuperación estimada» (fase 5) */
+  const filas = side.querySelector('table').querySelectorAll('tbody tr').length;
   if (filas !== S().model.bends.length) throw new Error('tabla de desviación con ' + filas);
   /* el simulador de proceso ya no está aquí: vive en Archivo › Datos inventados */
   if (side.querySelector('input[data-pr]') || side.querySelector('[data-a="sim"]')) throw new Error('el proceso simulado sigue en el lateral');
@@ -2415,13 +2418,14 @@ step('coste de reconstruir la escena con 13 piezas medidas', () => {
    Los umbrales que juzgan un dato. Lo que hay que vigilar aquí no es que la
    tabla se pinte: es que un número tecleado LLEGUE al motor y que uno absurdo
    se recorte en vez de apagar la guarda. */
-step('la pestaña Límites existe en Modelar y trae los nueve números', () => {
+step('la pestaña Límites existe en Modelar y trae los diez números', () => {
   click('[data-md="model"]');
   click('#tabs [data-t="lims"]');
   if (S().tab !== 'lims') throw new Error('no cambió de pestaña');
   const campos = document.querySelectorAll('#panes [data-lm], #panes [data-c]').length;
-  /* Nueve desde el 2026-09-19: el radio mínimo de tubo (SEC-03). */
-  if (campos !== 9) throw new Error(campos + ' campos');
+  /* Nueve desde el 2026-09-19 (el radio mínimo de tubo, SEC-03) y diez desde la
+     fase 5: el radio mínimo de barra maciza (`solidRfac`). */
+  if (campos !== 10) throw new Error(campos + ' campos');
 });
 step('Límites NO aparece en Compensar: le comería una fila a la tabla', () => {
   click('[data-md="comp"]');
@@ -5689,7 +5693,7 @@ step('menús: Modelar enseña 4 grupos por proceso, cada uno con su selector de 
   const T_ = k => BC().I18N[BC().LANG.cur][k];
   if (rot.join('|') !== [T_('tabDesign'), T_('tabMat'), T_('tabHold'), T_('mach')].join('|')) throw new Error('rótulos: ' + rot.join('|'));
   /* contenido de cada grupo, en el orden de la fase 3 */
-  const grupos = [['model', 'model,points'], ['section', 'section,bow'], ['fixture', 'fixture,pins'], ['mach', 'mach,lims']];
+  const grupos = [['model', 'model,points'], ['section', 'section,mat,ends,bow'], ['fixture', 'fixture,pins,cond2'], ['mach', 'mach,lims']];
   for (const [g, esperado] of grupos) {
     q(`#tabs > [data-t="${g}"]`).click();
     const subs = [...document.querySelectorAll('#tabs .subtabs button')].map(b => b.dataset.t);
@@ -5709,11 +5713,11 @@ step('menús: Modelar enseña 4 grupos por proceso, cada uno con su selector de 
   if (!q('#tabs > button.on') || q('#tabs > button.on').dataset.t !== 'lims') throw new Error('el grupo no queda marcado');
   q('#tabs [data-t="model"]').click();
 });
-step('Material y pandeo: dos sub-pestañas, y el estilo de puntos ya no es pestaña sino un plegable de Vista', () => {
+step('Material y pandeo: cuatro sub-pestañas, y el estilo de puntos ya no es pestaña sino un plegable de Vista', () => {
   q('[data-md="model"]').click();
   q('#tabs > [data-t="section"]').click();
   const sub = [...document.querySelectorAll('#tabs .subtabs button')].map(b => b.dataset.t);
-  if (sub.join(',') !== 'section,bow') throw new Error('selector: ' + sub.join(','));
+  if (sub.join(',') !== 'section,mat,ends,bow') throw new Error('selector: ' + sub.join(','));
   if (document.querySelector('#tabs [data-t="ptstyle"]')) throw new Error('ptstyle sigue siendo pestaña');
   drawer('view');
   const f = q('#lf details[data-fold="ptstyle"]');
@@ -6991,6 +6995,454 @@ step('«Calculando…»: una edición lenta avisa, no se pierde, y cualquier tec
     hotkey('Shift'); B.BUSY.limit = Infinity;
     if (S().load.on !== on0) q('[data-a="cdload"]').click();
     click(`[data-md="${modo}"]`);
+  }
+});
+
+/* ===========================================================================
+   FASE 5 (plan 2026-12-22): maciza, resorte estimado, resto sin pandeo,
+   límites por puntos y «Comparar»
+   =========================================================================== */
+const T5 = k => BC().I18N[BC().LANG.cur][k];
+const irCond2 = () => {
+  click('[data-md="model"]');
+  if (!document.querySelector('#tabs [data-t="cond2"]')) click('#tabs [data-t="pins"]');
+  q('#tabs [data-t="cond2"]').click();
+};
+const act5 = () => S().variants.find(v => v.id === S().active);
+const crudas5 = (raiz, que) => {
+  const claves = new Set(Object.keys(BC().I18N.de)), malas = [];
+  const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) { const t = n.textContent.trim(); if (claves.has(t) && /^[a-z][A-Za-z0-9]+$/.test(t)) malas.push(t); }
+  if (malas.length) throw new Error(que + ': claves crudas ' + malas.slice(0, 5).join(','));
+};
+
+step('5.1 barra maciza con radio justo: UNA línea de aviso en Tabla (sin role=alert) y detalle en Sección', () => {
+  const E = BC().E, v = act5(), b0 = JSON.stringify(v.base.bends), s0 = JSON.stringify(v.base.section);
+  try {
+    v.base.section = { kind: 'rect', width: 30, thickness: 10, wall: 0, chamfer: 0, endLen: 0 };
+    v.base.bends.forEach(b => { b.radius = 60; });
+    v.base.bends[1].radius = 6;
+    BC().refresh();
+    click('[data-md="model"]'); click('#tabs [data-t="model"]');
+    const w = [...document.querySelectorAll('#panes .hintline.v-warn')].filter(e => e.textContent.includes('maciza') || e.textContent.length);
+    if (!w.length) throw new Error('sin aviso');
+    if (w.some(e => e.getAttribute('role') === 'alert' && /maciza/i.test(e.textContent))) throw new Error('la línea no debe ser alert');
+    pestSeccion();
+    if (!document.querySelector('#panes table')) throw new Error('sin tabla de detalle en Sección');
+    if (!BC().E.feasibility(S().model, S().lims).tightSolid.length) throw new Error('el motor no marca');
+    /* con 0 se apaga */
+    const l0 = S().lims.solidRfac; S().lims.solidRfac = 0; BC().refresh();
+    if (BC().E.feasibility(S().model, S().lims).tightSolid.length) throw new Error('con 0 sigue marcando');
+    S().lims.solidRfac = l0;
+  } finally { v.base.bends = JSON.parse(b0); v.base.section = JSON.parse(s0); BC().refresh(); }
+});
+step('5.1 Límites: el campo «Radio mínimo de barra maciza» está y se edita', () => {
+  click('[data-md="model"]'); click('#tabs [data-t="lims"]');
+  const el = document.querySelector('#panes [data-lm="solidRfac"]');
+  if (!el) throw new Error('sin campo solidRfac');
+  const l0 = S().lims.solidRfac;
+  setval('#panes [data-lm="solidRfac"]', '3.5');
+  if (S().lims.solidRfac !== 3.5) throw new Error('no guardó ' + S().lims.solidRfac);
+  S().lims.solidRfac = l0; BC().refresh();
+});
+
+step('5.2 Medir: «Recuperación estimada» con tabla, factor, ajuste inhabilitado con motivo y usar en la predicción', () => {
+  click('[data-md="meas"]');
+  const ST = S();
+  const hay = () => document.querySelector('#side [data-a="usesbest"]');
+  if (!hay()) { const m = document.querySelector('[data-mm="cloud"]'); if (m) m.click(); }
+  const u = q('#side [data-a="usesbest"]');
+  const fit = q('#side [data-a="sbfit"]');
+  if (!fit.disabled && BC().sbFromPieces().fac === null) throw new Error('ajuste habilitado sin piezas');
+  if (fit.disabled && !/\S/.test((fit.closest('#side').querySelector('.sbreason') || fit.parentElement).textContent)) throw new Error('sin motivo visible');
+  const w0 = JSON.stringify([ST.proc.sbW, ST.proc.sbT]), j0 = JSON.stringify(ST.proc);
+  u.click();
+  const est = BC().E.springEstimate(ST.model, ST.mat, ST.mat.sbFac);
+  const medT = est.filter(r => r.ori === 'T').map(r => r.sb).sort((a, b) => a - b);
+  if (JSON.stringify(ST.proc) === j0 && w0 === JSON.stringify([ST.proc.sbW, ST.proc.sbT]) && medT.length) {
+    /* ya valía lo mismo: aceptable solo si coincide con la mediana */
+  }
+  if (!(ST.proc.sbW >= 0) || !(ST.proc.sbT >= 0)) throw new Error('no escribió sbW/sbT');
+  /* factor: el campo cambia ST.mat.sbFac y la tabla sigue ahí */
+  const f0 = ST.mat.sbFac;
+  setval('#side [data-sbf="1"]', '2');
+  if (ST.mat.sbFac !== 2) throw new Error('sbFac ' + ST.mat.sbFac + ' ' + q('#side [data-sbf="1"]').outerHTML);
+  setval('#side [data-sbf="1"]', '99');
+  if (ST.mat.sbFac !== 5) throw new Error('no topó a 5: ' + ST.mat.sbFac);
+  setval('#side [data-sbf="1"]', String(f0));
+  if (!q('#side [data-a="sbgopins"]')) throw new Error('sin botón a Pines');
+});
+step('5.2 si la estimación supera el 4 % el deslizador se ensancha (no recorta en silencio)', () => {
+  const ST = S(); const antes = ST.proc.sbW;
+  try {
+    ST.proc.sbW = 7.3; BC().renderAll();
+    drawer('file');
+    const rs = document.querySelector('#lf input[type="range"][data-pr="sbW"]');
+    if (!rs) throw new Error('sin deslizador sbW');
+    if (!(+rs.max >= 7.3)) throw new Error('max ' + rs.max);
+  } finally { ST.proc.sbW = antes; BC().renderAll(); if (ST.drawer === 'file') q('[data-dr="file"]').click(); }
+});
+
+step('5.3 «Compensar solo el resto»: crea la variante «(sin pandeo)», no hereda el lote y Ctrl+Z la quita', () => {
+  click('[data-md="meas"]'); click('[data-mm="angles"]');
+  const ST = S(), E = BC().E;
+  const ds = ST.datasets.find(d => d.method === 'angles');
+  if (!ds) throw new Error('sin pieza por ángulos');
+  ST.dsActive = ds.id; BC().angUI.rep = -1; BC().angUI.bow = false;
+  const bow0 = JSON.stringify(ST.bow), vid = ds.board.vid;
+  try {
+    /* sin lote no hay botón */
+    ST.bow = { on: true, profiles: [], link: {} };
+    click('[data-mm="angles"]');
+    if (document.querySelector('[data-a="angbowrec"]')) throw new Error('botón sin lote');
+    ST.bow = { on: true, profiles: [{ id: 'b5', name: 'Lote 5', spread: 30,
+      items: [E.newBowItem({ dir: 'T', at: 0, len: 0, dev: 20 })] }], link: { [vid]: 'b5' } };
+    click('[data-mm="angles"]'); click('[data-a="angbow"]');
+    const b = document.querySelector('[data-a="angbowrec"]');
+    if (!b) throw new Error('sin botón «resto»');
+    if (b.disabled) {
+      if (!/\S/.test(b.closest('.angbowbox').textContent)) throw new Error('inhabilitado sin motivo');
+      return;                                 /* sin lecturas medibles: el caso lo cubre test_motor */
+    }
+    const nv = ST.variants.length;
+    b.click();
+    if (ST.variants.length !== nv + 1) throw new Error('no creó la variante');
+    const w = ST.variants[ST.variants.length - 1];
+    if (!w.name.includes(T5('angBowSuffix').trim())) throw new Error('nombre sin sufijo: ' + w.name);
+    if (ST.bow.link[w.id] !== undefined) throw new Error('el clon heredó el lote');
+    hotkey('z', { ctrlKey: true });
+    if (ST.variants.length !== nv) throw new Error('Ctrl+Z no la quitó');
+  } finally {
+    ST.bow = JSON.parse(bow0); BC().angUI.bow = false;
+    click('[data-mm="angles"]');
+  }
+});
+
+step('5.4 por puntos: «Aplicar límites» viene encendido; la nota solo sale si un límite actúa', () => {
+  click('[data-md="meas"]'); click('[data-mm="points"]');
+  const ST = S(), E = BC().E;
+  if (BC().ptUI.limits !== true) throw new Error('límites no encendidos de fábrica');
+  const sw = q('#side [data-pli], #panes [data-pli], [data-pli]');
+  if (!sw.checked) throw new Error('interruptor apagado');
+  const c0 = JSON.stringify(ST.comp);
+  try {
+    ST.comp.maxStep = 1e5; ST.comp.maxStepFeed = 1e5; ST.comp.dead = 0; ST.comp.deadFeed = 0;
+    BC().renderAll();
+    const i = Math.max(1, Math.floor(BC().E.fk(BC().E.effectiveModel(act5())).pis.length / 2));
+    BC().ST.place.pivot = 0; ST.anchor = 'pivot';
+    const ph = parseFloat(q(`input[data-pm="${i}:1"]`).placeholder.replace(',', '.'));
+    setval(`input[data-pm="${i}:1"]`, String(ph + 5).replace('.', ','));
+    const hayNota = () => [...document.querySelectorAll('.hintline')].some(e => e.textContent.startsWith(T5('ptLimHead')));
+    if (hayNota()) throw new Error('la nota sale sin que actúe ningún límite');
+    ST.comp.maxStep = 0.05; ST.comp.maxStepFeed = 0.05; BC().renderAll();
+    if (!hayNota()) throw new Error('un tope que actúa no avisa');
+    check('[data-pli]', false);
+    if (BC().ptUI.limits !== false) throw new Error('el interruptor no apagó');
+    if (hayNota()) throw new Error('apagado sigue avisando');
+    check('[data-pli]', true);
+  } finally {
+    ST.comp = JSON.parse(c0); BC().ptUI.limits = true;
+    document.querySelectorAll('input[data-pm]').forEach(e => { if (e.value) setval(`input[data-pm="${e.dataset.pm}"]`, ''); });
+    BC().renderAll();
+  }
+});
+
+step('5.5 Comparar: la pestaña existe en «Sujeción y carga», no toca ST ni el deshacer y suelta sus cachés', () => {
+  const ST = S();
+  click('[data-md="model"]');
+  irCond2();
+  if (ST.tab !== 'cond2') throw new Error('tab = ' + ST.tab);
+  const pane = () => q('#panes');
+  q('#panes [data-cx]');
+  const foto = JSON.stringify(ST), u0 = ST.hist.undo, r0 = ST.hist.redo;
+  const tg = [...document.querySelectorAll('#panes [data-cx]')].filter(b => !b.disabled);
+  if (!tg.length) throw new Error('todos los interruptores inhabilitados');
+  const tabla0 = pane().querySelector('table') ? pane().querySelector('table').outerHTML : '';
+  tg.forEach(b => { b.click(); });
+  q('#panes [data-cx]');
+  if (JSON.stringify(ST) !== foto) throw new Error('ST cambió al comparar');
+  if (ST.hist.undo !== u0 || ST.hist.redo !== r0) throw new Error('comparar gastó deshacer');
+  const sw = document.querySelector('#panes [data-a="cxswap"]'); if (sw) sw.click();
+  const now = document.querySelector('#panes [data-a="cxnow"]'); if (now) now.click();
+  if (JSON.stringify(ST) !== foto) throw new Error('ST cambió con intercambiar/copiar');
+  if (BC().heldSlots().some(s => /^cmp/.test(s)) === false && tabla0 === '') { /* sin tabla: nada que soltar */ }
+  /* salir: los dos huecos propios se sueltan */
+  click('#tabs [data-t="pins"]');
+  if (BC().heldSlots().some(s => /^cmp/.test(s))) throw new Error('quedaron cachés de Comparar: ' + BC().heldSlots());
+});
+step('5.5 Comparar sin lote ni pines: los interruptores salen inhabilitados con su motivo', () => {
+  const ST = S(), bow0 = JSON.stringify(ST.bow), pins0 = JSON.stringify(ST.pins);
+  try {
+    ST.bow = BC().E.bowStateDefault(); ST.pins = [];
+    BC().renderAll();
+    click('[data-md="model"]'); irCond2();
+    const bow = q('#panes [data-cx="A.bow"]'), pins = q('#panes [data-cx="A.pins"]');
+    if (!bow.disabled || !pins.disabled) throw new Error('deberían estar inhabilitados');
+    if (!document.querySelector('#panes .cxwhy, #panes .hintline')) throw new Error('sin motivo');
+  } finally { ST.bow = JSON.parse(bow0); ST.pins = JSON.parse(pins0); click('#tabs [data-t="pins"]'); }
+});
+
+step('5.x los paneles nuevos en inglés y alemán no dejan claves crudas ni cambian de forma', () => {
+  const ST = S();
+  try {
+    for (const l of ['en', 'de']) {
+      click(`[data-l="${l}"]`);
+      click('[data-md="model"]'); irCond2();
+      crudas5(q('#panes'), l + ' comparar');
+      click('#tabs [data-t="pins"]');
+      click('[data-md="meas"]');
+      const m = document.querySelector('[data-mm="cloud"]'); if (m) m.click();
+      if (document.querySelector('#side [data-a="usesbest"]')) crudas5(q('#side'), l + ' recuperación');
+      click('[data-mm="points"]'); crudas5(document.body, l + ' puntos');
+    }
+  } finally { click('[data-l="es"]'); click('[data-md="model"]'); click('#tabs [data-t="model"]'); }
+});
+
+/* --- tablas como hoja de cálculo (app/events/grid.ts) ----------------------
+   El portapapeles se prueba con eventos `copy`/`paste` de verdad y su propio
+   DataTransfer: es el mismo camino que Ctrl+C y Ctrl+V. */
+const clip = (tipo, texto) => {
+  const dt = new DataTransfer();
+  if (texto !== undefined) dt.setData('text/plain', texto);
+  const ev = new ClipboardEvent(tipo, { clipboardData: dt, bubbles: true, cancelable: true });
+  document.activeElement.dispatchEvent(ev);
+  return { ev, texto: dt.getData('text/plain') };
+};
+const tecla = (k, o) => {
+  const ev = new KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true, cancelable: true }, o || {}));
+  document.activeElement.dispatchEvent(ev);
+  return ev;
+};
+const celdaDe = a => q(`#panes input[${a}]`);
+const enFoco = (a, what) => {
+  if (document.activeElement !== document.querySelector(a)) {
+    const x = document.activeElement;
+    throw new Error(`${what}: el foco está en ${x.tagName} ${JSON.stringify(Object.assign({}, x.dataset))}`);
+  }
+};
+/* la pila tiene tope (50): con ella llena, un paso más no cambia la cuenta */
+const unPaso = u0 => S().hist.undo === Math.min(50, u0 + 1);
+const irTabla = () => {
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  click('[data-md="model"]'); click('#tabs [data-t="model"]');
+};
+const base = () => S().variants.find(x => x.id === S().active).base.bends;
+const ang = (i, k = 'angle') => `#panes input[data-b="${i}"][data-k="${k}"]`;
+const dang = i => `#panes input[data-bd="${i}"][data-k="angle"]`;
+
+step('hoja: pegar una matriz con coma decimal en la Tabla es UN paso y un solo Ctrl+Z la deshace', () => {
+  irTabla();
+  const antes = JSON.stringify(base()), u0 = S().hist.undo;
+  const obs = new MutationObserver(() => {});
+  obs.observe(q('#panes'), { childList: true });
+  q(ang(1)).focus();
+  /* ángulo | Δ | radio, dos filas, como las deja Excel (CRLF al final) */
+  const r = clip('paste', '21,5\t0,5\t31\r\n22,25\t0\t32\r\n');
+  const repintados = obs.takeRecords().length; obs.disconnect();
+  if (!r.ev.defaultPrevented) throw new Error('el pegado no se atendió');
+  const v = S().variants.find(x => x.id === S().active);
+  near(base()[1].angle, 21.5, 1e-9, 'B2 ángulo'); near(base()[2].angle, 22.25, 1e-9, 'B3 ángulo');
+  near(v.deltas[1].angle, 0.5, 1e-9, 'B2 Δ'); near(base()[1].radius, 31, 1e-9, 'B2 radio');
+  near(base()[2].radius, 32, 1e-9, 'B3 radio');
+  if (repintados > 1) throw new Error('el panel se repintó ' + repintados + ' veces');
+  if (!unPaso(u0)) throw new Error(`pasos de deshacer: ${u0} -> ${S().hist.undo}`);
+  enFoco(ang(1), 'tras pegar');
+  if (document.querySelectorAll('#panes td.gsel').length !== 6) throw new Error('lo pegado no quedó elegido');
+  const c = document.activeElement;
+  if (c.type === 'text' && (c.selectionStart !== 0 || c.selectionEnd !== c.value.length)) throw new Error('no quedó seleccionada entera');
+  tecla('z', { ctrlKey: true });
+  if (JSON.stringify(base()) !== antes) throw new Error('un Ctrl+Z no la deshizo entera');
+  enFoco(ang(1), 'tras Ctrl+Z desde la celda');
+});
+step('hoja: Shift+flechas elige un rango y copiar sale como TSV (coma en es, punto en en)', () => {
+  irTabla();
+  q(ang(1)).focus();
+  tecla('Escape');
+  tecla('ArrowDown', { shiftKey: true }); tecla('ArrowRight', { shiftKey: true });
+  if (document.querySelectorAll('#panes td.gsel').length !== 4) throw new Error('rango de ' + document.querySelectorAll('#panes td.gsel').length);
+  const es = clip('copy');
+  const filas = es.texto.split('\r\n').map(f => f.split('\t'));
+  if (!es.ev.defaultPrevented || filas.length !== 2 || filas[0].length !== 2) throw new Error('copió «' + es.texto + '»');
+  if (filas[0][0] !== q(ang(1)).value.replace('.', ',')) throw new Error('sin coma: ' + es.texto);
+  /* con las celdas de solo lectura dentro */
+  tecla('End', { ctrlKey: true, shiftKey: true });
+  if (!/\t/.test(clip('copy').texto)) throw new Error('rango hasta el final sin columnas');
+  tecla('Escape');
+  if (document.querySelector('#panes td.gsel')) throw new Error('Escape no quitó el rango');
+  click('[data-l="en"]');
+  q(ang(1)).focus();
+  const en = clip('copy').texto;
+  click('[data-l="es"]');
+  if (en !== q(ang(1)).value) throw new Error('en inglés copió ' + en);
+});
+step('hoja: una cifra sobre un rango lo rellena, Ctrl+D rellena hacia abajo y Supr no vacía lo obligatorio', () => {
+  irTabla();
+  const u0 = S().hist.undo;
+  q(dang(1)).focus();
+  tecla('ArrowDown', { shiftKey: true }); tecla('ArrowDown', { shiftKey: true });
+  clip('paste', '0,25');
+  const d = () => [1, 2, 3].map(i => S().variants.find(x => x.id === S().active).deltas[i].angle);
+  if (d().join() !== '0.25,0.25,0.25') throw new Error('rellenar: ' + d());
+  if (!unPaso(u0)) throw new Error('rellenar no fue un paso');
+  tecla('Delete');
+  if (d().join() !== '0.25,0.25,0.25') throw new Error('Supr tocó una celda obligatoria: ' + d());
+  hotkey('z', { ctrlKey: true });
+  q(dang(1)).focus();
+  setval(dang(1), '0.75');
+  q(dang(1)).focus();
+  tecla('ArrowDown', { shiftKey: true }); tecla('ArrowDown', { shiftKey: true });
+  const e = tecla('d', { ctrlKey: true });
+  if (!e.defaultPrevented) throw new Error('Ctrl+D se escapó al navegador');
+  if (d().join() !== '0.75,0.75,0.75') throw new Error('Ctrl+D: ' + d());
+  hotkey('z', { ctrlKey: true }); hotkey('z', { ctrlKey: true });
+});
+step('hoja: una celda que no se entiende queda en rojo, las demás entran y sale el aviso', () => {
+  irTabla();
+  const r0 = base()[1].radius;
+  q(ang(1, 'radius')).focus();
+  clip('paste', '33\r\nabc\r\n34');
+  near(base()[1].radius, 33, 1e-9, 'primera'); near(base()[3].radius, 34, 1e-9, 'tercera');
+  if (!q(ang(2, 'radius')).classList.contains('badcell')) throw new Error('la mala no está marcada');
+  const av = q('#gridmsg');
+  if (av.hidden || !/2.*1/.test(av.textContent)) throw new Error('aviso: ' + av.textContent);
+  hotkey('z', { ctrlKey: true });
+  near(base()[1].radius, r0, 1e-9, 'deshecho');
+});
+step('hoja: dos estados — seleccionada mueve con ← →, F2 edita y deja las flechas al texto', () => {
+  irTabla();
+  q(ang(2)).focus();
+  const td = () => document.activeElement.closest('td');
+  if (!td().classList.contains('gact') || td().classList.contains('gedit')) throw new Error('no se marca seleccionada');
+  tecla('F2');
+  if (!td().classList.contains('gedit')) throw new Error('F2 no edita');
+  if (tecla('ArrowLeft').defaultPrevented) throw new Error('en edición ← no es del texto');
+  enFoco(ang(2), 'en edición');
+  if (!tecla('ArrowUp', { shiftKey: true }).defaultPrevented) throw new Error('⇧↑ en edición subiría la cifra');
+  enFoco(ang(2), '⇧↑ en edición');
+  tecla('Escape');
+  if (td().classList.contains('gedit')) throw new Error('Escape no salió de edición');
+  if (!tecla('ArrowRight').defaultPrevented) throw new Error('→ seleccionada no la movió la hoja');
+  enFoco(dang(2), '→');
+  tecla('ArrowLeft');
+  enFoco(ang(2), '←');
+  tecla('Home'); enFoco('#panes input[data-st="2"]', 'Inicio');
+  tecla('End'); enFoco(ang(2, 'twistLen'), 'Fin');
+  tecla('Home', { ctrlKey: true }); enFoco('#panes input[data-st="0"]', 'Ctrl+Inicio');
+  tecla('PageDown');
+  if (+document.activeElement.dataset.st < 1) throw new Error('Av Pág no bajó');
+  tecla('a', { ctrlKey: true });
+  if (document.querySelectorAll('#panes td.gsel').length < 13 * S().model.bends.length) throw new Error('Ctrl+A no tomó la tabla');
+});
+step('hoja: Tab recorre, Enter vuelve a la columna donde empezó la racha, ⇧Enter sube', () => {
+  irTabla();
+  q(ang(2)).focus();
+  tecla('Tab'); enFoco(dang(2), 'Tab');
+  tecla('Tab'); enFoco(ang(2, 'radius'), 'Tab 2');
+  tecla('Enter'); enFoco(ang(3), 'Enter tras Tab');
+  tecla('Enter', { shiftKey: true }); enFoco(ang(2), '⇧Enter');
+  /* al acabar la fila pasa a la siguiente (la ✕ u otros botones cuentan) */
+  q(ang(2, 'twistLen')).focus();
+  tecla('Tab');
+  if (!document.activeElement.closest('tr[data-r="3"]')) throw new Error('Tab al final de fila no pasó a la 4');
+});
+step('hoja: en el borde de la tabla Tab no se atrapa', () => {
+  irTabla();
+  const campos = [...document.querySelectorAll('#panes table.lra tbody input, #panes table.lra tfoot input, #panes table.lra tbody button, #panes table.lra tfoot button')];
+  const ultimo = campos[campos.length - 1];
+  ultimo.focus();
+  if (ultimo.tagName === 'INPUT' && tecla('Tab').defaultPrevented) throw new Error('el último campo retiene el Tab');
+  const primero = campos.find(x => x.tagName === 'INPUT' || x.tagName === 'BUTTON');
+  primero.focus();
+  if (primero.tagName === 'INPUT' && tecla('Tab', { shiftKey: true }).defaultPrevented) throw new Error('el primero retiene ⇧Tab');
+});
+step('hoja: una tabla nueva funciona sin código, y data-grid="off" la excluye', () => {
+  const d = document.createElement('div');
+  d.innerHTML = '<table><tbody><tr><td><input id="gx1" type="text" value="1"></td><td>x</td><td><input id="gx2" type="text" value="2"></td></tr>'
+    + '<tr><td><input id="gx3" type="text" value="3"></td><td></td><td><input id="gx4" type="checkbox"></td></tr></tbody></table>';
+  document.body.appendChild(d);
+  try {
+    q('#gx1').focus(); tecla('ArrowRight'); enFoco('#gx2', '→ salta la calculada');
+    tecla('ArrowDown'); enFoco('#gx4', '↓ a la casilla');
+    tecla('ArrowDown', { altKey: true });
+    if (!q('#gx4').checked) throw new Error('Alt+↓ no conmutó la casilla');
+    tecla('ArrowLeft'); enFoco('#gx3', '← desde la casilla');
+    d.querySelector('table').dataset.grid = 'off';
+    if (tecla('ArrowUp').defaultPrevented) throw new Error('data-grid="off" sigue en la hoja');
+  } finally { d.remove(); }
+});
+step('hoja: en una lista las flechas cambian de celda y no de valor', () => {
+  if (document.activeElement.blur) document.activeElement.blur();
+  click('[data-md="model"]'); click('#tabs [data-t="pins"]');
+  const sel = () => q('#panes table select[data-pns]');
+  if (!document.querySelector('#panes table select[data-pns]')) click('#panes [data-a="seedpin"]');
+  const v = sel().value;
+  sel().focus();
+  if (!tecla('ArrowDown').defaultPrevented) throw new Error('↓ cambiaría el valor de la lista');
+  if (sel().value !== v) throw new Error('el valor cambió');
+  if (document.activeElement.dataset.pns === undefined) throw new Error('no siguió en la columna de listas');
+});
+step('hoja: en .fgrid Enter pasa al siguiente campo del bloque y ⇧Enter vuelve', () => {
+  irTabla();
+  q('#panes input[data-t="angle"]').focus();
+  tecla('Enter'); enFoco('#panes input[data-t="rot"]', 'Enter');
+  tecla('Enter', { shiftKey: true }); enFoco('#panes input[data-t="angle"]', '⇧Enter');
+});
+step('hoja: pegar en Por ángulos (plano y medido, coma decimal) y un solo Ctrl+Z', () => {
+  if (document.activeElement.blur) document.activeElement.blur();
+  click('[data-md="meas"]'); click('[data-mm="angles"]');
+  /* sin pieza activa los dos campos se teclean (la media de una pieza, no) */
+  const act0 = S().dsActive; S().dsActive = null; BC().renderAll();
+  const foto = JSON.stringify(S().plan), u0 = S().hist.undo, ds0 = JSON.stringify(BC().angUI.draft);
+  if (BC().angUI.inMode === 'adj') click('[data-a="anginmode"]');
+  q('input[data-apv="0"]').focus();
+  clip('paste', '91,5\t90,25\r\n92,5\t250\r\n');
+  near(S().plan.nominal[0], 91.5, 1e-9, 'plano B1'); near(S().plan.nominal[1], 92.5, 1e-9, 'plano B2');
+  if (q('input[data-ai="0"]').value !== '90.25') throw new Error('medido B1: ' + q('input[data-ai="0"]').value);
+  /* fuera de [0,180]: sin una ventana por celda, se marca */
+  if (!q('input[data-ai="1"]').classList.contains('badcell')) throw new Error('250° no quedó marcado');
+  if (!unPaso(u0)) throw new Error(`pasos: ${u0} -> ${S().hist.undo}`);
+  enFoco('input[data-apv="0"]', 'tras pegar');
+  hotkey('z', { ctrlKey: true });
+  if (JSON.stringify(S().plan) !== foto) throw new Error('un Ctrl+Z no deshizo el pegado: ' + JSON.stringify(S().plan));
+  BC().angUI.draft = JSON.parse(ds0); S().dsActive = act0; BC().renderAll();
+});
+step('hoja: Por puntos conserva el foco al confirmar, y Supr vacía el rango en un repintado', () => {
+  if (document.activeElement.blur) document.activeElement.blur();
+  click('[data-md="meas"]'); click('[data-mm="points"]');
+  const p = (i, a) => `input[data-pm="${i}:${a}"]`;
+  /* el orden de los ejes en pantalla lo manda el taller */
+  const [x, y] = [...document.querySelectorAll('input[data-pm^="1:"]')].map(e => e.dataset.pm.split(':')[1]);
+  try {
+    typeIn(q(p(1, x)), '12,5'); tecla('Enter'); enFoco(p(2, x), 'Enter');
+    typeIn(q(p(2, x)), '13,5'); tecla('Tab'); enFoco(p(2, y), 'Tab');
+    if (!q(p(2, x)).value) throw new Error('lo tecleado antes del Tab no se guardó');
+    tecla('ArrowUp'); tecla('ArrowLeft'); enFoco(p(1, x), 'flechas');
+    tecla('ArrowDown', { shiftKey: true });
+    tecla('Delete');
+    if (q(p(1, x)).value || q(p(2, x)).value) throw new Error('Supr no vació: ' + q(p(1, x)).value);
+    enFoco(p(1, x), 'tras Supr');
+  } finally {
+    BC().ptUI.meas.length = 0; BC().renderAll();
+  }
+});
+step('hoja: en teléfono el segundo toque edita y el «Ir» del teclado baja de celda', () => {
+  try {
+    irTabla(); telOn();
+    const c = q(ang(2));
+    const toque = () => {
+      c.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      c.focus();
+      c.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    };
+    toque();
+    if (c.closest('td').classList.contains('gedit')) throw new Error('el primer toque ya edita');
+    if (c.getAttribute('enterkeyhint') !== 'go') throw new Error('enterkeyhint: ' + c.getAttribute('enterkeyhint'));
+    toque();
+    if (!c.closest('td').classList.contains('gedit')) throw new Error('el segundo toque no edita');
+    tecla('Enter'); enFoco(ang(3), 'Ir');
+  } finally {
+    if (document.activeElement.blur) document.activeElement.blur();
+    telOff(); irTabla();
   }
 });
 

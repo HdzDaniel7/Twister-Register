@@ -4,13 +4,13 @@
    es Hochkantbiegung y el de plano Flachbiegung; springback es Rueckfederung;
    PI es Schnittpunkt; longitud desarrollada es Abwicklungslaenge. OJO: «datum»
    en aleman significa fecha, asi que el datum de medicion es Bezug. */
-import type { I18nKey } from './keys.ts';
+import type { BaseKey } from './keys.ts';
 import { AXIS_LABEL } from './axes.ts';
 
-/* `Record<I18nKey, string>` y no un objeto suelto: con la anotacion, una clave
+/* `Record<BaseKey, string>` y no un objeto suelto: con la anotacion, una clave
    que falte aqui es un error de compilacion y una de mas tambien. Es la unica
    forma de que la paridad entre los tres idiomas no dependa de acordarse. */
-export const de: Record<I18nKey, string> = {
+export const de: Record<BaseKey, string> = {
  sub: 'Biegekompensation · Alpha',
  bNew: 'Neues Modell', bOpen: 'JSON öffnen', bSave: 'JSON speichern',
  bRep: 'Bericht', bDemo: 'Demo laden',
@@ -61,7 +61,7 @@ export const de: Record<I18nKey, string> = {
  tailDeltaTip: 'Auslaufkompensation nach dem Biegen: Δ der Auslaufgeraden. + verlängert, − verkürzt. Wird getrennt von der Basis gespeichert, wie die anderen Δ.',
  tailFootTip: 'Auslaufgerade, von Tangente zu Tangente wie alle anderen Längen. Gespeichert und an die Maschine geschickt wird der Vorschub von Schnittpunkt zu Schnittpunkt; der Unterschied ist der Trim der letzten Biegung.',
  lenNote: 'Gerade = gerades Stück von Tangente zu Tangente, und die einzige Länge, die eingetippt wird — auch die des Auslaufs, die in der Fußzeile eingetippt wird. L = Bogenlänge, die die Biegung erzeugt (Radius × Auslenkung). Σ L = aufsummierte Abwicklungslänge auf der neutralen Faser: Gerade, Bogen, Gerade, Bogen. Jede editierbare Spalte steht auf der Basis und ihr Δ daneben, und beide zusammen ergeben das Teil: deshalb ist das Δ der Geraden in Millimetern GERADE und nicht in Vorschub. Und die Δ-Tabelle sagt nur das, was dort eingetippt wurde: ein Winkel- oder Radius-Δ lässt die Geraden stehen und verschiebt darunter die Vorschübe, genau wie ein geänderter Winkel oder Radius auf der Basis. Der Vorschub von Schnittpunkt zu Schnittpunkt ist das, was gespeichert und an die Maschine geschickt wird, und deshalb ist er es, der sich bewegt. L und Σ L werden auf der NEUTRALEN FASER gezählt, der Stange, die wirklich verbraucht wird; die gezeichnete Achse und das untere Band messen weiterhin durch die Mitte des Querschnitts, sodass sich die beiden Zahlen trennen, sobald K nicht mehr 0.5 ist.',
- kbdNote: 'Tastatur: Tab / ⇧Tab bewegen waagerecht · Enter und ↑ ↓ senkrecht · Esc verwirft die Zelle · Mausrad oder Strg+↑ ↓ ändern den Wert um einen Schritt. Beim Betreten einer Zelle wird ihr Wert markiert: Tippen ersetzt ihn. Bis zu drei Nachkommastellen werden angenommen.',
+ kbdNote: 'Tastatur wie in Excel: eine angesteuerte Zelle ist MARKIERT (Tippen ersetzt, ← → ↑ ↓ bewegen). F2, Doppelklick oder ein zweites Antippen wechseln zum BEARBEITEN (← → bewegen den Textcursor; gestrichelter Rahmen). Enter geht nach unten, ⇧Enter nach oben; Tab und ⇧Tab gehen seitwärts, und nach einer Tab-Folge kehrt Enter zur Ausgangsspalte zurück. Pos1 / Ende: Zeilenenden; mit Strg die der Tabelle. Bild ↑ / ↓: eine Bildschirmseite. Esc verwirft. ⇧+Pfeile oder Ziehen mit der Maus wählen einen Bereich, Strg+A die ganze Tabelle; Strg+C und Strg+V kopieren und fügen aus und nach Excel ein, Strg+D füllt nach unten, Entf leert (Winkel und Punkte). Bei Kästchen und Listen Leertaste oder Alt+↓. Strg+↑ ↓ oder das Mausrad ändern den Wert um einen Schritt. Strg+Z / Strg+Y rückgängig und wiederholen. Bis zu drei Nachkommastellen werden angenommen.',
  twnote: 'Torsionslänge = gerades Stück (mm), über das die Torsion verteilt wird, mittig auf der Geraden. 0 = die ganze Gerade. Kein Schnittpunkt wird verschoben: es wird nur festgelegt, wo die Torsion stattfindet.',
  proc: 'Simulierter Prozess (virtuelles Teil)',
  sbW: 'Rückfederung hochkant', sbT: 'Rückfederung flach', slip: 'Vorschubschlupf',
@@ -796,7 +796,7 @@ export const de: Record<I18nKey, string> = {
  subtabsAria: 'Reiter dieser Gruppe',
  modesAria: 'Arbeitsmodus',
  psTitle: 'Punktstil',
- helpBtn: 'Hilfe',
+ helpBtn: 'Hilfe', gridPasted: 'Eingefügt: {ok} Zellen übernommen, {no} nicht.', gridBad: 'Der eingefügte Wert ist nicht lesbar.',
  cdAria: 'Arbeitsbedingungen',
  cdBow: 'Verzug',
  cdBowTip: 'Verzug des Materials am aktiven Modell. Tippen öffnet den Reiter Verzug.',
@@ -831,4 +831,80 @@ export const de: Record<I18nKey, string> = {
 
  /* fase 3: menús y entorno */
  rcInvented: 'Im Programm gibt es {n} erfundene(s) Teil(e): keine echten Messungen.',
+
+ /* fase 5 */
+ lim_solidRfac: 'Mindestradius, Vollstab',
+ lim_solidRfacTip: 'Minimaler INNENradius eines VOLLSTABS, als Vielfaches des Maßes in der Biegeebene (Durchmesser beim Rundstab, Breite bei Hochkant-, Dicke bei Flachbiegung). Ein MATERIAL-Hinweis: er verhindert die Fertigung nicht, denn mit weicherem Zustand lässt sich das Teil biegen. Werkseinstellung 2, VORLÄUFIG: Größenordnung der BLECH-Tabellen für Aluminium 6061-T6, die das 1- bis 4-Fache der Dicke nennen und mit ihr wachsen; keine Stabdaten und keine Daten dieser Werkstatt. Ein Probestück entscheidet. 0 = nicht überwachen. Achtung: das Rohr-Minimum vergleicht den Mittellinienradius mit dem Durchmesser (Rohr-Konvention); hier der Innenradius.',
+ fabSolid: 'Knapper Radius für Vollstab: {b}. Details unter Querschnitt.',
+ secSolidHead: 'Knapper Radius für Vollstab',
+ secSolidNote: 'Material-Hinweis, keine Maschinengrenze: die Regel ({n} × Maß in der Ebene) ist vorläufig und stammt aus Blechtabellen. Bei weicherem Zustand oder einem Probestück, das hält, in Maschine › Grenzen senken oder abschalten.',
+ secSolidIn: 'R innen',
+ secSolidReq: 'Regel fordert',
+ secSolidStrain: 'Dehnung Außenseite',
+
+ /* fase 5 */
+ sbEst: 'Geschätzte Rückfederung',
+ sbEstNote: 'Berechnet aus Querschnitt, Werkstoff (E, σy) und Radius jeder Biegung mit einem ideal elastisch-plastischen Modell: zeigt, welcher Teil des Biegewinkels beim Entlasten verloren geht. Eine SCHÄTZUNG für Größenordnungen: sie ändert weder Tafel noch Teil. Achtung: die Biegetafel enthält meist schon eine eigene Rückfederungs-Kompensation, nicht blind addieren. Der Faktor nähert sie dieser Werkstatt an; mit echten gemessenen Teilen lässt er sich anpassen.',
+ sbEstEst: 'Geschätzt',
+ sbEstDeg: 'Zurück',
+ sbEstMeas: 'Gemessen',
+ sbEstMat: 'E-Modul {E} MPa · Streckgrenze σy {y} MPa',
+ sbEstProv: 'vorläufig (Werkseinstellung)',
+ sbEstGo: 'Ändern',
+ sbEstGoTip: 'Eingabe unter Modellieren › Stifte (Material).',
+ sbEstFac: 'Anpassungsfaktor',
+ sbEstFacTip: '1 = die theoretische Schätzung; zwischen 0,1 und 5. Skaliert alle Biegungen gleich.',
+ sbEstFit: 'Mit gemessenen Teilen anpassen',
+ sbEstFitFew: 'Anpassung nicht möglich: {n} von {m} nötigen Messwerten (echte Teile, Biegung ≥ {d}°).',
+ sbEstFitNeg: 'Keine Anpassung: der Median gemessen/geschätzt ist nicht positiv ({v}).',
+ sbEstFitRange: 'Keine Anpassung: der Median gemessen/geschätzt ({v}) liegt außerhalb {lo}–{hi}.',
+ sbEstFitOk: 'Gemessen/geschätzt: Median {v} ± {s} aus {n} Messwerten.',
+ sbEstUse: 'In der Vorhersage verwenden',
+ sbEstUseTip: 'Schreibt den geschätzten Median je Ausrichtung in die Rückfederungs-Regler (Datei › Erfundene Daten), die die Vorhersage speisen. Ändert die Tafel nicht.',
+ sbEstCap: 'Mit dem Faktor übersteigt die Schätzung an einer Biegung 100 %: sie wird auf 100 % begrenzt.',
+ sbEstWide: 'Die Schätzung liegt über 4 %: die Regler unter Datei › Erfundene Daten werden erweitert, damit nichts abgeschnitten wird.',
+
+ /* fase 5 */
+ angBowRest: 'Nur den Rest kompensieren',
+ angBowRestNote: 'Erzeugt eine kompensierte Tafel, die die Spalte „Rest“ korrigiert; die Welligkeit bleibt, weil sie vom Material kommt, nicht von der Maschine.',
+ angBowRestNo: 'Die Welligkeit erklärt die Abweichung (oder sie liegt schon in der Toleranz): Kompensation nicht nötig. Wer den Rest trotzdem korrigieren will, kann die Schaltfläche nutzen.',
+ angBowSuffix: ' (ohne Welligkeit)',
+ angBowRestDone: 'Tafel „{v}“: korrigiert nur, was die Welligkeit nicht erklärt.',
+
+ /* fase 5 */
+ ptLimOn: 'Grenzen anwenden',
+ ptLimOnTip: 'Wendet Totband und Schrittgrenze der Kompensation auf die GEMESSENE Korrektur an (Maschine › Grenzwerte). Aus: die gemessene Korrektur geht vollständig durch. Eingetippte Änderungen werden nie gekappt.',
+ ptLimHead: 'Grenzen:',
+ ptLimDead: '{n} Korrektur(en) unter dem Totband, ignoriert.',
+ ptLimMax: '{items} auf die Grenze gekappt.',
+ ptLimWhere: 'Änderbar unter Maschine › Grenzwerte.',
+ ptLimBig: 'Der unkorrigierte Rest ist groß: Messung prüfen, bevor man ihr traut.',
+ ptLimCellDead: 'Unter dem Totband: nicht korrigiert',
+ ptLimCellMax: 'Auf die Grenze gekappt',
+
+ /* fase 5 */
+ cond2: 'Vergleichen',
+ cxHelp: 'Stellt dasselbe Teil unter zwei Bedingungssätze (Chargen-Welligkeit, Eigengewicht, Stifte) und zeigt, was sich ändert: den scheinbaren Innenwinkel jeder Biegung und wie weit sich jeder PI in der Werkstatt bewegt. Nur lesend: ändert weder Modell, Szene noch Tafel, und Klicks verbrauchen keine Rückgängig-Schritte. Standardmäßig ist A das freie, gerade Teil und B das, was am Bildschirm eingestellt ist.',
+ cxNow: 'B = Bildschirmzustand',
+ cxSwap: 'Tauschen',
+ cxNoBow: 'Diesem Modell ist keine Welligkeits-Charge zugeordnet (Material & Welligkeit › Welligkeit).',
+ cxNoPins: 'Keine Stifte vorhanden (Halterung & Last › Stifte).',
+ cxCondA: 'Bedingung A',
+ cxCondB: 'Bedingung B',
+ cxIntA: 'Innen A',
+ cxIntB: 'Innen B',
+ cxDelta: 'Änderung B−A',
+ cxDeltaTip: 'Δ = B − A des scheinbaren Innenwinkels. + = weiter GEÖFFNET. Achtung: NICHT das Vorzeichen der Kompensation (+ = biegt mehr, schließt den Winkel): ein Teil, das in B offener ist, hat positives Δ und bräuchte positive Kompensation.',
+ cxMove: 'PI bewegt sich',
+ cxMoveTip: 'Abstand zwischen dem PI in A und in B in der Werkstatt, Teil bereits platziert.',
+ cxTip: 'Spitze',
+ cxStatMove: 'Größte Verschiebung',
+ cxStatAng: 'Größte Winkeländerung',
+ cxSame: 'A und B haben dieselben Bedingungen: nichts zu vergleichen.',
+ cxSum: 'Von A nach B bewegt sich die Spitze um {d} mm; die Biegung mit der größten Änderung ist {b} ({v}°, {s}).',
+ cxSumNoAng: 'Von A nach B bewegt sich die Spitze um {d} mm; keine Biegung ändert den Winkel.',
+ cxOpen: 'offener',
+ cxClosed: 'geschlossener',
+ cxBad: 'Die Werte für {c} sind nicht verlässlich und werden nicht angezeigt: die Lösung erreichte kein belastbares Ergebnis.',
+ cxWarnOf: 'Bei {c}: {w}',
 };

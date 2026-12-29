@@ -80,6 +80,8 @@ export const MAT_DEFAULT: Readonly<Mat> = Object.freeze({
   yield: 240,
   /** densidad, kg/m³ — 6061-T6 de manual, provisional como los otros dos */
   rho: 2700,
+  /** factor de la recuperación estimada; 1 = teórica. Ver engine/springest.ts */
+  sbFac: 1,
 });
 
 /** Sanea un material venido de un archivo o tecleado. Mismo trato que
@@ -105,6 +107,7 @@ export function normMat(o: Partial<Record<keyof Mat, unknown>> | null | undefine
     E: n(m.E, MAT_DEFAULT.E, 1000, 1e6),
     yield: n(m.yield, MAT_DEFAULT.yield, 1, 5000),
     rho: n(m.rho, MAT_DEFAULT.rho as number, 0, 25000),
+    sbFac: n(m.sbFac, 1, 0.1, 5),
   };
 }
 

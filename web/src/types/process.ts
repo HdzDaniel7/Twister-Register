@@ -74,6 +74,10 @@ export type Lims = {
   straightMin: number;
   /** radio mínimo de un TUBO, en diámetros exteriores; 0 = no vigiles esto */
   tubeRfac: number;
+  /** radio INTERIOR mínimo de una barra MACIZA, en veces la medida que queda en
+   *  el plano de doblado; 0 = no vigilar. Es un aviso de material, no frena la
+   *  fabricación. PROVISIONAL: ver engine/lims.ts */
+  solidRfac: number;
 };
 
 /** EL MATERIAL de la barra. Solo hace falta para pasar de deformación a
@@ -88,6 +92,10 @@ export type Mat = {
    *  barra. Opcional — un archivo anterior abre sin ella y la flecha dice que
    *  falta el dato en vez de inventarse un número. */
   rho?: number;
+  /** factor de ajuste de la recuperación elástica ESTIMADA (engine/springest.ts):
+   *  1 = la teórica. Opcional: un archivo anterior abre con 1. NO entra en la
+   *  física del amarre ni de la carga; solo escala la estimación. */
+  sbFac?: number;
 };
 
 /** EL AMARRE: qué se hace con los pines laterales. Ver engine/pins.ts. */

@@ -51,7 +51,7 @@ export function proxPane(): string {
         ${sw('#80858f', T('prxNoPair'))} <span class="v-dim">mm</span></div>`;
       const stat = (k: string, v: string) =>
         `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`;
-      const same = (proxUI.a || ST.active) === (proxUI.b || ST.ref) && !ST.datasets.some(d => d.id === proxUI.a);
+      const same = st.idA === st.idB;
       body = `${legend}
         <div class="prxstats">
           ${stat(T('prxMaxPos'), `${fx(s.maxPos, 2)}<span class="u">mm</span>`)}

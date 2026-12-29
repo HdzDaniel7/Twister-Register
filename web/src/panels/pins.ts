@@ -294,6 +294,7 @@ export function panePins(M: Model): string {
       ${nfield('50', `data-mt="rho" ${named(`${T('matRho')} (kg/m³)`)}`, ST.mat.rho ?? 0)}
     </div>
     <div class="hintline">${T('matProv')}</div>
+    <div class="row"><button type="button" class="btn sm" data-mtpin="1">${T('mtGo')}</button></div>
     ${ST.pins.length ? `<div class="tw mt6"><table class="marks"><thead>${pinHead()}</thead>
       <tbody>${rows}</tbody></table></div>`
     : `<div class="emptynote">${T('pinEmpty')}</div>`}

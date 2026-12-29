@@ -1,9 +1,9 @@
 /* --------------------------------------------------- teclado y rueda -------
-   La tabla se recorre como una hoja de calculo. Tab / Shift+Tab los resuelve
-   el navegador —las celdas calculadas no son campos, asi que ya se saltan
-   solas—; aqui van los movimientos verticales, el descarte con Escape, la
-   seleccion al enfocar y el incremento que las flechas cedieron al navegar. */
-import { cellKey, nx } from '../../panels.ts';
+   Atajos globales, las filas de la tabla de desviacion, la seleccion al
+   enfocar y el paso numerico (rueda y Ctrl+flecha). Las tablas con campos se
+   manejan como hoja de calculo en grid.ts. */
+import { nx } from '../../panels.ts';
+import { bindGrid, holdCell } from './grid.ts';
 import { $ } from '../../dom.ts';
 import { ST } from '../../state.ts';
 import { openDrawer, toggleSolo } from '../render.ts';
@@ -23,35 +23,6 @@ function stepField(t: HTMLInputElement, dir: number): void {
   if (t.max !== '' && isFinite(+t.max)) v = Math.min(+t.max, v);
   t.value = nx(v);
   t.dispatchEvent(new Event('change', { bubbles: true }));
-}
-
-/** Campo editable de la MISMA columna, en la fila de arriba o de abajo. Salta
- *  las filas cuya celda de esa columna sea calculada. */
-function cellBelow(t: HTMLInputElement | HTMLSelectElement, dRow: number): HTMLInputElement | HTMLSelectElement | null {
-  const td = t.closest('td'), tr = td && (td.parentElement as HTMLTableRowElement | null);
-  const body = tr && (tr.parentElement as HTMLTableSectionElement | null);
-  if (!body || body.tagName !== 'TBODY') return null;
-  const rows = [...body.rows], c = td!.cellIndex;
-  for (let r = rows.indexOf(tr as HTMLTableRowElement) + dRow; r >= 0 && r < rows.length; r += dRow) {
-    const cel = rows[r].cells[c];
-    const el = cel && cel.querySelector<HTMLInputElement | HTMLSelectElement>(
-      'input:not([type=checkbox]):not([type=color]),select');
-    if (el) return el;
-  }
-  return null;
-}
-
-/** Mueve el foco confirmando antes el valor. El destino se vuelve a buscar por
- *  selector DESPUÉS del `change`: si algo forzó un renderRight(), el nodo de
- *  antes ya no está en el documento. */
-function moveCell(from: HTMLInputElement | HTMLSelectElement, to: HTMLInputElement | HTMLSelectElement): void {
-  const key = cellKey(to);
-  from.blur();                        // dispara `change`: confirma el valor
-  const live = ((key && ($<HTMLInputElement | HTMLSelectElement>('#panes ' + key)
-    || $<HTMLInputElement | HTMLSelectElement>(key))) || to) as HTMLInputElement | HTMLSelectElement;
-  if (!live.isConnected) return;
-  live.focus();
-  if ((live as HTMLInputElement).select) (live as HTMLInputElement).select();
 }
 
 /** La tabla de desviacion con el teclado.
@@ -117,7 +88,9 @@ export function bindKeyboard(): void {
     const esRehacer = k === 'y' || (k === 'z' && e.shiftKey);
     if (k !== 'z' && k !== 'y') return;
     e.preventDefault();
+    const volver = holdCell();
     action(esRehacer ? 'redo' : 'undo');
+    volver();
   });
 
   /* F pliega y despliega el 3D. Fuera de los campos, claro: dentro, la F es
@@ -161,6 +134,7 @@ export function bindKeyboard(): void {
     const t = e.target as HTMLInputElement;
     if (!t || t.tagName !== 'INPUT') return;
     t.dataset.orig = t.value;
+    delete t.dataset.sent;
     if (t.type !== 'number' && t.type !== 'text') return;
     try { t.select(); } catch (_) { return; }
     /* el `mouseup` que cierra un clic deshace la selección: se le quita el
@@ -170,31 +144,7 @@ export function bindKeyboard(): void {
     setTimeout(() => t.removeEventListener('mouseup', keep), 300);
   });
 
-  /* ------------------------------------------- teclado tipo hoja de cálculo
-     Tab / ⇧Tab los resuelve el navegador: las celdas calculadas no son campos,
-     así que ya se saltan solas. Aquí van los movimientos verticales, el
-     descarte y el incremento por teclado que las flechas cedieron al navegar. */
-  document.body.addEventListener('keydown', e => {
-    const t = e.target as HTMLInputElement;
-    if (!t || t.tagName !== 'INPUT' || !t.closest('table')) return;
-    if (t.type === 'checkbox' || t.type === 'color') return;
-
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      if (t.dataset.orig !== undefined) t.value = t.dataset.orig;
-      if (t.select) t.select();
-      return;
-    }
-    const up = e.key === 'ArrowUp';
-    const down = e.key === 'ArrowDown' || e.key === 'Enter';
-    if (!up && !down) return;
-    e.preventDefault();
-
-    /* Ctrl (o ⌘) devuelve a las flechas su oficio anterior */
-    if ((e.ctrlKey || e.metaKey) && t.type === 'number' && e.key !== 'Enter') {
-      stepField(t, up ? 1 : -1);
-      return;
-    }
-    moveCell(t, cellBelow(t, up ? -1 : 1) || t);
-  });
+  /* La hoja de cálculo —moverse, rangos, copiar y pegar— vive en grid.ts. El
+     paso numérico de Ctrl+↑ ↓ es el mismo de la rueda y se le presta. */
+  bindGrid(stepField);
 }

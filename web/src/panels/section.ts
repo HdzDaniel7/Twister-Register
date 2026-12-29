@@ -131,6 +131,27 @@ export function sectionFigure(sec: Section): string {
     ${cotas}${cPared}</svg>`;
 }
 
+/** El detalle del aviso de radio justo en barra MACIZA (la tabla solo dice
+ *  cuáles dobleces): radio interior que tienen, el que pide la regla y cuánto se
+ *  alarga la cara exterior. Vacío si no hay nada que avisar. */
+function solidDetail(M: Model): string {
+  const f = E.feasibility(M, ST.lims);
+  if (!f.tightSolid.length) return '';
+  const sec = M.section, ori = E.orientations(M);
+  const filas = f.tightSolid.map(i => {
+    const b = M.bends[i], h = E.solidDepth(sec, ori[i]);
+    return `<tr><td>B${i + 1}</td><td>${fx(b.radius - h / 2, 1)} mm</td>
+      <td>${fx(E.solidRmin(sec, ori[i], ST.lims.solidRfac), 1)} mm</td>
+      <td>${fx(100 * E.fibreStrain(sec, ori[i], b.radius), 1)} %</td></tr>`;
+  }).join('');
+  return `<div class="mt6"><div class="eyebrow">${T('secSolidHead')}</div>
+    <div class="tw"><table class="solidtab"><thead><tr>
+      <th scope="col">${T('nBend')}</th><th scope="col">${T('secSolidIn')}</th>
+      <th scope="col">${T('secSolidReq')}</th><th scope="col">${T('secSolidStrain')}</th>
+    </tr></thead><tbody>${filas}</tbody></table></div>
+    <div class="hintline">${T('secSolidNote').replace('{n}', String(ST.lims.solidRfac))}</div></div>`;
+}
+
 /* ================================================================ pestaña == */
 export function paneSection(M: Model): string {
   const sec = M.section;
@@ -177,6 +198,7 @@ export function paneSection(M: Model): string {
           <label>${T('secInertia')} Iy</label><b>${fx(I.Iy, 0)} mm⁴</b>
           <label>${T('secMass')}</label><b>${kgm === null ? '—' : `${fx(kgm, 3)} kg/m`}</b>
         </div>
+        <div class="row mt6"><button type="button" class="btn sm" data-mtgo="1">${T('mtGo')}</button></div>
         ${/* DE DÓNDE SALE LA FIBRA NEUTRA. Vive en la sección y no en la tabla
              porque es una propiedad de la BARRA, no de un doblez: la misma
              pletina se comporta igual en las quince estaciones. Ver
@@ -205,6 +227,7 @@ export function paneSection(M: Model): string {
     ${fueraDin ? `<div role="alert" class="warnbox mt6">${
       T('fibreRt').replace('%n', String(fueraDin))}</div>` : ''}
     ${redonda ? `<div role="alert" class="warnbox mt6">${T('secRoundWarn')}</div>` : ''}
+    ${solidDetail(M)}
     ${E.isHollow(sec) ? `<div role="alert" class="warnbox mt6">${
       /* Con una cifra tecleada en Límites el programa SÍ juzga el radio, y
          seguir diciendo que no lo juzga sería mentir. Ver `LIMS_DEFAULT`. */

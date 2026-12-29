@@ -19,7 +19,7 @@ ajuste tecleado c: real interno = plano + c («corrección a aplicar»).
 
 ## Stack
 TypeScript 7 + Three.js 0.185, esbuild a `../index.html` (6027 líneas). Node >=22.18.
-`npm run check` = typecheck + test_motor.js (5540 l) + build + tools/ui_test (probe_ui.js 5469 l, jsdom).
+`npm run check` = typecheck + test_motor.js (5540 l) + build + tools/ui_test (Edge/Chrome headless por CDP: probe_ui.js y tools/probes/*.js).
 CI en `.github/`. Fuente `web/src`: ~20 900 líneas.
 
 ## Módulos (web/src)
@@ -59,6 +59,25 @@ cercanía, pieza libre, sección/tubo, colores del reporte.
 ## Ausencias y sospechas
 - `simulate()` sigue inventando la pieza medida (alfa de demostración): ¿aún útil?
 - `web/barcomp_viewer.html` suelto; `tools/` con probes y demos (¿vivos?); `__pycache__`.
-- Sin medición de layout real (jsdom no mide): la distribución visual no está probada.
+- El banco corre en un navegador real pero no juzga la distribución: mirar capturas.
 - Documentación muy grande (README 903 + CONTEXTO 2190 + plan 787): caro en tokens por sesión.
 - Sin validación contra datos reales de máquina: ganancia y signos no confirmados con material.
+
+## Fase 5 (2026-12-22)
+- `engine/springest.ts`: resorte elastoplástico de la sección real (`springEstimate`, `Mat.sbFac` 0.1–5). Ajuste con piezas: `sbFromPieces()` en `state.ts` (solo piezas reales, n≥3, desvío ≥5°). Bloque «Recuperación estimada» en `panels/meas.ts` (campo `data-sbf`, acciones `sbfit`/`usesbest`/`sbgopins`).
+- `Lims.solidRfac` (×medida, 0 = apagado): `feasibility().tightSolid` (aviso, no entra en `ok`), `fibreStrain`; línea en Tabla (`panels/model.ts`) y detalle en Sección.
+- `panels/angles.ts` `bowView()` + acción `angbowrec`: «Compensar solo el resto» (variante «… · comp k (sin pandeo)»; el clon no hereda el lote, igual que «comp k»). `bowExplain` usa medido − diseño (+ = más abierto).
+- `PtInput.limits` en `engine/ptfit.ts` (A = solo ediciones, B = con medidas; recorta B−A con banda muerta y tope; `cut`/`cutTail`); `ptUI.limits` (`data-pli`) y `ptResult()` toman los límites de `ST.comp`.
+- Pestaña «Comparar» (`cond2`, grupo Sujeción y carga): `condstate.ts` (borrador `condUI`, fuera de `ST`), `engine/condcmp.ts`, `panels/cond2.ts`, `formUnder()` en `state.ts` (no toca `ST`; huecos de caché `cmpA`/`cmpB`, se sueltan al salir con `condRelease()`).
+
+## Fases 6–12 (2026-12-29): Estudio, material, hoja, orden libre
+- Explicado para el usuario en `MEJORAS.md` (raíz).
+- **Lo guardable** vive en `ST.ext` (`engine/extras.ts`: study, sheets, mats, ends, barMarks, stock). Claves opcionales en el JSON, escritas en orden canónico; `ui.view` guarda color, capas y cercanía (fuera del deshacer). Se edita con `editExt()` (`app/edit.ts`): repinta y apila un paso.
+- **Motores**: `study` (caras, secciones, pares, `studyRemap`), `studylever` (palancas, propuesta, tolerancias, lote), `studyorder` (orden, lecturas), `sheet` + `sheettpl` (fórmulas, plantillas), `materials`, `secprops`, `barmarks`.
+- **Estado compartido**: `studystate.ts` (`studyBars()`, `relIn()`, `bendsMoved()`: al añadir o quitar un doblez de la REFERENCIA traslada estudio y plano), `sheetstate.ts` (funciones de barra de la hoja), `orderstate.ts` (orden visible y modelo reordenado).
+- **Modo Estudio** (`study`, 4.º modo; en teléfono en ☰): ssec, sface · slever, stol · spool, slot · sheet. En Modelar: `mat` y `ends`. Paneles en `panels/study/`, escuchas en `app/feat/`, 3D en `scene/feat/`, textos en `i18n/feat/` (tres idiomas en un archivo), estilos en `src/css/`, sondas en `tools/probes/`.
+- **Función nueva** = un archivo en cada una de esas carpetas + su línea en `TABS_OF`/`TAB_GROUPS`/`SUB_LABEL` (`fmt.ts`), `PANES` (`panels/render.ts`), `i18n/feat/index.ts` y `app.ts`.
+- **Teclado de tablas**: `app/events/grid.ts` (selección, edición, rangos, pegado); un campo nuevo se registra en `CELL_ATTRS` (`panels/focus.ts`). Un lote es un paso (`runBatch`, `busy.ts`). La Hoja lleva su propio teclado.
+- **3D**: el bucle de dibujo se para solo (`wake()`/`markDirty()`, `scene/stage.ts`); `rebuildDev()` rehace solo los vectores; `setOnPrePick` da el toque al estudio antes que a los puntos. `shownShift()` es la única cifra de separación en pantalla.
+- `web/src/css/short.css`: teléfono acostado y anchos menores de 1180. El umbral de «teléfono» es `PHONE_MQ` (`app/phone.ts`).
+- Pruebas: `web/test/*.test.js` (estudio, hoja, material, modos, guardado, revision = casos que hallaron los revisores). `BARCOMP_OUT=ruta node build.mjs` compila sin tocar la página.

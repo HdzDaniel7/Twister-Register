@@ -6,16 +6,30 @@
    ========================================================================= */
 import { Matrix4 } from 'three';
 import * as E from '../engine.ts';
-import { ST, pivotK, refModel, refModelFree, placeMatrix, heldOfVariant, heldOn, refHeldOn, settleLocal, frameMatrix, physModel } from '../state.ts';
+import { ST, pivotK, refModelFree, placeMatrix, heldOfVariant, heldOn, refHeldOn, settleLocal, frameMatrix, physModel, physActive, pathOf, inHeldPass } from '../state.ts';
 import { groups, root, hostMarks, clearGroup, clearLabels, markDirty, fault } from './stage.ts';
 import {
   layerGrid, layerFixtures, layerPins, layerActive, layerVariants, layerMeasured,
   layerPredicted, layerHeld, layerDiff, layerMarks, layerPoints, layerDev, layerCoin, layerDatums, layerPts, layerProx, layerBow, layerBowHl, layerMap,
 } from './layers.ts';
+import { layerStudy } from './feat/faces.ts';
+import { layerBarMarks } from './feat/barmarks.ts';
 import type { ShownEntry, SceneCtx } from './types.ts';
 
 /* --------------------------------------------------------- reconstrucción */
-export function rebuildScene(): void {
+export function rebuildScene(): void { inHeldPass(build); }
+
+/** Rehace SOLO los vectores de desviación: es lo único que cambia la
+ *  exageración, y su deslizador no tiene por qué reconstruir la escena. */
+export function rebuildDev(): void {
+  const M = ST.model;
+  if (!M || !groups.dev) return;
+  clearGroup(groups.dev);
+  try { layerDev({ M, L: ST.layers }); } catch (err) { fault(err); }
+  markDirty();
+}
+
+function build(): void {
   const M = ST.model;
   if (!M) return;
   const L = ST.layers;
@@ -25,7 +39,7 @@ export function rebuildScene(): void {
   root.matrix.copy(placeMatrix());
   root.updateMatrixWorld(true);
 
-  const ref = refModel(), anchor = ST.anchor;
+  const anchor = ST.anchor;
   const hasMeas = ST.datasets.some(d => d.visible);
 
   /* --- todas las variantes visibles, ancladas al extremo elegido --------
@@ -46,7 +60,7 @@ export function rebuildScene(): void {
     /* la pieza FÍSICA: si su material es un lote, la pandeada (ver physModel) */
     const vm = physModel(v);
     const A = E.anchorTransform(vm, refModelFree(), anchor, pivotK(), ST.datums);
-    shown.push({ v, m: vm, A, path: E.buildPath(vm), pis: E.applyMat(A, E.fk(vm).pis) });
+    shown.push({ v, m: vm, A, path: pathOf(vm), pis: E.applyMat(A, E.fk(vm).pis) });
   }
   const act = shown.find(e => e.v.id === ST.active) || null;
 
@@ -74,7 +88,7 @@ export function rebuildScene(): void {
          `settleLocal()` en state.ts. */
       const A = E.anchorTransform(e.m, refModelFree(), anchor, pivotK(), ST.datums)
         .premultiply(settleLocal(hr));
-      held.push({ v: e.v, m: hm, A, path: E.buildPath(hm), pis: E.applyMat(A, E.fk(hm).pis) });
+      held.push({ v: e.v, m: hm, A, path: pathOf(hm), pis: E.applyMat(A, E.fk(hm).pis), hr });
     }
   }
   /* La barra QUE SE ESTÁ MOSTRANDO, la de cada modelo: la sujeta con «Sujeta» o
@@ -89,15 +103,16 @@ export function rebuildScene(): void {
      desviación de una pieza medida sigue siendo contra el DISEÑO, que es contra
      lo que se calcula su cifra: por eso `nomPis` es la libre y no `primary`. */
   const Axf = act ? act.A : new Matrix4();
-  const nomPis = act ? act.pis : E.applyMat(Axf, E.fk(M).pis);
+  const nomPis = act ? act.pis : E.applyMat(Axf, E.fk(physActive()).pis);
 
-  const ctx: SceneCtx = { M, L, ref, anchor, shown, act, held, primary, Axf, nomPis, hasMeas };
+  const ctx: SceneCtx = { M, L, shown, act, held, primary, Axf, nomPis, hasMeas };
   /* Cada capa por su cuenta: si una falla, las demás se dibujan igual y el
      fallo se dice (ver `fault()`). Antes, una excepción en cualquiera dejaba la
      escena recién vaciada y a medio construir, sin la pieza y sin aviso. */
   for (const layer of [layerGrid, layerFixtures, layerPins, layerActive, layerMap, layerVariants,
                        layerMeasured, layerPredicted, layerHeld, layerDiff, layerMarks,
-                       layerPoints, layerDev, layerCoin, layerDatums, layerPts, layerProx, layerBow, layerBowHl]) {
+                       layerPoints, layerDev, layerCoin, layerDatums, layerPts, layerProx, layerBow, layerBowHl,
+                       layerStudy, layerBarMarks]) {
     try { layer(ctx); } catch (err) { fault(err); }
   }
   markDirty();

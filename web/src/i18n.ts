@@ -16,10 +16,13 @@
 import { es } from './i18n/es.ts';
 import { en } from './i18n/en.ts';
 import { de } from './i18n/de.ts';
+import { FEAT } from './i18n/feat/index.ts';
 import type { Lang, I18nKey } from './i18n/keys.ts';
 export type { Lang, I18nKey } from './i18n/keys.ts';
 
-export const I18N = { es, en, de } satisfies Record<Lang, Record<I18nKey, string>>;
+export const I18N = {
+  es: { ...es, ...FEAT.es }, en: { ...en, ...FEAT.en }, de: { ...de, ...FEAT.de },
+} satisfies Record<Lang, Record<I18nKey, string>>;
 
 
 export const LANGS: Lang[] = ['es', 'en', 'de'];

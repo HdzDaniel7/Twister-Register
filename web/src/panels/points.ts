@@ -8,7 +8,7 @@ import * as E from '../engine.ts';
 import { T } from '../i18n.ts';
 import { axisLabel, shopAxisLabel, shopShow, SHOP_ORDER } from '../i18n/axes.ts';
 import type { Model } from '../types.ts';
-import { ST, pivotK, refModel, marksPis, shownModel } from '../state.ts';
+import { ST, V, pivotK, refModel, marksPis, shownShift } from '../state.ts';
 import { piName, coinBtn, isCoin } from '../pivotlabel.ts';
 import { fx, esc, cls, nfield, eyebrowH } from './fmt.ts';
 
@@ -20,7 +20,7 @@ export function panePoints(M: Model): string {
   /* Las coordenadas de la tabla son el DISEÑO y se teclean, así que se quedan
      libres; el desplazamiento no: dice cuánto se separa la barra que se muestra
      de la referencia en su misma forma, igual que la tarjeta de cada modelo. */
-  try { sh = E.piShift(shownModel(), ref, ST.anchor, pivotK(), ST.datums); } catch { sh = []; }
+  try { sh = shownShift(V()); } catch { sh = []; }
   const n = P.length;
   /* si el punto de coincidencia cae en la mitad final, piShift() alinea las
      listas POR EL FINAL, así que el desplazamiento del PI i vive desplazado. */

@@ -73,6 +73,7 @@ export const ST: State = {
   /* el PLANO: internos del CAD y nombres de los dobleces, uno por documento */
   plan: { names: [], nominal: [] },
   bow: E.bowStateDefault(),
+  ext: E.normExtras(null, 0),
 };
 
 let varSeq = 1, dsSeq = 0, markSeq = 0, pedSeq = 0, pinSeq = 0;
@@ -91,7 +92,7 @@ export const REF = () => ST.variants.find(v => v.id === ST.ref) || ST.variants[0
  *  nominal**. Los pines están atornillados a la mesa y la pieza se coloca
  *  respecto de la referencia LIBRE; lo que el amarre cambia es la forma que la
  *  pieza toma ahí, no dónde se decide que va. */
-export const refModelFree = () => physModel(REF());
+export const refModelFree = (bowOn: boolean = ST.bow.on): Model => physModel(REF(), bowOn);
 
 /** La pieza FÍSICA de una variante: su modelo efectivo y, si en Modelos se le
  *  eligió un lote de pandeo («Material») y el pandeo está activo, ese pandeo
@@ -100,9 +101,11 @@ export const refModelFree = () => physModel(REF());
  *  mide en cotas, cercanía y puntos como pandeada; las rectas, como rectas.
  *  Vale también para la referencia (`refModelFree`). La medición contra el CAD
  *  (`boardModel`, `designOf`, `nominalModel`) y el tablero no la ven. */
-export function physModel(v: Variant): Model {
+export function physModel(v: Variant, bowOn: boolean = ST.bow.on): Model {
   const m = E.effectiveModel(v);
-  const items = v ? E.bowItemsOf(E.bowProfileOf(ST.bow, v.id)) : null;
+  /* `bowOn` deja preguntar «¿y con el pandeo apagado (o encendido)?» sin tocar
+     ST: lo usa `formUnder()` para comparar dos condiciones */
+  const items = v ? E.bowItemsOf(E.bowProfileOf(bowOn === ST.bow.on ? ST.bow : { ...ST.bow, on: bowOn }, v.id)) : null;
   return items ? { ...m, _bow: items } : m;
 }
 /** La pieza física de la ACTIVA: `ST.model` (el tablero) con su pandeo. */
@@ -234,6 +237,9 @@ export function loadModel(
   /* los puntos de coincidencia también: se definen por doblez y fracción
      de ESTA pieza */
   ST.datums = [];
+  /* estudio, hojas, extremos y marcas son de la pieza; los materiales propios
+     y las barras de almacén son del taller y se conservan */
+  ST.ext = { ...E.normExtras(null, 0), mats: ST.ext.mats, stock: ST.ext.stock };
   ST.place = { ...E.PLACE_DEFAULT };
   ST.marksFrame = 'world'; ST.ptsFrame = 'world'; ST.placeFrame = 'world';
   /* el plano es del DOCUMENTO: otra pieza, otro dibujo. Quien abre un archivo
@@ -405,8 +411,27 @@ export function setMarks(list: Partial<Mark>[] | null | undefined): Mark[] {
 const placeAt = (): Matrix4 =>
   placeMatrix().multiply(E.anchorTransform(physActive(), refModelFree(), ST.anchor, pivotK(), ST.datums));
 
+/* La trayectoria de una forma, guardada por su contenido. En una misma
+   reconstrucción la misma barra la piden la pieza, las capas, los pedestales,
+   los pines y la cercanía; y entre una reconstrucción y la siguiente casi todas
+   siguen igual. Lo que devuelve es COMPARTIDO: se lee, no se modifica. */
+type PathResult = ReturnType<typeof E.buildPath>;
+const pathMemo = new Map<string, PathResult>();
+const PATH_KEEP = 32;
+export function pathOf(m: Model): PathResult {
+  const key = JSON.stringify([m.bends, m.tail, m.section, (m as { _bow?: unknown })._bow ?? null]);
+  let r = pathMemo.get(key);
+  if (r) pathMemo.delete(key);                       // vuelve a ser la más reciente
+  else {
+    r = E.buildPath(m);
+    if (pathMemo.size >= PATH_KEEP) pathMemo.delete(pathMemo.keys().next().value!);
+  }
+  pathMemo.set(key, r);
+  return r;
+}
+
 export function placedPath(): PathSample[] {
-  return E.placePath(placeAt(), E.buildPath(physActive()).samples);
+  return E.placePath(placeAt(), pathOf(physActive()).samples);
 }
 
 /** La trayectoria de la pieza CONTRA LA QUE SE MIDE, colocada.
@@ -425,7 +450,7 @@ export function placedPath(): PathSample[] {
  *  La matriz es la MISMA que la de `placedPath()`: lo único que cambia es qué
  *  forma se coloca con ella. */
 export function shownPath(): PathSample[] {
-  return E.placePath(placeAt().premultiply(shownRigid()), E.buildPath(shownModel()).samples);
+  return E.placePath(placeAt().premultiply(shownRigid()), pathOf(shownModel()).samples);
 }
 
 /** El ASENTAMIENTO de una forma cargada, en el marco de la escena: la matriz
@@ -719,21 +744,44 @@ const heldMemo = new Map<string, Settled>();
 const HELD_SPARE = 8;
 let heldSolves = 0;
 
-function heldFor(slot: string, M: Model, refM: Model): Settled {
-  if (!heldOn()) { heldSlot.delete(slot); return E.settledFree(M, ST.pins.length, ST.fixture.length); }
+/** Las dos condiciones que decide el solver. Por defecto, las de pantalla;
+ *  `formUnder()` pasa otras para comparar sin tocar ST. */
+type HoldCond = { restraint: Restraint; load: State['load'] };
+
+/* Mientras dura UNA reconstrucción de la escena nada de ST cambia, así que cada
+   ranura se contesta una sola vez: sin esto la firma de cada modelo se armaba
+   dos o tres veces por repintado. Fuera de `inHeldPass()` no existe. */
+let heldPass: Map<string, Settled> | null = null;
+export function inHeldPass<T>(fn: () => T): T {
+  if (heldPass) return fn();
+  heldPass = new Map();
+  try { return fn(); } finally { heldPass = null; }
+}
+
+function heldFor(slot: string, M: Model, refM: Model,
+                 c: HoldCond = { restraint: ST.restraint, load: ST.load }): Settled {
+  if (!(c.restraint.on || c.load.on)) {
+    heldSlot.delete(slot);
+    return E.settledFree(M, ST.pins.length, ST.fixture.length);
+  }
+  const done = heldPass?.get(slot);
+  if (done) return done;
   /* `fixture` entra en la firma desde que hay carga: sin peso un pedestal no
      sostiene nada y por eso el amarre lo ignora, pero con peso es lo único que
      hay debajo de la pieza. Sin esta clave, mover un pedestal dejaba en pantalla
      la forma calculada con el anterior. */
   const key = JSON.stringify([M.bends, M.tail, M.section, (M as { _bow?: unknown })._bow ?? null,
-                              (refM as { _bow?: unknown })._bow ?? null, ST.pins, ST.restraint, ST.mat,
-                              ST.load, ST.fixture,
+                              (refM as { _bow?: unknown })._bow ?? null, ST.pins, c.restraint,
+                              /* sin `sbFac`: solo escala la estimación de resorte y no
+                                 entra en la física del amarre ni de la carga */
+                              ST.mat.E, ST.mat.yield, ST.mat.rho,
+                              c.load, ST.fixture,
                               ST.place, ST.anchor, ST.datums, refM.bends, refM.tail]);
   heldSlot.set(slot, key);
   const hit = heldMemo.get(key);
   /* borrar y volver a meter la pone la última: el orden de la tabla es el de
      uso, y `trimHeld()` tira por el principio */
-  if (hit) { heldMemo.delete(key); heldMemo.set(key, hit); return hit; }
+  if (hit) { heldMemo.delete(key); heldMemo.set(key, hit); heldPass?.set(slot, hit); return hit; }
   /* Colocada donde de verdad está: el anclaje contra la referencia LIBRE (ver
      refModelFree()) y encima la colocación. Los pines son físicos y miran a la
      pieza en la mesa, no al modelo dibujado en el origen. */
@@ -742,10 +790,11 @@ function heldFor(slot: string, M: Model, refM: Model): Settled {
      EQUILIBRIO —apoyos unilaterales, peso propio—; sin ella devuelve
      `restrain()` sin tocar un número. El interruptor se decide en el motor, no
      aquí, que es donde hay una prueba que lo vigila. */
-  const res = E.settle(M, ST.pins, ST.fixture, M.section, ST.restraint, ST.mat,
-                       ST.load, s => E.placePath(P, s));
+  const res = E.settle(M, ST.pins, ST.fixture, M.section, c.restraint, ST.mat,
+                       c.load, s => E.placePath(P, s));
   heldSolves++;
   heldMemo.set(key, res);
+  heldPass?.set(slot, res);
   trimHeld();
   return res;
 }
@@ -838,6 +887,57 @@ export function shownFormOf(v: Variant): { model: Model; A: Matrix4 } {
   return { model: hr.model, A: A.premultiply(settleLocal(hr)) };
 }
 
+/** Los PI de una variante donde la escena los dibuja (sin la colocación). */
+export function shownPisOf(v: Variant): Vector3[] {
+  const f = shownFormOf(v);
+  return E.applyMat(f.A, E.fk(f.model).pis);
+}
+
+/** Cuánto separa la pantalla cada PI de la variante del de la referencia. Es
+ *  `piShift()` sobre las DOS formas que se ven —libres, pandeadas o sujetas, con
+ *  su asentamiento—: la misma cuenta que la capa de desplazamiento, para que la
+ *  tarjeta, la barra de estado y los rombos digan la misma cifra. */
+export function shownShift(v: Variant): number[] {
+  let a = shownPisOf(v), b = shownPisOf(REF());
+  const n = Math.min(a.length, b.length);
+  const end = E.alignsFromEnd(refModelFree(), ST.anchor, pivotK());
+  a = end ? a.slice(a.length - n) : a.slice(0, n);
+  b = end ? b.slice(b.length - n) : b.slice(0, n);
+  return a.map((p, i) => p.distanceTo(b[i]));
+}
+
+/** Un juego de condiciones: pandeo del lote, carga (peso propio) y pines. */
+export type CondSet = { bow: boolean; load: boolean; pins: boolean };
+/** La pieza bajo unas condiciones: su forma, la matriz que la ancla (con el
+ *  asentamiento) y, si hubo sujeción o carga, lo que resolvió el solver. */
+export type CondForm = { model: Model; A: Matrix4; held: Settled | null };
+
+/** La pieza de la variante `v` BAJO las condiciones `c`, igual que
+ *  `shownFormOf()` la daría si esos tres interruptores estuvieran puestos así
+ *  y se midiera contra la sujeta, pero SIN tocar ST: no hay nada que restaurar,
+ *  ni siquiera si el solver lanza. Con las condiciones de pantalla y mirando la
+ *  sujeta da EXACTAMENTE lo de `shownFormOf()` (misma clave de caché, mismo
+ *  resultado).
+ *
+ *  `slot` es una ranura de caché propia ('cmpA' o 'cmpB'): vive hasta que
+ *  `condRelease()` la suelta —al salir de la pestaña Comparar— y no desaloja las
+ *  que usa la pantalla, porque `trimHeld()` solo tira las que no tiene ninguna
+ *  ranura. */
+export function formUnder(v: Variant, c: CondSet, slot: string): CondForm {
+  const m = physModel(v, c.bow);
+  const free = refModelFree(c.bow);
+  const A = E.anchorTransform(m, free, ST.anchor, pivotK(), ST.datums);
+  const restraint = { ...ST.restraint, on: c.pins }, load = { ...ST.load, on: c.load };
+  if (!(restraint.on || load.on)) { heldSlot.delete(slot); return { model: m, A, held: null }; }
+  const hr = heldFor(slot, m, free, { restraint, load });
+  return { model: hr.model, A: A.premultiply(settleLocal(hr)), held: hr };
+}
+/** Suelta las ranuras de «Comparar». */
+export function condRelease(): void {
+  const a = heldSlot.delete('cmpA'), b = heldSlot.delete('cmpB');
+  if (a || b) trimHeld();
+}
+
 /** La pieza CONTRA LA QUE SE MIDE: la sujeta o la libre, según el interruptor.
  *
  *  Un solo sitio donde se decide, y ahí está toda la gracia: de aquí cuelgan las
@@ -895,19 +995,71 @@ export function loopMeasured(): Bend[] | null {
 export function measuredSpringback(): Springback | null {
   const vis = ST.datasets.filter(d => d.visible);
   if (!vis.length) return null;
+  return E.springback(springSamples(vis), E.orientations(ST.model!));
+}
+
+/** Los pares (comando con que se fabricó, medida) de unas piezas. Compartido por
+ *  el resorte medido y por el ajuste de la recuperación estimada: las dos
+ *  cuentas tienen que leer lo mismo. */
+function springSamples(ds: Dataset[]): { cmd: Bend[]; meas: Bend[] }[] {
+  return ds.map(d => {
+    const cmd = d.cmd && d.cmd.length ? d.cmd : ST.command;
+    /* por ángulos, un doblez SIN lectura no es una medida: sale NaN y
+       `springback()` lo descarta, en vez de contar un resorte inventado */
+    const meas = d.method !== 'angles' ? d.model.bends : d.model.bends.map((b, i) => {
+      const r = (d.reported || [])[i];
+      return typeof r === 'number' && isFinite(r) ? b : { ...b, angle: NaN };
+    });
+    return { cmd, meas };
+  });
+}
+
+/** Desvío mínimo (°) para fiarse del cociente medido/estimado: por debajo la
+ *  razón de dos números pequeños es ruido. */
+export const SBFIT_MIN_DEG = 5;
+/** Lecturas mínimas (con estimado > 0) para ofrecer el ajuste. */
+export const SBFIT_MIN_N = 3;
+
+/** Lo que dicen las piezas REALES sobre la recuperación estimada.
+ *
+ *  Solo cuentan las piezas visibles que no son inventadas (`src` ni 'sim' ni
+ *  'verify'): ajustar contra el simulador devuelve lo que ya está escrito en él.
+ *  `perBend[i]` es el resorte medido (%) de ese doblez, mediana de las piezas;
+ *  `med/sigma/n` son la razón medido/estimado(fac = 1) sobre todas las lecturas
+ *  con desvío ≥ `SBFIT_MIN_DEG`. `fac` es lo que se ofrecería como factor, y
+ *  `why` explica por qué no se ofrece (`null` = se ofrece). */
+export type SbPieces = {
+  perBend: ({ med: number; n: number } | null)[];
+  med: number; sigma: number; n: number; pieces: number;
+  fac: number | null;
+  why: 'few' | 'neg' | 'range' | null;
+};
+export function sbFromPieces(): SbPieces {
   const M = ST.model!;
-  return E.springback(
-    vis.map(d => {
-      const cmd = d.cmd && d.cmd.length ? d.cmd : ST.command;
-      /* por ángulos, un doblez SIN lectura no es una medida: sale NaN y
-         `springback()` lo descarta, en vez de contar un resorte inventado */
-      const meas = d.method !== 'angles' ? d.model.bends : d.model.bends.map((b, i) => {
-        const r = (d.reported || [])[i];
-        return typeof r === 'number' && isFinite(r) ? b : { ...b, angle: NaN };
-      });
-      return { cmd, meas };
-    }),
-    E.orientations(M));
+  const real = ST.datasets.filter(d => d.visible && d.src !== 'sim' && d.src !== 'verify');
+  const est = E.springEstimate(M, ST.mat, 1);
+  const per: number[][] = M.bends.map(() => []);
+  const ratio: number[] = [];
+  for (const s of springSamples(real)) {
+    const n = Math.min(s.cmd.length, s.meas.length, est.length);
+    for (let i = 0; i < n; i++) {
+      const a = s.cmd[i].angle;
+      if (Math.abs(a) < 1) continue;
+      const sb = 100 * (1 - s.meas[i].angle / a);
+      if (!isFinite(sb)) continue;
+      per[i].push(sb);
+      if (E.bendTheta(s.cmd[i]) >= SBFIT_MIN_DEG && est[i].sb > 0) ratio.push(sb / est[i].sb);
+    }
+  }
+  const st = E.statOf(ratio);
+  const [lo, hi] = E.SBFAC_RANGE;
+  const why = st.n < SBFIT_MIN_N ? 'few' : !(st.med > 0) ? 'neg'
+    : (st.med < lo || st.med > hi) ? 'range' : null;
+  return {
+    perBend: per.map(v => (v.length ? { med: E.statOf(v).med, n: v.length } : null)),
+    med: st.med, sigma: st.sigma, n: st.n, pieces: real.length,
+    fac: why ? null : st.med, why,
+  };
 }
 
 /** Cuántas de las piezas visibles son inventadas. Estimar el resorte con
@@ -974,6 +1126,36 @@ export const devOf = (ds: Dataset): Deviations | null | undefined =>
 
 /** ¿Se está midiendo esta pieza contra el diseño con pandeo ahora mismo? */
 export const cmpBowOn = (ds: Dataset): boolean => ST.view.cmp === 'bow' && !!ds.devBow;
+
+/** La referencia contra la que salió la desviación QUE SE MIRA de una pieza:
+ *  el diseño recto o, con «Diseño + pandeo», el pandeado. */
+export function devRefOf(ds: Dataset): Model {
+  const p = physRefOf(ds);
+  return cmpBowOn(ds) ? p : E.straightModel(p);
+}
+
+/** Dónde pone la escena el marco de esa referencia: viaja con el anclaje de la
+ *  activa visible (sin ella, la identidad). Con la activa pandeada y la pieza
+ *  comparada contra el diseño RECTO, el anclaje es el de la recta, el mismo de
+ *  la sombra recta. De aquí salen los PI medidos y los vectores. */
+export function measBase(ds: Dataset): Matrix4 {
+  const act = ST.variants.find(v => v.id === ST.active && v.visible);
+  if (!act) return new Matrix4();
+  let m = physModel(act);
+  if (E.modelBow(m) && !cmpBowOn(ds)) m = E.straightModel(m);
+  return E.anchorTransform(m, refModelFree(), ST.anchor, pivotK(), ST.datums);
+}
+
+/** La BARRA de una pieza medida en la escena: colocada sobre su referencia como
+ *  en sus cifras (ver `measAnchor()`) y luego como `measBase()`. La usan la capa
+ *  de piezas y la cercanía. */
+export function measForm(ds: Dataset): { model: Model; A: Matrix4 } {
+  const ref = devRefOf(ds);
+  /* la rama se alinea solo para la cuenta del anclaje, como en `deviations()`:
+     la barra es la misma escrita de una forma o de otra */
+  const M = E.measAnchor(ref, E.alignModelBranch(ds.model, ref), ST.datum, pivotK());
+  return { model: ds.model, A: measBase(ds).multiply(M) };
+}
 
 export function computeDev(ds: Dataset): Dataset {
   let ref: Model;
@@ -1130,7 +1312,7 @@ export function activeShift(): number {
     /* Como en las tarjetas de modelo: si se mide contra la sujeta, esta también,
        o el número mezcla la diferencia de diseño con lo que el fixture le hace a
        la barra. Que es justo lo que contesta `shownModel()`. */
-    return E.farShift(E.piShift(shownModel(), refModel(), ST.anchor, pivotK(), ST.datums));
+    return E.farShift(shownShift(V()));
   } catch { return 0; }
 }
 
@@ -1142,7 +1324,8 @@ export function activeShift(): number {
  *  final (ver engine/doc.ts). */
 export function syncPlan(n: number): Plan {
   const p = E.normPlan(ST.plan);
-  const k = Math.max(0, n | 0);
+  /* el plano se numera con la referencia: editar una copia más corta no lo recorta */
+  const k = Math.max(0, n | 0, ST.variants.length ? REF().base.bends.length : 0);
   p.names = p.names.slice(0, k);
   p.nominal = p.nominal.slice(0, k);
   while (p.names.length < k) p.names.push('');
@@ -1449,13 +1632,17 @@ export function applyAngleRec(ds: Dataset): string {
 /** El núcleo común de «tablero compensado»: clona `src` como `${base} · comp k`,
  *  escribe en su Δ de ángulo la recomendación de cada fila MEDIDA (`rows` de
  *  `angleReport`) y la deja activa y visible. Sirve tanto a una pieza ya creada
- *  como a lo tecleado en el borrador. `''` si ninguna fila trae lectura. */
-export function applyAngleRecRows(rows: AngleSummary['rows'], src: Variant, base: string): string {
+ *  como a lo tecleado en el borrador. `''` si ninguna fila trae lectura.
+ *  `suffix` va tras el número: «{base} · comp 2 (sin pandeo)». El clon NO hereda
+ *  el enlace al lote de pandeo (el enlace es por id de variante y el id es
+ *  nuevo): igual que «comp k» de siempre. */
+export function applyAngleRecRows(rows: AngleSummary['rows'], src: Variant, base: string,
+                                  suffix = ''): string {
   if (!rows.some(r => r.measInt !== null)) return '';
   let k = 1;
-  while (ST.variants.some(v => v.name === `${base} · comp ${k}`)) k += 1;
+  while (ST.variants.some(v => v.name === `${base} · comp ${k}${suffix}`)) k += 1;
   const n = ST.variants.length;
-  const w = E.cloneVariant(src, `${base} · comp ${k}`, VAR_COLORS[n % VAR_COLORS.length], newVid());
+  const w = E.cloneVariant(src, `${base} · comp ${k}${suffix}`, VAR_COLORS[n % VAR_COLORS.length], newVid());
   w.visible = true;
   E.syncDeltas(w);
   for (const r of rows) {

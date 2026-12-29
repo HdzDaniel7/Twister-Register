@@ -15,10 +15,11 @@
    ========================================================================= */
 import * as E from '../engine.ts';
 import { T } from '../i18n.ts';
-import type { AngleSummary, Model, Variant } from '../types.ts';
-import { ST, V, activeDataset, angleSummary, reportSummary, reportsOf, usedReports, syncPlan, nominalModel, angComp, boardModel } from '../state.ts';
+import type { AngleSummary, BowProfile, Model, Variant } from '../types.ts';
+import { ST, V, activeDataset, angleSummary, reportSummary, reportsOf, usedReports, syncPlan, nominalModel, angComp, boardModel, designOf } from '../state.ts';
 import { fx, esc, cls, sgn, eyebrowH } from './fmt.ts';
 import type { I18nKey } from './fmt.ts';
+import { odFree, odHandle, odBody, odBar } from '../orderstate.ts';
 
 /** Estado de interfaz del método por ángulos (ver el encabezado). `rep` es qué
  *  se mira de la pieza activa: -1 la MEDIA de los reportes marcados (solo
@@ -34,24 +35,68 @@ export const angUI: {
   bow: false,
 };
 
+/** Lo que enseña «¿Lo explica el pandeo?», calculado UNA vez: el panel lo pinta
+ *  y «Compensar solo el resto» lo consume, así que no pueden discrepar.
+ *  `kind` dice por qué no hay tabla (sin lote ligado o pandeo apagado). */
+export type BowView =
+  | { kind: 'nolink'; bname: string }
+  | { kind: 'off'; bname: string }
+  | {
+    kind: 'ok'; bname: string; prof: BowProfile;
+    /** el tablero con el que se dobló (o el declarado, sin pieza) */
+    board: Model; src: Variant;
+    band: NonNullable<ReturnType<typeof E.bowScanBand>>;
+    X: E.BowExplain;
+    /** el informe con la lectura SIN pandeo (`measInt − pred` por doblez, y
+     *  `null` donde falta la lectura o la predicción): su `rec` es lo que pide
+     *  la columna «Resto». `null` si ningún doblez trae lectura y predicción. */
+    fixed: AngleSummary | null;
+  };
+
+/** `S` es lo que se mira (la media o el reporte elegido de la pieza, o el
+ *  borrador). Lee, no escribe: no toca ST ni gasta deshacer. */
+export function bowView(M: Model, S: AngleSummary): BowView {
+  const ds = angleDs();
+  const src = ds && ds.board
+    ? ST.variants.find(v => v.id === ds.board!.vid) || V() : draftBoard();
+  const vid = ds && ds.board ? ds.board.vid : src.id;
+  const bname = ds && ds.board ? ds.board.name : src.name;
+  const pid = ST.bow.link[vid];
+  const prof = pid ? ST.bow.profiles.find(p => p.id === pid) : undefined;
+  if (!prof || !E.bowItemsOf(prof)) return { kind: 'nolink', bname };
+  if (!ST.bow.on) return { kind: 'off', bname };
+  const B = ds ? boardModel(ds) : (src === V() ? M : E.effectiveModel(src));
+  const band = E.bowScanBand(B, prof);
+  if (!band) return { kind: 'nolink', bname };
+  /* La desviación se pasa en la convención del escáner: medido − diseño, + =
+     más abierto. `AngleRow.dev` va al revés (plano − medido, + = sobredoblado),
+     así que se usa `measInt − refInt`. */
+  const X = E.bowExplain(S.rows.map(r => (r.measInt === null ? null : r.measInt - r.refInt)),
+                         band, M.tol.angle);
+  const reading = S.rows.map((r, i) => {
+    const p = X.rows[i]?.pred;
+    return r.measInt === null || p === null || p === undefined ? null : r.measInt - p;
+  });
+  /* El MISMO `angleReport` y la misma compensación completa que usan el resto
+     de botones de «Por ángulos» (`angComp()`): no hay otra fórmula ni otro signo. */
+  const fixed = reading.some(x => x !== null)
+    ? E.angleReport(B, ST.plan, reading, angComp(), E.orientations(B),
+                    ds ? designOf(ds) : nominalModel())
+    : null;
+  return { kind: 'ok', bname, prof, board: B, src, band, X, fixed };
+}
+
 /** «¿LO EXPLICA EL PANDEO?»: la desviación que se mira contra la que el lote
  *  de pandeo ligado al TABLERO con que se dobló finge en el escáner. Lee, no
  *  escribe: no toca ST ni gasta deshacer. Ver bowExplain() en engine/bowscan.ts. */
 function bowBlock(M: Model, S: AngleSummary): string {
-  const ds = angleDs();
-  const vid = ds && ds.board ? ds.board.vid : draftBoard().id;
-  const bname = ds && ds.board ? ds.board.name : draftBoard().name;
-  const pid = ST.bow.link[vid];
-  const prof = pid ? ST.bow.profiles.find(p => p.id === pid) : undefined;
+  const bv = bowView(M, S);
   const hint = (k: I18nKey, c = ''): string =>
-    `<div class="hintline ${c}">${T(k).replace('{b}', `<b>${esc(bname)}</b>`)}</div>`;
-  if (!prof || !E.bowItemsOf(prof)) return hint('angBowNoLink', 'v-warn');
-  if (!ST.bow.on) return hint('angBowOff', 'v-warn');
-  const B = ds ? boardModel(ds) : (draftBoard() === V() ? M : E.effectiveModel(draftBoard()));
-  const band = E.bowScanBand(B, prof);
-  if (!band) return hint('angBowNoLink', 'v-warn');
+    `<div class="hintline ${c}">${T(k).replace('{b}', `<b>${esc(bv.bname)}</b>`)}</div>`;
+  if (bv.kind === 'nolink') return hint('angBowNoLink', 'v-warn');
+  if (bv.kind === 'off') return hint('angBowOff', 'v-warn');
+  const { prof, X } = bv, bname = bv.bname;
   const tol = M.tol.angle;
-  const X = E.bowExplain(S.rows.map(r => r.dev), band, tol);
   const vk: Record<E.BowVerdict, [I18nKey, string]> = {
     none: ['angBowNone', 'v-dim'], ok: ['angBowOk', 'v-ok'], yes: ['angBowYes', 'v-ok'],
     partly: ['angBowPartly', 'v-warn'], no: ['angBowNo', 'v-bad'],
@@ -73,7 +118,20 @@ function bowBlock(M: Model, S: AngleSummary): string {
     <div class="tw mt6"><table class="angbow"><thead><tr><th scope="col">${T('nBend')}</th>
       <th scope="col">${T('angBowColMeas')}</th><th scope="col">${T('angBowColPred')}</th>
       <th scope="col">${T('angBowColResid')}</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="hintline">${T('angBowNote')}</div>`;
+    <div class="hintline">${T('angBowNote')}</div>
+    ${bowRest(bv)}`;
+}
+
+/** «Compensar solo el resto» y lo que dice debajo. Con veredicto «sí lo explica»
+ *  el botón queda secundario y el texto dice que no hace falta compensar; con
+ *  `none` (sin lecturas) o sin lectura aprovechable, deshabilitado. */
+function bowRest(bv: Extract<BowView, { kind: 'ok' }>): string {
+  const v = bv.X.verdict;
+  const off = v === 'none' || !bv.fixed;
+  const explained = v === 'yes' || v === 'ok';
+  return `<div class="row mt6"><button class="btn sm grow ${explained ? '' : 'pri'}" data-a="angbowrec"
+      ${off ? 'disabled' : ''}>${T('angBowRest')}</button></div>
+    <div class="hintline">${T(explained ? 'angBowRestNo' : 'angBowRestNote')}</div>`;
 }
 
 /** El TABLERO DECLARADO del borrador (sin pieza todavía): el modelo de Modelar
@@ -264,7 +322,7 @@ export function angPane(M: Model): string {
         ? '' : `<span class="spr" title="${esc(T('angSpreadTip'))}">r ${fx(rm.spread, 2)}</span>`}${rm.noise
         ? `<span class="spr v-warn" title="${esc(T('angNoiseTip'))}">${T('angNoiseTag')}</span>` : ''}`;
     return `<tr class="clk ${i === ST.sel ? 'sel' : ''}" data-r="${i}" ${i === ST.sel ? 'aria-current="true"' : ''}>
-      <td><input type="text" class="angnm" data-apn="${i}" data-orig="${esc(ST.plan.names[i] || '')}" maxlength="24"
+      <td>${odFree() ? odHandle(i) : ''}<input type="text" class="angnm" data-apn="${i}" data-orig="${esc(ST.plan.names[i] || '')}" maxlength="24"
         value="${esc(ST.plan.names[i] || '')}" placeholder="B${i + 1}" aria-label="${esc(T('angNameOf').replace('{b}', 'B' + (i + 1)))}"></td>
       <td><input type="text" inputmode="decimal" class="angin plan" ${bad(pv)} data-apv="${i}" data-orig="${pv ?? ''}"
         value="${pv === null || pv === undefined ? '' : +(+pv).toFixed(3)}" placeholder="${fx(r.refInt, 2)}"
@@ -276,7 +334,7 @@ export function angPane(M: Model): string {
       <td class="angrc" title="${esc(T('angBoardNow'))}: ${fx(rm.board, 2)}°">${rm.measInt === null
         ? `<span class="v-dim">${fx(rm.board, 2)}</span>`
         : `${fx(rm.rec, 2)}<span class="corr" title="${esc(T('angCorrTip'))}">Δ ${sgn(rm.recDelta, 2)}</span>`}</td></tr>`;
-  }).join('');
+  });
   /* LA LISTA DE REPORTES: una fila para la media y una por reporte */
   let lista = '';
   if (ds) {
@@ -323,7 +381,8 @@ export function angPane(M: Model): string {
       : `<div class="hintline">${T('angMachNone')}</div>`}`;
   const flow = `<div class="angflow">${chip('plan', 'angPlan', 'angPlanTip')}<span>·</span>${chip('rep', 'angRep', 'angRepTip')}<span>→ Δ →</span>${chip('brd', 'angBoard', 'angBoardTip')}</div>
       <div>${T('angFlowHint')}</div>
-      <div>${T('angAdjHint')}</div>`;
+      <div>${T('angAdjHint')}</div>
+      <div>${T('kbdNote')}</div>`;
   /* TRES BLOQUES, en el orden en que se trabaja: se teclean los DATOS, se mira
      el RESULTADO, y solo entonces se APLICA al tablero. Antes eran una sola
      columna de treinta controles y el botón que escribe en el tablero quedaba
@@ -339,11 +398,12 @@ export function angPane(M: Model): string {
     <input type="text" id="angname" class="angname" data-ann="1" value="${esc(nm)}" maxlength="80">
     ${lista}
     ${sw('anginmode', 'angInMode', angUI.inMode === 'adj', 'angInAbs', 'angInAdj')}
-    <div class="tw mt6"><table class="angtab"><colgroup><col class="c0"><col class="c1"><col class="c2"><col class="c3"><col class="c4"></colgroup><thead><tr><th scope="col">${T('nBend')}</th>
+    <div class="tw mt6"><table class="angtab ${odFree() ? 'odfree' : ''}"><colgroup><col class="c0"><col class="c1"><col class="c2"><col class="c3"><col class="c4"></colgroup><thead><tr><th scope="col">${T('nBend')}</th>
       <th scope="col" class="hplan" title="${esc(T('angPlanTip'))}">${T('angPlan')}</th>
       <th scope="col" class="hrep" title="${esc(T('angRepTip') + ' · ' + T(angUI.inMode === 'adj' ? 'angInAdj' : 'angInAbs'))}">${angUI.inMode === 'adj' ? T(ds && rep < 0 ? 'angAdjMeanCol' : 'angAdjCol') : ds && rep < 0 ? T('angMeanCol') : T('angRep')}</th>
       <th scope="col" title="${esc(T(angUI.inMode === 'adj' ? 'angAdjOutTip' : 'angDeltaTip'))}">${T(angUI.inMode === 'adj' ? 'angAdjOut' : 'angDevCol')}</th>
-      <th scope="col" class="hbrd" title="${esc(T('angBoardTip'))}">${T('angBoardNew')}</th></tr></thead><tbody>${body}</tbody></table></div>
+      <th scope="col" class="hbrd" title="${esc(T('angBoardTip'))}">${T('angBoardNew')}</th></tr></thead><tbody>${odBody(M, body, 5)}</tbody></table></div>
+    ${odBar(M)}
     <div class="row mt6"><button class="btn sm grow" data-a="angnom" title="${esc(T('angNomTip'))}">${T('angNom')}</button></div>
     ${S.planMissing > 0 ? `<div class="hintline v-warn">${T('angPlanMissing').replace('{n}', String(S.planMissing))}</div>` : ''}
     ${noisy ? `<div class="hintline v-warn">${T('angNoiseWarn').replace('{n}', String(noisy)).replace('{m}', String(nUsed))}</div>` : ''}

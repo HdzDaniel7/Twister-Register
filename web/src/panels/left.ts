@@ -3,13 +3,14 @@
    panel de "qué modelo y cómo se ve", separado del bloque de abajo que es
    "qué contiene ese modelo".
    ========================================================================= */
+import { deferred } from '../app/busy.ts';
 import * as E from '../engine.ts';
 import { T } from '../i18n.ts';
 import type { Variant } from '../types.ts';
 import { shopShow, SHOP_ORDER } from '../i18n/axes.ts';
 import type { Frame } from '../types.ts';
 import { piName, pivotName } from '../pivotlabel.ts';
-import { ST, pivotK, LAYER_DEF, refModel, heldOfVariant, heldOn, pivotShown, plAtText, devOf } from '../state.ts';
+import { ST, LAYER_DEF, refModelFree, physModel, heldOfVariant, heldOn, refHeldOn, shownShift, pivotShown, plAtText, devOf } from '../state.ts';
 import type { Proc } from '../types.ts';
 import { $, fx, esc, cls, nfield, srcTag, fold, eyebrowH } from './fmt.ts';
 import { ptStyleBody } from './ptstyle.ts';
@@ -55,19 +56,12 @@ function stpAviso(): string {
  *  global ignora los campos, así que escribir el nombre no cambia de modelo
  *  por debajo. */
 function vcard(v: Variant): string {
-  const ref = refModel();
   const act = v.id === ST.active, isref = v.id === ST.ref;
-  /* Con «comparar contra: sujeta», ESTA variante también se mide sujeta. Medir
-     una libre contra otra sujeta mezcla dos cosas —la diferencia de diseño y lo
-     que el fixture le hace a la barra— y el número resultante no contesta
-     ninguna de las dos preguntas. */
-  const vm = heldOn() && ST.restraint.refHeld
-    ? heldOfVariant(v).model : E.effectiveModel(v);
+  const vm = physModel(v);
   const nd = v.deltas.reduce((a, d) => a + E.DELTA_KEYS.filter(k => d[k]).length, 0);
-  let shift = 0;
-  if (!isref) {
-    shift = E.farShift(E.piShift(vm, ref, ST.anchor, pivotK(), ST.datums));
-  }
+  /* La cifra es la de las dos barras QUE SE VEN —libres, pandeadas o sujetas—:
+     ver `shownShift()` */
+  const shift = isref ? 0 : E.farShift(shownShift(v));
   return `<div class="ds ${act ? 'act' : ''}" data-vsel="${v.id}">
       <div class="top">
         <input type="checkbox" data-vv="${v.id}" ${v.visible ? 'checked' : ''}>
@@ -108,7 +102,9 @@ function bowLink(v: Variant): string {
  *  sin tener que activarlo. Solo el peor: la lista entera está en el 3D, con un
  *  rombo en cada sitio. */
 function choque(v: Variant): string {
-  if (!heldOn()) return '';
+  /* solo si la forma sujeta está en pantalla: avisar del choque de una barra que
+     no se ve —«Libre» y sin su capa— se leía como que chocaba la dibujada */
+  if (!heldOn() || !(refHeldOn() || ST.layers.held.on)) return '';
   const c = heldOfVariant(v).clash[0];
   if (!c) return '';
   const quien = (c.pin ? ST.pins[c.k] : ST.fixture[c.k])?.name || '?';
@@ -125,7 +121,7 @@ function frameOpts(cur: Frame): string {
 }
 
 function pivotOptions(): string {
-  const np = E.fk(refModel()).pis.length;
+  const np = E.fk(refModelFree()).pis.length;
   return [...Array(np)].map((_, i) => {
     return `<option value="${i}" ${ST.place.pivot === i ? 'selected' : ''}>${piName(i, np)}${i === 0 ? ' ' + T('pivSufP0') : i === np - 1 ? ' ' + T('pivSufPE') : ''}</option>`;
   }).join('');
@@ -133,6 +129,7 @@ function pivotOptions(): string {
 
 /* ========================================================= panel izquierdo */
 export function renderLeft(): void {
+  if (deferred('left', renderLeft)) return;
   /* Un cajón por menú. Antes esto era una columna fija de 250 px con las
      cinco cosas apiladas, y el usuario pagaba ese ancho SIEMPRE aunque casi
      todo ahí dentro se toca una vez y se olvida: capas, colocación, extremo
@@ -173,8 +170,10 @@ function fakeBlock(): string {
   const p: Proc = ST.proc;
   const redonda = !!ST.model && ST.model.section.kind === 'round';
   const rr = (k: keyof Proc, lab: string, min: number, max: number, st: number, suf: string): string =>
+    /* El tope del deslizador no recorta en silencio un valor que llegó de fuera
+       (la recuperación estimada puede pasar de 4 %): se amplía hasta cubrirlo. */
     `<label>${lab}</label><div class="rangerow">
-    <input type="range" data-pr="${k}" min="${min}" max="${max}" step="${st}" value="${p[k]}"
+    <input type="range" data-pr="${k}" min="${min}" max="${p[k] > max ? Math.ceil(p[k]) : max}" step="${st}" value="${p[k]}"
       aria-label="${esc(lab)}">
     <span class="val">${p[k]}${suf || ''}</span></div>`;
   return `<div class="grp fake">${eyebrowH('formula-fake', T('fakeTitle'), T('formula'))}<div class="body">
@@ -208,6 +207,8 @@ const DRAWERS: Record<string, () => string> = {
        <!-- lo que en la cabecera de un teléfono no cabe -->
        <button class="btn ${ST.mode === 'comp' ? 'pri' : ''}" data-md="comp" ${ST.mode === 'comp' ? 'aria-current="true"' : ''}
          title="${esc(T('modeCompTip'))}">${T('modeComp')}</button>
+       <button class="btn ${ST.mode === 'study' ? 'pri' : ''}" data-md="study" ${ST.mode === 'study' ? 'aria-current="true"' : ''}
+         title="${esc(T('modeStudyTip'))}">${T('modeStudy')}</button>
        <button class="btn" data-a="report">${T('bRep')}</button>
        ${MENUS.map(([k, lab]) => `<button class="btn" data-dr="${k}">${T(lab)}</button>`).join('')}
      </div>

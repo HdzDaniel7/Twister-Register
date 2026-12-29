@@ -35,10 +35,11 @@ import * as E from './engine.ts';
 import { I18N, LANG } from './i18n.ts';
 import {
   ST, REF, loadModel, commandModel, placedPath, shownPath, shownModel, heldResult, heldOfVariant,
+  formUnder, shownFormOf, heldSlots, sbFromPieces,
   refModel, refModelFree,
 } from './state.ts';
 import {
-  initScene, fitView, setOnPick, setOnResize, onResize, markDirty, rebuildScene, renderer, scene, camera,
+  initScene, fitView, setOnPick, setOnPrePick, setOnResize, onResize, markDirty, rebuildScene, renderer, scene, camera,
   drawGizmo, drawLabels, groupHost, groups, captureViews, showFault,
   edgesRef, edgesGeometry,
 } from './scene.ts';
@@ -46,8 +47,9 @@ import { drawRibbon, bindRibbon, setOnRibbonSelect } from './ribbon.ts';
 import { reportHtml } from './report.ts';
 import * as PT from './ptstate.ts';
 import { renderAll, refresh, selectBend } from './app/render.ts';
-import { importCsvText, importCsvBatch, openError } from './app/files.ts';
-import { initHistory, markSaved, isDirty } from './app/history.ts';
+import { importCsvText, importCsvBatch, openError, viewPrefs, applyView } from './app/files.ts';
+import { studyUI, studyBars } from './studystate.ts';
+import { initHistory, markSaved, isDirty, currentDoc, applyDoc } from './app/history.ts';
 import { bindBusy, BUSY } from './app/busy.ts';
 import { PACE } from './scene/stage.ts';
 import { useTheme, bindScheme } from './app/theme.ts';
@@ -58,9 +60,20 @@ import { bindBow } from './app/events/bow.ts';
 import { bindKeyboard } from './app/events/keyboard.ts';
 import { bindGrips } from './app/events/grips.ts';
 import { bindSignKey } from './app/events/sign.ts';
+import { bindSections } from './app/feat/sections.ts';
+import { bindFaces } from './app/feat/faces.ts';
+import { bindLevers } from './app/feat/levers.ts';
+import { bindPool } from './app/feat/pool.ts';
+import { bindLot } from './app/feat/lot.ts';
+import { bindSheet } from './app/feat/sheet.ts';
+import { bindMaterial } from './app/feat/material.ts';
+import { bindEnds } from './app/feat/ends.ts';
+import { bindOrder } from './app/feat/order.ts';
+import { studyPick } from './scene/feat/faces.ts';
 import { ptUI, ptResult } from './ptstate.ts';
 import { angUI } from './panels/angles.ts';
 import { proxUI } from './proxstate.ts';
+import { condUI } from './condstate.ts';
 
 /* Todas las escuchas son por delegación sobre document.body, así que da igual
    cuántas veces se reconstruyan los paneles: se enganchan una sola vez, aquí,
@@ -73,12 +86,14 @@ function bind(): void {
   bindKeyboard();
   bindGrips();
   bindSignKey();
+  bindSections(); bindFaces(); bindLevers(); bindPool(); bindLot(); bindSheet(); bindMaterial(); bindEnds(); bindOrder();
   bindScheme();
   bindPhone();
 
   bindRibbon();
   setOnRibbonSelect(selectBend);
   setOnPick(i => selectBend(i));
+  setOnPrePick(studyPick);
   setOnResize(drawRibbon);
 }
 
@@ -140,6 +155,11 @@ document.addEventListener('DOMContentLoaded', boot);
 /** Forma del objeto de depuración: vive solo aquí, un cast puntual sobre
  *  `window` no necesita una declaración global nueva. */
 type DebugExports = {
+  /* guardar y abrir sin diálogo, y el borrador del modo Estudio */
+  saveDoc: typeof currentDoc; loadDoc: typeof applyDoc; viewPrefs: typeof viewPrefs; applyView: typeof applyView;
+  studyUI: typeof studyUI; studyBars: typeof studyBars;
+  condUI: typeof condUI; formUnder: typeof formUnder; shownFormOf: typeof shownFormOf;
+  heldSlots: typeof heldSlots; sbFromPieces: typeof sbFromPieces;
   angUI: typeof angUI; ptUI: typeof ptUI; proxUI: typeof proxUI; ptResult: typeof ptResult;
   ST: typeof ST; E: typeof E; I18N: typeof I18N; LANG: typeof LANG;
   renderAll: typeof renderAll; refresh: typeof refresh; REF: typeof REF;
@@ -205,11 +225,13 @@ type DebugExports = {
 /* `renderer` se lee por getter porque initScene() lo asigna DESPUÉS de que
    este módulo se evalúe: copiarlo aquí guardaría el undefined de arranque. */
 if (typeof window !== 'undefined') (window as unknown as { BARCOMP: DebugExports }).BARCOMP = {
+  condUI, formUnder, shownFormOf, heldSlots, sbFromPieces,
   angUI, ptUI, proxUI, ptResult, ST, E, I18N, LANG, renderAll, refresh, REF, drawGizmo, drawLabels, groupHost, groups,
   rebuildScene, markDirty, importCsvText, importCsvBatch, openError, commandModel,
   placedPath, shownPath, shownModel, heldResult, heldOfVariant, refModel, refModelFree,
   captureViews, reportHtml, onResize, PT, BUSY, PACE,
   edgesRef, edgesGeometry,
+  saveDoc: currentDoc, loadDoc: applyDoc, viewPrefs, applyView, studyUI, studyBars,
   get renderer() { return renderer; },
   get scene() { return scene; },
   /* la cámara, como el renderer y por lo mismo: initScene() la asigna después.

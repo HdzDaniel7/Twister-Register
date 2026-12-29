@@ -8,6 +8,7 @@
    ángulo de plano daría por bueno un doblez de canto completamente fuera).
    Sin pieza medida, y con la activa distinta de la referencia, muestra el Δ
    desvío entre variantes.                                                   */
+import { deferred } from './app/busy.ts';
 import * as E from './engine.ts';
 import { ST, activeDataset, refModel, shownModel, devOf } from './state.ts';
 import { T } from './i18n.ts';
@@ -98,6 +99,7 @@ function drawColumns(g: CanvasRenderingContext2D, C: Tokens, F: Frame,
 }
 
 export function drawRibbon(): void {
+  if (deferred('ribbon', drawRibbon)) return;
   const cv = $<RibbonCanvas>('#rbc');
   if (!cv || !ST.model) return;
   const dpr = Math.min(devicePixelRatio, 2), w = cv.clientWidth, h = cv.clientHeight;

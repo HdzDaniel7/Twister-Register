@@ -18,8 +18,9 @@ import { renderAll } from './render.ts';
 /** El umbral. 760 px y no 480: a 760 ya no caben el 3D y la tabla lado a
  *  lado, que es la razón entera del cambio, y ahí entra también una tableta
  *  en vertical. Casa con el `max-width` del reporte, que se eligió midiendo
- *  lo mismo. */
-export const PHONE_MQ = '(max-width:760px)';
+ *  lo mismo. Un teléfono acostado mide más de 760 de ancho pero no llega a
+ *  480 de alto: también es teléfono (su reparto, en css/short.css). */
+export const PHONE_MQ = '(max-width:760px), (max-height:480px) and (pointer:coarse)';
 
 /** Si la pantalla de AHORA es de teléfono. `matchMedia` puede no existir en
  *  un entorno de prueba sin ventana; ahí se mide el ancho a mano. */
@@ -88,6 +89,17 @@ function syncKbd(): void {
   if (!app) return;
   app.classList.toggle('kbd', ST.phone && escribible(document.activeElement));
 }
+/** Quitar la marca devuelve el 3D y corre el panel 300 px. Al tocar un botón con
+ *  el teclado abierto, eso pasaba ENTRE apretar y soltar: el clic caía en otro
+ *  sitio y el botón no hacía nada. Ponerla es inmediato; quitarla espera a que
+ *  el toque haya terminado. */
+const KBD_OFF_MS = 250;
+let kbdOff = 0;
+function followFocus(): void {
+  clearTimeout(kbdOff);
+  if (escribible(document.activeElement)) syncKbd();
+  else kbdOff = window.setTimeout(syncKbd, KBD_OFF_MS);
+}
 /** Engancha el umbral. Solo repinta al CRUZARLO: un `resize` de escritorio
  *  —arrastrar el borde de la ventana— no puede costar un `renderAll()` por
  *  fotograma. El lienzo WebGL ya se entera solo, por el ResizeObserver de
@@ -103,10 +115,10 @@ export function bindPhone(): void {
     vv.addEventListener('resize', syncAppH);
     vv.addEventListener('scroll', syncAppH);
   }
-  document.body.addEventListener('focusin', syncKbd);
+  document.body.addEventListener('focusin', followFocus);
   /* Un turno de espera al salirse: entre dos celdas el foco pasa por el body,
      y sin él la banda del 3D aparecería y desaparecería en cada salto. */
-  document.body.addEventListener('focusout', () => setTimeout(syncKbd, 0));
+  document.body.addEventListener('focusout', () => setTimeout(followFocus, 0));
   const w = window as { matchMedia?: typeof matchMedia };
   if (!w.matchMedia) return;
   const mq = matchMedia(PHONE_MQ);

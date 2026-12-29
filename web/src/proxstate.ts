@@ -28,7 +28,7 @@ import * as E from './engine.ts';
 import type { Model, PathSample, Variant } from './types.ts';
 import type { ProxAxis, ProxResult } from './engine/proximity.ts';
 import {
-  ST, V, REF, pivotK, refModelFree, placeMatrix, physModel, refHeldOn, shownFormOf,
+  ST, V, REF, placeMatrix, refHeldOn, shownFormOf, measForm, pathOf,
 } from './state.ts';
 
 export type ProxUI = {
@@ -45,25 +45,19 @@ export const proxUI: ProxUI = { on: false, a: '', b: '', axis: 'mag' };
 /** ¿Hay que dibujarlo? */
 export const proxVisible = (): boolean => proxUI.on && !!ST.model && ST.variants.length > 0;
 
-type Source = { model: Model; name: string; A: Matrix4 };
+type Source = { id: string; model: Model; name: string; A: Matrix4 };
 
-/** La pieza con ese id (variante o medida; '' = `fallback`) y su matriz de
- *  anclaje, la misma de build.ts. null si ya no existe. */
+/** La pieza con ese id (variante o medida) y su matriz, las mismas de la
+ *  escena. Con '' —o un id que ya no existe: se borró la barra del par— cae a
+ *  `fallback`. El id NO se borra de `proxUI`: deshacer el borrado lo recupera. */
 function source(id: string, fallback: () => Variant | null | undefined): Source | null {
-  const anchor = ST.anchor;
-  const ref = refModelFree();
   const v = ST.variants.find(x => x.id === id);
-  if (v) return { ...shownFormOf(v), name: v.name };
+  if (v) return { ...shownFormOf(v), id: v.id, name: v.name };
   const ds = ST.datasets.find(x => x.id === id);
-  if (ds) {
-    const act = ST.variants.find(x => x.id === ST.active && x.visible);
-    const Axf = act ? E.anchorTransform(physModel(act), ref, anchor, pivotK(), ST.datums) : new Matrix4();
-    return { model: ds.model, name: ds.name, A: Axf };
-  }
-  if (id !== '') return null;
+  if (ds) return { ...measForm(ds), id: ds.id, name: ds.name };
   const f = fallback();
   if (!f) return null;
-  return { ...shownFormOf(f), name: f.name };
+  return { ...shownFormOf(f), id: f.id, name: f.name };
 }
 const srcA = (): Source | null => source(proxUI.a, () => V());
 const srcB = (): Source | null => source(proxUI.b, () => REF());
@@ -83,11 +77,14 @@ export function placeSamples(S: PathSample[], M: Matrix4): PathSample[] {
 export type ProxState = {
   /** muestras de A como las dibuja la escena (grupo `root`, sin colocación) */
   samples: PathSample[];
-  /** el modelo de A (para su sección) */
+  /** el modelo de A (para su sección) y su longitud desarrollada */
   model: Model;
+  total: number;
   res: ProxResult;
   tol: number;
   nameA: string; nameB: string;
+  /** las barras que de verdad se compararon (tras caer a una válida) */
+  idA: string; idB: string;
 };
 
 let memoKey = '';
@@ -104,12 +101,14 @@ export function proxResult(): ProxState | null {
   const P = placeMatrix();
   const key = JSON.stringify([a.model.bends, a.model.tail, a.model.section, b.model.bends, b.model.tail,
     (a.model as { _bow?: unknown })._bow ?? null, (b.model as { _bow?: unknown })._bow ?? null,
-    a.A.elements, b.A.elements, P.elements, proxUI.axis, tol, ST.datums, refHeldOn()]);
+    a.A.elements, b.A.elements, P.elements, proxUI.axis, tol, ST.datums, refHeldOn(),
+    a.id, b.id, a.name, b.name]);
   if (memo && key === memoKey) return memo;
-  const sa = E.buildPath(a.model).samples, sb = E.buildPath(b.model).samples;
+  const pa = pathOf(a.model), sa = pa.samples, sb = pathOf(b.model).samples;
   const res = E.proximity(placeSamples(sa, P.clone().multiply(a.A)), placeSamples(sb, P.clone().multiply(b.A)),
                           proxUI.axis, tol);
-  memo = { samples: placeSamples(sa, a.A), model: a.model, res, tol, nameA: a.name, nameB: b.name };
+  memo = { samples: placeSamples(sa, a.A), model: a.model, total: pa.total, res, tol,
+           nameA: a.name, nameB: b.name, idA: a.id, idB: b.id };
   memoKey = key;
   return memo;
 }

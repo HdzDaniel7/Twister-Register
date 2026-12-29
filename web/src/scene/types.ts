@@ -4,7 +4,8 @@
    informe de la tarea para cuáles convendría compartir.
    ========================================================================= */
 import type * as E from '../engine.ts';
-import type { AnchorMode, Model, PathSample, Variant, State } from '../types.ts';
+import type { Model, PathSample, Variant, State } from '../types.ts';
+import type { Settled } from '../engine.ts';
 import type { Vector3, Matrix4, BufferGeometry, Material } from 'three';
 
 /** Lo que devuelve E.buildPath(): muestreo del eje neutro + longitud total. */
@@ -12,7 +13,8 @@ export type Path = ReturnType<typeof E.buildPath>;
 /** Colorea una muestra del barrido; null = color plano por defecto. */
 export type DevFn = (q: PathSample, i: number) => number[];
 /** Una variante ya anclada y con su trayectoria calculada, lista de dibujar. */
-export type ShownEntry = { v: Variant; m: Model; A: Matrix4; path: Path; pis: Vector3[] };
+export type ShownEntry = { v: Variant; m: Model; A: Matrix4; path: Path; pis: Vector3[];
+  /** solo en la lista `held`: lo que resolvió el solver */ hr?: Settled };
 /** Etiqueta HTML flotante anclada a un punto 3D (cifras de desviación). */
 export type ExtraLabel = { p: Vector3; txt: string; color: string; /** p ya está en coordenadas del taller: no se le aplica la colocación */ world?: boolean };
 /** Callback de picking: índice de PI clicado (o -1). */
@@ -28,10 +30,6 @@ export type GizmoArm = { k: 'x' | 'y' | 'z'; tok: string; x: number; y: number; 
  *  visibles con su trayectoria. Se arma una vez por reconstrucción. */
 export type SceneCtx = {
   M: Model; L: State['layers'];
-  /* la referencia y el extremo fijo con los que se anclaron las variantes:
-     van en el contexto porque la capa `diff` compara contra los MISMOS que
-     usó la construcción de `shown`, no contra lo que diga ST más tarde. */
-  ref: Model; anchor: AnchorMode;
   shown: ShownEntry[]; act: ShownEntry | null;
   /* Las mismas variantes visibles, pero con la forma que toman SUJETAS por los
      pines. Vacío con el amarre apagado o con su capa apagada: calcular la forma

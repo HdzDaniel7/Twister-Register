@@ -62,6 +62,17 @@ import type { Lims } from '../types.ts';
  *    la tenga la teclee. Con 0 el aviso de la pestaña Sección sigue diciendo,
  *    con palabras, que el programa NO lo juzga. Solo mira tubo REDONDO: la
  *    regla del diámetro no significa nada en un rectangular hueco.
+ *
+ *  · `solidRfac` — radio INTERIOR mínimo de una barra MACIZA, en veces la
+ *    medida que queda en el plano de doblado (diámetro en la redonda, ancho en
+ *    un doblez de canto, espesor en uno de plano). **Provisional, de fábrica 2:
+ *    es el orden de magnitud de las tablas de CHAPA de aluminio 6061-T6, que
+ *    publican de 1 a 4 veces el espesor y crecen con él; no es un dato de barra
+ *    ni de este taller.** Un trozo de prueba manda. 0 = no vigilar. Es un AVISO
+ *    de material y no entra en `Feasibility.ok`: con un temple más blando la
+ *    pieza se dobla. Se compara el radio interior (`radius − h/2`), mientras que
+ *    el del tubo compara el de línea media contra el diámetro, por convenio de
+ *    tubo; no se unifican.
  */
 export const LIMS_DEFAULT: Lims = {
   axisMin: 1.0,
@@ -69,13 +80,14 @@ export const LIMS_DEFAULT: Lims = {
   scaleMin: 0.25,
   straightMin: 25,
   tubeRfac: 0,
+  solidRfac: 2,
 };
 
 /** Qué se sigue esperando para dejar de llamar provisional a cada uno. Lo
  *  consume la pantalla: un umbral tecleado a ojo y uno medido se ven igual, y
  *  la diferencia importa cuando alguien discute un rechazo. */
 export const LIMS_PENDING: Record<keyof Lims, string> = {
-  axisMin: 'A.6', piMin: 'A.6', scaleMin: '', straightMin: 'B.2', tubeRfac: 'C.8',
+  axisMin: 'A.6', piMin: 'A.6', scaleMin: '', straightMin: 'B.2', tubeRfac: 'C.8', solidRfac: 'C.4',
 };
 
 /** El rango admisible de cada uno: `[min, max]`, ambos incluidos.
@@ -93,13 +105,14 @@ export const LIMS_RANGE: Record<keyof Lims, [number, number]> = {
   scaleMin: [0, 1],
   straightMin: [0, 500],
   tubeRfac: [0, 20],
+  solidRfac: [0, 20],
 };
 
 export const LIMS_KEYS = Object.keys(LIMS_DEFAULT) as (keyof Lims)[];
 
 /** Cuántos decimales tiene sentido teclear en cada uno. */
 export const LIMS_STEP: Record<keyof Lims, number> = {
-  axisMin: 2, piMin: 2, scaleMin: 2, straightMin: 1, tubeRfac: 2,
+  axisMin: 2, piMin: 2, scaleMin: 2, straightMin: 1, tubeRfac: 2, solidRfac: 2,
 };
 
 /** Un valor suelto, dejado dentro de su rango. `NaN`, `Infinity` y lo que no

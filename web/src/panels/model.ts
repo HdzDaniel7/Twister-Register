@@ -9,6 +9,7 @@ import type { DeltaKey, Model } from '../types.ts';
 import { coinBtn, isCoin } from '../pivotlabel.ts';
 import { ST, V } from '../state.ts';
 import { fx, esc, nfield, oriTag, eyebrowH } from './fmt.ts';
+import { odFree, odHandle, odBody, odBar } from '../orderstate.ts';
 
 /** Lo que impide fabricar la pieza, dicho con palabras y con los dobleces
  *  nombrados. Cadena vacía si no hay nada que decir, que es el caso normal.
@@ -22,7 +23,13 @@ import { fx, esc, nfield, oriTag, eyebrowH } from './fmt.ts';
  *  motivo. Por eso el hueco `#fabnote` se pinta siempre, aunque vaya vacío. */
 export function feasNote(M: Model): string {
   const f = E.feasibility(M, ST.lims);
-  if (f.ok) return '';
+  /* Una sola línea corta para la barra maciza: es aviso de material, no entra
+     en `ok` ni usa `role=alert`, y en teléfono el alto es oro. El detalle vive
+     en la pestaña Sección. */
+  const solida = f.tightSolid.length
+    ? `<div class="hintline v-warn">${T('fabSolid').replace('{b}',
+        f.tightSolid.map(i => `B${i + 1}`).join(', '))}</div>` : '';
+  if (f.ok) return solida;
   const bs = (ix: number[]): string => ix.map(i => `B${i + 1}`).join(', ');
   const partes: string[] = [];
   /* La recta negativa va primero y aparte: no es un umbral que se pueda
@@ -54,7 +61,7 @@ export function feasNote(M: Model): string {
       .replace('{n}', String(ST.lims.tubeRfac))
       .replace('{r}', pedidos.join(' / ')));
   }
-  return `<div role="alert" class="warnbox mb6">${T('fabHead')} ${partes.join(' ')}</div>`;
+  return `<div role="alert" class="warnbox mb6">${T('fabHead')} ${partes.join(' ')}</div>${solida}`;
 }
 
 /* --- pestaña MODELO ----------------------------------------------------- */
@@ -112,7 +119,7 @@ export function paneModel(M: Model): string {
     const hasD = E.DELTA_KEYS.some(k => v.deltas[i][k]);
     const bb = base[i];
     return `<tr class="clk ${i === ST.sel ? 'sel' : ''} ${hasD ? 'hasd' : ''} ${isCoin(i + 1, M.bends.length + 2) ? 'coin' : ''}" data-r="${i}">
-      <td>${coinBtn(i + 1, M.bends.length + 2)}B${i + 1}</td><td>${oriTag(ori[i], redonda)}</td>
+      <td>${coinBtn(i + 1, M.bends.length + 2)}${odFree() ? odHandle(i) : 'B' + (i + 1)}</td><td>${oriTag(ori[i], redonda)}</td>
       ${/* El rojo mira la recta EFECTIVA, que es la que hay que fabricar y la
            misma que juzga feasNote(): con un Δ de ángulo la recta de la pieza
            se acorta y el campo sigue enseñando la de la base, así que el aviso
@@ -132,7 +139,7 @@ export function paneModel(M: Model): string {
       <td class="v-dim" data-cell="arc">${fx(LEN[i].arc, 2)}</td>
       <td data-cell="cum">${fx(LEN[i].cum, 2)}</td>
       </tr>`;
-  }).join('');
+  });
 
   const d = T('dcol');
   /* la tabla ocupa todo el ancho, así que la cabecera del modelo va en banda
@@ -167,7 +174,7 @@ export function paneModel(M: Model): string {
   </div></div>
   <div class="grp">${eyebrowH('modelnotes', `${T('bends')}<span class="n">${M.bends.length}</span>`, [T('lenNote'), T('kbdNote'), T('note'), T('twnote')].join('<br>'))}<div class="body">
     <div id="fabnote">${fab}</div>
-    <div class="tw"><table class="lra"><thead><tr>
+    <div class="tw"><table class="lra ${odFree() ? 'odfree' : ''}"><thead><tr>
       <th scope="col">${coinBtn(0, M.bends.length + 2)}${T('nBend')}</th><th scope="col">${T('ori')}</th>
       <th scope="col">${T('straight')}</th>
       <th scope="col" class="dcol" title="${esc(T('dStraightTip'))}">${d}</th>
@@ -175,8 +182,8 @@ export function paneModel(M: Model): string {
       <th scope="col">${T('ang')}</th><th scope="col" class="dcol" title="${esc(T('angSenseTip'))}">${d}</th>
       <th scope="col">${T('rad')}</th><th scope="col">${T('twist')}</th><th scope="col">${T('twlen')}</th>
       <th scope="col">${T('arcL')}</th>
-      <th scope="col" title="${esc(T('cutLenTip'))}">${T('cumL')}</th>
-      </tr></thead><tbody>${rows}</tbody>
+      <th scope="col" title="${esc(T('cutLenTip'))}">${T('cumL')}${odFree() ? ` <span class="u">${T('odByBar')}</span>` : ''}</th>
+      </tr></thead><tbody>${odBody(M, rows, 13)}</tbody>
       <tfoot><tr class="foot ${isCoin(M.bends.length + 1, M.bends.length + 2) ? 'coin' : ''}"><td>${coinBtn(M.bends.length + 1, M.bends.length + 2)}${T('tailRow')}</td><td></td>
         <td data-cell="tstr">${nfield('.5',
           `data-m="tail" title="${esc(T('tailFootTip'))}"
@@ -192,6 +199,7 @@ export function paneModel(M: Model): string {
         <td colspan="7"></td><td class="v-dim"></td>
         <td data-cell="dev" title="${esc(T('cutLenTip'))}">${fx(E.cutLength(M), 2)}</td></tr></tfoot>
       </table></div>
+    ${odBar(M)}
     <div class="row mt6"><button class="btn sm" data-a="addb">+ ${T('addBend')}</button>
       ${ST.sel >= 0 ? `<button class="btn sm" data-a="delb">✕ B${ST.sel + 1}</button>` : ''}
       <span class="grow"></span>
