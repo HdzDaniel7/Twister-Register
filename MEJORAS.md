@@ -24,9 +24,14 @@ En el teléfono, Estudio se abre desde ☰.
 
 **De dónde salen los ángulos.** Si hay una pieza medida, Relaciones y «Qué doblez mover» usan
 los ángulos **reales** del reporte de la pieza activa. Arriba, en «Cifras de», se cambia a otra
-pieza, al diseño o al tablero; cuando son los nominales, la pantalla lo dice. Si falta la lectura
+pieza, al diseño, al tablero o a lo compensado; cuando son los nominales, la pantalla lo dice. Si falta la lectura
 de un doblez, la suma que lo usa sale «—»: no se rellena con el nominal. En la Hoja, una fórmula
 sin nombre de barra sigue leyendo el diseño: escriba el de la pieza, `=SECCION("A";"mi pieza")`.
+
+**Diseño, real y compensado.** Cada sección y cada par de caras enseña las tres cifras juntas: lo
+que pide el plano, lo que salió y lo que hay que mandar a máquina para llegar. Lo compensado sale
+del reporte de ángulos (el mismo tablero que crearía «Por ángulos», sin tener que crearlo) o, si
+mira un modelo con Δ, de ese modelo. En la Hoja se cita como `"mi pieza · comp"`.
 
 ### Secciones
 Una sección es un grupo de dobleces que usted elige, seguidos o salteados, y que se suman

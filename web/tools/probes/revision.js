@@ -49,6 +49,10 @@
       for (const [tab, at] of [['ssec', 'data-sef'], ['sface', 'data-faf']]) {
         caReset(); caOpen(tab); redo();
         const sel = () => q(`#panes [${at}="bar"]`);
+        if (tab === 'ssec') click('[data-se="auto"]'); else click('[data-fa="ends"]');
+        const tr = ['tdes', 'treal', 'tcomp'].map(k => q(`#panes [data-trio="${k}"] .v`).textContent);
+        must(tr.every(x => /\d/.test(x)), tab + ': trío ' + tr);
+        must(!!q(`#panes [${at}="bar"] option[value="c:${ds.id}"]`), tab + ': falta lo compensado en la lista');
         must(sel().value === 'm:' + ds.id, tab + ' abre en ' + sel().value);
         must(!document.querySelector('#panes [data-secdesign]'), tab + ': aviso de diseño sobre la pieza');
         setval(`#panes [${at}="bar"]`, 'd:' + S().active);

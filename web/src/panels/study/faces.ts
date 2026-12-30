@@ -12,7 +12,7 @@ import { study, sense, studyUI, shownBar, bendName, legShort, faceName, refName,
 import type { Bar } from '../../studystate.ts';
 import { fx, nx, sgn, esc, eyebrowH } from '../fmt.ts';
 import type { I18nKey } from '../fmt.ts';
-import { barsTable, exportButtons, barPicker, fitNote } from './sections.ts';
+import { trioStats, barsTable, exportButtons, barPicker, fitNote } from './sections.ts';
 import type { BarRow } from './sections.ts';
 
 export const SHOWS: E.PairShow[] = ['angle', 'inner', 'acute', 'flat', 'edge', 'twist', 'gap'];
@@ -120,6 +120,7 @@ export function paneFaces(M: Model): string {
       `<label class="secnum"><span>${label}</span><input type="text" inputmode="decimal" data-neg="1" data-faf="${k}" value="${esc(studyUI[k])}"></label>`;
     const saved = study().pairs.some(p => p.id === studyUI.pair);
     result = `${miss}<div class="falist" role="radiogroup" aria-label="${esc(T('fac_result'))}">${list}</div>
+      ${showOk(studyUI.show, round) ? trioStats(bar, w => { const y = relIn(w, a, b).r; return y ? y[studyUI.show] : null; }, v => showText(studyUI.show, v)) : ''}
       <div class="row mt6">
         <label class="secnum fanm"><span>${T('sec_nameH')}</span><input type="text" data-faf="name" value="${esc(studyUI.name)}"></label>
         ${field('target', T('sec_target'))}${field('tol', T('sec_tol'))}

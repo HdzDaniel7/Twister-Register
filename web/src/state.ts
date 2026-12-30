@@ -1629,6 +1629,29 @@ export function applyAngleRec(ds: Dataset): string {
   return applyAngleRecRows(S.rows, src, ds.board.name || src.name);
 }
 
+/** La copia de `src` con lo recomendado en cada fila medida, SIN meterla al
+ *  documento. La comparten «crear tablero compensado» y el Estudio, que la mide
+ *  antes de crearla: así las dos cifras no pueden separarse. */
+function recVariant(rows: AngleSummary['rows'], src: Variant, name: string, color: string, id: string): Variant {
+  const w = E.cloneVariant(src, name, color, id);
+  w.visible = true;
+  E.syncDeltas(w);
+  for (const r of rows) {
+    if (r.measInt === null || !isFinite(r.rec) || r.i >= w.base.bends.length) continue;
+    const b0 = w.base.bends[r.i].angle;
+    E.setDelta(w, r.i, 'angle', E.bendDelta(b0, r.rec));
+  }
+  return w;
+}
+/** El tablero que crearía `applyAngleRec(ds)`, sin crearlo; `null` si la pieza
+ *  no es por ángulos o no trae ninguna lectura. */
+export function angleRecModel(ds: Dataset): Model | null {
+  const S = angleSummary(ds);
+  if (!S || !S.n || !ds.board) return null;
+  const src = ST.variants.find(v => v.id === ds.board!.vid) || V();
+  return E.effectiveModel(recVariant(S.rows, src, src.name, src.color, 'rec'));
+}
+
 /** El núcleo común de «tablero compensado»: clona `src` como `${base} · comp k`,
  *  escribe en su Δ de ángulo la recomendación de cada fila MEDIDA (`rows` de
  *  `angleReport`) y la deja activa y visible. Sirve tanto a una pieza ya creada
@@ -1642,14 +1665,7 @@ export function applyAngleRecRows(rows: AngleSummary['rows'], src: Variant, base
   let k = 1;
   while (ST.variants.some(v => v.name === `${base} · comp ${k}${suffix}`)) k += 1;
   const n = ST.variants.length;
-  const w = E.cloneVariant(src, `${base} · comp ${k}${suffix}`, VAR_COLORS[n % VAR_COLORS.length], newVid());
-  w.visible = true;
-  E.syncDeltas(w);
-  for (const r of rows) {
-    if (r.measInt === null || !isFinite(r.rec) || r.i >= w.base.bends.length) continue;
-    const b0 = w.base.bends[r.i].angle;
-    E.setDelta(w, r.i, 'angle', E.bendDelta(b0, r.rec));
-  }
+  const w = recVariant(rows, src, `${base} · comp ${k}${suffix}`, VAR_COLORS[n % VAR_COLORS.length], newVid());
   ST.variants.push(w);
   ST.active = w.id; ST.sel = -1;
   syncModel(); syncCommand();

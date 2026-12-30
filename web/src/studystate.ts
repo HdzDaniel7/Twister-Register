@@ -13,12 +13,13 @@ import * as E from './engine.ts';
 import type { FaceId, PairShow, PlaneRef, Sense, Study } from './engine.ts';
 import { T } from './i18n.ts';
 import type { Dataset, Model, Variant } from './types.ts';
-import { ST, V, REF, activeDataset } from './state.ts';
+import { ST, V, REF, activeDataset, angleRecModel, designOf } from './state.ts';
 
-export type BarKind = 'design' | 'board' | 'meas';
+export type BarKind = 'design' | 'board' | 'meas' | 'comp';
 /** Una barra que se puede medir con las definiciones del estudio. */
 export type Bar = {
-  /** 'd:v1' diseño · 'b:v1' tablero (diseño + Δ) · 'm:ds1' pieza medida */
+  /** 'd:v1' diseño · 'b:v1' tablero (diseño + Δ) · 'm:ds1' pieza medida ·
+   *  'c:ds1' el tablero compensado que pide el reporte de esa pieza */
   key: string; kind: BarKind; name: string; color: string;
   /** la forma RECTA entre dobleces: la del dato, sin pandeo ni amarre */
   model: Model;
@@ -59,6 +60,11 @@ export function studyBars(): Bar[] {
   for (const ds of ST.datasets) {
     out.push({ key: 'm:' + ds.id, kind: 'meas', name: ds.name, color: ds.color,
                model: ds.model, valid: validOf(ds), design: act.base });
+    const rec = angleRecModel(ds);
+    if (rec) {
+      out.push({ key: 'c:' + ds.id, kind: 'comp', name: ds.name, color: ds.color,
+                 model: E.straightModel(rec), valid: null, design: act.base });
+    }
   }
   return out;
 }
@@ -76,7 +82,6 @@ export function sectionIn(b: Bar, sec: E.StudySection): { v: number | null; miss
   const missing = [...r.missing, ...out];
   return { v: missing.length || !sec.members.length ? null : r.sum, missing };
 }
-export const barByKey = (key: string): Bar | null => studyBars().find(b => b.key === key) || null;
 
 export const study = (): Study => ST.ext.study;
 export const sense = (): Sense => ({ plusFlat: ST.ext.study.plusFlat, plusEdge: ST.ext.study.plusEdge });
@@ -143,6 +148,25 @@ export function shownBar(): Bar {
   const ds = activeDataset(), bars = studyBars();
   const meas = ds && bars.find(b => b.key === 'm:' + ds.id);
   return bars.find(b => b.key === studyUI.bar) || (meas && fits(meas) ? meas : bars[0]);
+}
+
+/** Las tres formas de la barra que se mira: lo que pide el plano, lo que salió y
+ *  lo que hay que mandar a máquina. Lo compensado sale del reporte de la pieza;
+ *  si se mira un modelo, o la pieza no es por ángulos, de los valores del modelo. */
+export function trioOf(b: Bar): { design: Bar; real: Bar | null; comp: Bar | null } {
+  const bars = studyBars(), id = b.key.slice(2), act = activeDataset();
+  const get = (key: string): Bar | null => bars.find(x => x.key === key) || null;
+  const model = b.kind === 'design' || b.kind === 'board';
+  const ds = model ? act : ST.datasets.find(d => d.id === id) || null;
+  const meas = ds && get('m:' + ds.id), rec = ds && get('c:' + ds.id);
+  const own = get('b:' + (model ? id : V().id));
+  const base = ds && !model ? designOf(ds) : undefined;
+  const design = get('d:' + (model ? id : V().id)) || bars[0];
+  return {
+    design: base ? { ...design, model: E.planModel(base, ST.plan) } : design,
+    real: meas && fits(meas) ? meas : null,
+    comp: (model ? own || rec : rec || own),
+  };
 }
 
 /** «T3»: el tramo recto número 3 (1 = entrada). */

@@ -10,7 +10,7 @@ import * as E from '../../engine.ts';
 import { T } from '../../i18n.ts';
 import { ST, REF } from '../../state.ts';
 import type { Model } from '../../types.ts';
-import { study, sense, studyBars, studyUI, shownBar, bendName, legShort, fits, validIn, sectionIn } from '../../studystate.ts';
+import { study, sense, studyBars, studyUI, shownBar, trioOf, bendName, legShort, fits, validIn, sectionIn } from '../../studystate.ts';
 import type { Bar } from '../../studystate.ts';
 import { fx, nx, sgn, esc, safeColor, eyebrowH } from '../fmt.ts';
 
@@ -53,7 +53,7 @@ const noFit = (b: Bar): string => T('sec_nofit').replace('{n}', String(b.model.b
 /** El aviso para la barra que se está mirando; vacío si casa. */
 export const fitNote = (b: Bar): string => (fits(b) ? '' : `<div class="hintline v-warn">${noFit(b)}</div>`);
 const kindName = (b: Bar): string =>
-  T(b.kind === 'design' ? 'sec_design' : b.kind === 'board' ? 'sec_board' : 'sec_piece');
+  T(b.kind === 'design' ? 'sec_design' : b.kind === 'board' ? 'sec_board' : b.kind === 'comp' ? 'sec_comp' : 'sec_piece');
 
 /** Los valores de una fila en todas las barras y la estadística de las medidas. */
 export function rowData(row: BarRow, bars: Bar[]): { cells: ReturnType<BarRow['value']>[]; st: E.LotStats } {
@@ -107,6 +107,20 @@ export const exportButtons = (attr: 'data-se' | 'data-fa'): string =>
   `<div class="row mt6"><button type="button" class="btn sm" ${attr}="copy">${T('sec_copy')}</button>
     <button type="button" class="btn sm" ${attr}="csv">CSV</button>
     <span class="secmsg" data-msg="${attr}" role="status"></span></div>`;
+
+/** Diseño, real y compensado de una misma medida, uno al lado del otro. Nada si
+ *  solo hay diseño: repetiría la cifra de arriba. */
+export function trioStats(bar: Bar, value: (b: Bar) => number | null, text: (v: number) => string): string {
+  const { design, real, comp } = trioOf(bar);
+  if (!real && !comp) return '';
+  const one = (cls: string, key: 'sec_design' | 'sec_real' | 'sec_comp', b: Bar | null): string => {
+    const v = b ? value(b) : null;
+    return `<div class="stat ${cls}" data-trio="${cls}"><div class="k">${T(key)}</div><div class="v">${v === null ? '—' : text(v)}</div>${
+      b && cls !== 'tdes' ? `<div class="trioof">${esc(b.name)}</div>` : ''}</div>`;
+  };
+  return `<div class="stats secstats trio" role="group" aria-label="${esc(T('sec_trio'))}">${
+    one('tdes', 'sec_design', design)}${one('treal', 'sec_real', real)}${one('tcomp', 'sec_comp', comp)}</div>`;
+}
 
 /** De qué barra son las cifras de arriba y del 3D. */
 export function barPicker(attr: 'data-sef' | 'data-faf'): string {
@@ -192,6 +206,7 @@ function card(s: E.StudySection, bar: Bar, on: boolean): string {
       ${stat(T('sec_pos'), val.v === null ? '—' : sgn(r.pos, 2))}
       ${stat(T('sec_neg'), val.v === null ? '—' : sgn(r.neg, 2))}
     </div>
+    ${trioStats(bar, b => sectionIn(b, s).v, v => `${sgn(v, 2)}°`)}
     ${notes}
     <div class="row">
       ${numField(`target:${s.id}`, s.target, T('sec_target'))}${numField(`tol:${s.id}`, s.tol, T('sec_tol'))}

@@ -25,6 +25,11 @@
 .secnum input.badcell{border-color:var(--bad)}
 .secgap{flex:1}
 .secstats{grid-template-columns:repeat(3,1fr);margin:0}
+.trio .stat{border-left:3px solid var(--nominal)}
+.trio .treal{border-left-color:var(--measured)}
+.trio .tcomp{border-left-color:var(--corrected)}
+.trioof{font-size:10px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.falist+.trio{margin-top:6px}
 .secnot{color:var(--warnTxt);border-left:3px solid var(--warnBd);padding-left:6px}
 input[type=text].secfac{width:52px;text-align:right}
 table.seccombos td{text-align:right}

@@ -78,8 +78,9 @@ const norm = (s: string): string =>
   s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 /** El nombre con el que una fórmula cita una barra. El tablero se llama como su
- *  diseño: lleva ' Δ' para distinguirlo. */
-export const barLabel = (b: Bar): string => (b.kind === 'board' ? b.name + ' Δ' : b.name);
+ *  diseño: lleva ' Δ' para distinguirlo. Lo compensado por
+ *  el reporte de una pieza, ' · comp'. */
+export const barLabel = (b: Bar): string => (b.kind === 'board' ? b.name + ' Δ' : b.kind === 'comp' ? b.name + ' · comp' : b.name);
 
 const ND: CellValue = { v: null, err: '#N/D' };
 const NOREF: CellValue = { v: null, err: '#REF!' };

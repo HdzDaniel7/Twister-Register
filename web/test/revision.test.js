@@ -2,9 +2,9 @@
 /** Lo que encontró la revisión del 2026-12-29: cada caso daba una cifra falsa.
  *      node test/revision.test.js        Sale con código 1 si algo falla. */
 import * as E from '../src/engine.ts';
-import { ST, V, loadModel, syncModel, addAngleDataset, syncPlan } from '../src/state.ts';
+import { ST, V, loadModel, syncModel, addAngleDataset, syncPlan, applyAngleRec } from '../src/state.ts';
 import { currentDoc, applyDoc, initHistory, commit, undo, redo, canRedo } from '../src/app/history.ts';
-import { studyBars, studyUI, shownBar, sectionIn, relIn, bendsMoved, mapDel } from '../src/studystate.ts';
+import { studyBars, studyUI, shownBar, trioOf, sectionIn, relIn, bendsMoved, mapDel } from '../src/studystate.ts';
 import { makeResolver } from '../src/sheetstate.ts';
 import { addReorderedVariant } from '../src/orderstate.ts';
 import { lvUI, lvContext, lvSuggest } from '../src/panels/study/levers.ts';
@@ -100,6 +100,20 @@ ok('coma dentro de función: se avisa', E.commaTrap('=MAX(90,91)') === '90,91' &
   ok('…y Caras también', near(rel.angle, 75, 1e-4), `ángulo=${rel.angle}`);
   const k = lvContext(ST.model);
   ok('…y Predicción parte de la pieza con la meta del diseño', k.src.ds === ST.datasets[0] && near(Math.abs(k.value), 75) && near(Math.abs(k.goal), 70));
+  const S0 = ST.ext.study.sections[0], val = b => (b ? Math.abs(sectionIn(b, S0).v) : null);
+  const t3 = trioOf(shownBar());
+  ok('trío: diseño 70, real 75, compensado 65', near(val(t3.design), 70) && near(val(t3.real), 75) && near(val(t3.comp), 65), [t3.design, t3.real, t3.comp].map(val).join(' '));
+  ok('la hoja puede citar lo compensado', near(Math.abs(cell('=SECCION("A";"REP · comp")').v), 65));
+  const v1 = ST.active, id = applyAngleRec(ST.datasets[0]);
+  ok('…y es lo mismo que el modelo que se crea', near(val(studyBars().find(b => b.key === 'b:' + id)), 65) && near(val(trioOf(shownBar()).comp), 65));
+  ST.datasets[0].visible = true;
+  const cols = trioOf(studyBars().find(b => b.key === 'b:' + id));
+  ok('mirando el modelo compensado, su diseño sigue siendo el nominal', near(val(cols.design), 70) && near(val(cols.comp), 65));
+  ST.variants = ST.variants.filter(v => v.id !== id); ST.active = v1; syncModel();
+  addAngleDataset('HUECO', [148, null, 131]);
+  const h3 = trioOf(shownBar());
+  ok('sin lectura: lo real falta y lo compensado deja ese doblez como estaba', sectionIn(h3.real, S0).v === null && near(val(h3.comp), 28 + 40), String(val(h3.comp)));
+  ST.datasets.pop(); ST.dsActive = ST.datasets[0].id;
   studyUI.bar = 'd:' + V().id;
   ok('el diseño se puede elegir a mano', near(sum(), 70)); studyUI.bar = '';
   ST.datasets.length = 0; ST.dsActive = null;
