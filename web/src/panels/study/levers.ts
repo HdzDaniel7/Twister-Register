@@ -11,20 +11,22 @@
 import * as E from '../../engine.ts';
 import { T } from '../../i18n.ts';
 import type { Model, Variant, Dataset } from '../../types.ts';
-import { ST, V, REF, nominalModel, boardModel } from '../../state.ts';
-import { sense, bendName, validOf } from '../../studystate.ts';
+import { ST, V, REF, nominalModel, boardModel, activeDataset } from '../../state.ts';
+import { sense, bendName, validOf, ownValues } from '../../studystate.ts';
 import { fx, esc, eyebrowH, sgn } from '../fmt.ts';
 import { parseDec } from '../angles.ts';
 
 /** Borrador de pantalla, fuera de `ST`. */
 export const lvUI: {
-  q: string; src: string; goal: string; max: string;
+  q: string;
+  /** forma de partida; '' = sin elegir: la pieza medida activa, o el diseño */
+  src: string; goal: string; max: string;
   /** doblez → false = no se puede mover */
   no: Record<number, boolean>;
   /** de qué pieza son esos bloqueos: en otra no dicen nada */
   noOf: string;
   note: string;
-} = { q: '', src: 'd', goal: '', max: '', no: {}, noOf: '', note: '' };
+} = { q: '', src: '', goal: '', max: '', no: {}, noOf: '', note: '' };
 
 export type Mag = {
   key: string; label: string; f: E.Quantity; angular: boolean; unit: string;
@@ -64,8 +66,6 @@ export function magnitudes(M: Model): Mag[] {
 /** El diseño de la barra activa, con los internos del plano donde se teclearon. */
 export const designModel = (): Model => E.planModel(nominalModel(), ST.plan);
 
-const hasDelta = (v: Variant): boolean => !!v.tailDelta || (v.deltas || []).some(d => Object.values(d).some(x => x));
-
 export type Src = {
   key: string; label: string;
   /** la forma sobre la que se mide */
@@ -77,7 +77,7 @@ export type Src = {
 export function sources(M: Model): Src[] {
   const v = V(), n = M.bends.length, d = designModel();
   const out: Src[] = [{ key: 'd', label: T('lvSrcDesign'), model: d, board: d, variant: v, ds: null }];
-  if (hasDelta(v)) {
+  if (ownValues(v)) {
     const b = E.effectiveModel(v);
     out.push({ key: 'b', label: T('lvSrcBoard').replace('{n}', v.name), model: b, board: b, variant: v, ds: null });
   }
@@ -104,7 +104,8 @@ export function lvContext(M: Model): Ctx {
   if (lvUI.noOf !== of) { if (lvUI.noOf) { lvUI.no = {}; lvUI.goal = ''; } lvUI.noOf = of; }
   const mags = magnitudes(M), srcs = sources(M);
   const mag = mags.find(x => x.key === lvUI.q) || mags[0];
-  const src = srcs.find(x => x.key === lvUI.src) || srcs[0];
+  const act = activeDataset();
+  const src = srcs.find(x => x.key === lvUI.src) || srcs.find(x => act && x.ds === act) || srcs[0];
   const designValue = mag.f(designModel());
   const typed = parseDec(lvUI.goal);
   const valid = src.ds ? validOf(src.ds) : null;

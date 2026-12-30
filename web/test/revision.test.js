@@ -4,7 +4,7 @@
 import * as E from '../src/engine.ts';
 import { ST, V, loadModel, syncModel, addAngleDataset, syncPlan } from '../src/state.ts';
 import { currentDoc, applyDoc, initHistory, commit, undo, redo, canRedo } from '../src/app/history.ts';
-import { studyBars, sectionIn, relIn, bendsMoved, mapDel } from '../src/studystate.ts';
+import { studyBars, studyUI, shownBar, sectionIn, relIn, bendsMoved, mapDel } from '../src/studystate.ts';
 import { makeResolver } from '../src/sheetstate.ts';
 import { addReorderedVariant } from '../src/orderstate.ts';
 import { lvUI, lvContext, lvSuggest } from '../src/panels/study/levers.ts';
@@ -89,5 +89,23 @@ ok('coma dentro de función: se avisa', E.commaTrap('=MAX(90,91)') === '90,91' &
 { loadModel(bar([30, 40])); lvContext(ST.model); lvUI.no = { 1: true }; lvUI.goal = '90';
   loadModel({ ...bar([30, 40, 50]), name: 'OTRA' }); lvContext(ST.model);
   ok('palancas: otra pieza no hereda bloqueos ni meta', !lvUI.no[1] && lvUI.goal === ''); }
+{ /* lo medido manda: con un reporte, el estudio no se queda en los nominales */
+  loadModel(bar([30, 40, 50])); studyUI.bar = ''; lvUI.src = ''; lvUI.q = 's:A'; ST.plan.nominal = [];
+  ST.ext.study.sections = [sec('A', [0, 1])];
+  const sum = () => Math.abs(sectionIn(shownBar(), ST.ext.study.sections[0]).v);
+  ok('sin pieza medida, el estudio da el diseño', shownBar().kind === 'design' && near(sum(), 70));
+  addAngleDataset('REP', [148, 137, 131]);
+  ok('con reporte, Secciones suma los ángulos REALES', shownBar().kind === 'meas' && near(sum(), 32 + 43), `suma=${sum()}`);
+  const rel = relIn(shownBar(), { leg: 0, face: 'T+' }, { leg: 2, face: 'T+' }).r;
+  ok('…y Caras también', near(rel.angle, 75, 1e-4), `ángulo=${rel.angle}`);
+  const k = lvContext(ST.model);
+  ok('…y Predicción parte de la pieza con la meta del diseño', k.src.ds === ST.datasets[0] && near(Math.abs(k.value), 75) && near(Math.abs(k.goal), 70));
+  studyUI.bar = 'd:' + V().id;
+  ok('el diseño se puede elegir a mano', near(sum(), 70)); studyUI.bar = '';
+  ST.datasets.length = 0; ST.dsActive = null;
+  ok('modelo igual a su plano: una sola barra', studyBars().length === 1);
+  syncPlan(3); ST.plan.nominal[0] = 145;
+  const own = studyBars().find(b => b.kind === 'board');
+  ok('ángulos escritos en Modelar distintos del plano: se pueden medir', !!own && near(Math.abs(sectionIn(own, ST.ext.study.sections[0]).v), 70)); }
 console.log(fails ? `\n${fails} FALLAS` : '\ntodas las pruebas pasaron');
 process.exit(fails ? 1 : 0);

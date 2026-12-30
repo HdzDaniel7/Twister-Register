@@ -13,7 +13,7 @@ import * as E from './engine.ts';
 import type { FaceId, PairShow, PlaneRef, Sense, Study } from './engine.ts';
 import { T } from './i18n.ts';
 import type { Dataset, Model, Variant } from './types.ts';
-import { ST, V, REF } from './state.ts';
+import { ST, V, REF, activeDataset } from './state.ts';
 
 export type BarKind = 'design' | 'board' | 'meas';
 /** Una barra que se puede medir con las definiciones del estudio. */
@@ -28,8 +28,14 @@ export type Bar = {
   design: Model;
 };
 
-const hasDelta = (v: Variant): boolean =>
-  !!v.tailDelta || (v.deltas || []).some(d => Object.values(d).some(x => typeof x === 'number' && x !== 0));
+/** ¿Los valores del modelo dicen otra cosa que su diseño? Por un Δ, o porque los
+ *  ángulos escritos en Modelar no son los del plano: ahí el plano manda en el
+ *  diseño, y sin esta segunda barra lo escrito no se podría medir. */
+export function ownValues(v: Variant): boolean {
+  if (v.tailDelta || (v.deltas || []).some(d => Object.values(d).some(x => typeof x === 'number' && x !== 0))) return true;
+  const plan = E.planModel(v.base, ST.plan).bends;
+  return v.base.bends.some((b, i) => Math.abs(b.angle - plan[i].angle) > 1e-6);
+}
 
 /** Qué dobleces de una pieza medida son dato. En una nube, todos. */
 export function validOf(ds: Dataset): boolean[] | null {
@@ -43,12 +49,12 @@ export function barOfVariant(v: Variant, board = false): Bar {
            model: board ? E.straightModel(E.effectiveModel(v)) : E.planModel(v.base, ST.plan), valid: null, design: v.base };
 }
 /** Todas las barras del documento: el diseño de cada modelo, su tablero si
- *  tiene Δ, y las piezas medidas. La activa va primero. */
+ *  dice otra cosa (`ownValues`), y las piezas medidas. La activa va primero. */
 export function studyBars(): Bar[] {
   const act = V(), out: Bar[] = [];
   for (const v of [act, ...ST.variants.filter(x => x !== act)]) {
     out.push(barOfVariant(v));
-    if (hasDelta(v)) out.push(barOfVariant(v, true));
+    if (ownValues(v)) out.push(barOfVariant(v, true));
   }
   for (const ds of ST.datasets) {
     out.push({ key: 'm:' + ds.id, kind: 'meas', name: ds.name, color: ds.color,
@@ -117,7 +123,7 @@ export const studyUI: {
   pick: 'a' | 'b' | null;
   /** la cara bajo el cursor o recién tocada */
   hover: PlaneRef | null;
-  /** barra en la que se mira el 3D del estudio; '' = el diseño activo */
+  /** barra elegida en «Cifras de»; '' = sin elegir (ver `shownBar`) */
   bar: string;
   /** las dos caras que se están midiendo: A es la referencia */
   a: PlaneRef | null; b: PlaneRef | null;
@@ -130,8 +136,14 @@ export const studyUI: {
 } = { sec: '', pair: '', pick: null, hover: null, bar: '', a: null, b: null, next: 'a',
       show: 'angle', name: '', target: '', tol: '', range: {} };
 
-/** La barra cuyas cifras se enseñan arriba y en el 3D. */
-export const shownBar = (): Bar => barByKey(studyUI.bar) || studyBars()[0];
+/** La barra cuyas cifras se enseñan arriba y en el 3D: la elegida; sin elegir, la
+ *  pieza MEDIDA activa —quien tiene un reporte estudia lo que salió, no el
+ *  dibujo— y solo si no hay ninguna que case, el diseño. */
+export function shownBar(): Bar {
+  const ds = activeDataset(), bars = studyBars();
+  const meas = ds && bars.find(b => b.key === 'm:' + ds.id);
+  return bars.find(b => b.key === studyUI.bar) || (meas && fits(meas) ? meas : bars[0]);
+}
 
 /** «T3»: el tramo recto número 3 (1 = entrada). */
 export const legShort = (leg: number): string => `${T('fac_leg')}${leg + 1}`;

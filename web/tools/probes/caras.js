@@ -4,7 +4,7 @@ const caE = () => window.BARCOMP.E;
 const caOk = (c, what) => { if (!c) throw new Error(what); };
 const caStudy = () => S().ext.study;
 const caOpen = tab => { if (S().mode !== 'study') click('[data-md="study"]'); click(`#tabs [data-t="${tab}"]`); };
-const caReset = () => { S().ext.study = caE().normStudy(null, S().model.bends.length); Object.assign(caB().studyUI, { sec: '', pair: '', pick: null, bar: '', a: null, b: null, next: 'a', show: 'angle', name: '', target: '', tol: '', range: {} }); };
+const caReset = () => { S().ext.study = caE().normStudy(null, S().model.bends.length); Object.assign(caB().studyUI, { sec: '', pair: '', pick: null, bar: 'd:' + S().active, a: null, b: null, next: 'a', show: 'angle', name: '', target: '', tol: '', range: {} }); };
 
 step('caras/secciones: tocar fichas suma, resta y quita, y la suma es la del motor', () => {
   caReset(); caOpen('ssec');

@@ -112,7 +112,8 @@ export const exportButtons = (attr: 'data-se' | 'data-fa'): string =>
 export function barPicker(attr: 'data-sef' | 'data-faf'): string {
   const cur = shownBar().key;
   return `<label class="row secpick"><span>${T('sec_from')}</span><select ${attr}="bar">${studyBars().map(b =>
-    `<option value="${b.key}" ${b.key === cur ? 'selected' : ''}>${esc(b.name)} — ${kindName(b)}</option>`).join('')}</select></label>`;
+    `<option value="${b.key}" ${b.key === cur ? 'selected' : ''}>${esc(b.name)} — ${kindName(b)}</option>`).join('')}</select></label>${
+    shownBar().kind === 'design' ? `<div class="hintline" data-secdesign>${T(ST.datasets.length ? 'sec_isDesign' : 'sec_noPiece')}</div>` : ''}`;
 }
 
 /* ----------------------------------------------------------- sentidos ---- */

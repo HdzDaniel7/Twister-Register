@@ -22,6 +22,12 @@ En el teléfono, Estudio se abre desde ☰.
 
 ## Estudio
 
+**De dónde salen los ángulos.** Si hay una pieza medida, Relaciones y «Qué doblez mover» usan
+los ángulos **reales** del reporte de la pieza activa. Arriba, en «Cifras de», se cambia a otra
+pieza, al diseño o al tablero; cuando son los nominales, la pantalla lo dice. Si falta la lectura
+de un doblez, la suma que lo usa sale «—»: no se rellena con el nominal. En la Hoja, una fórmula
+sin nombre de barra sigue leyendo el diseño: escriba el de la pieza, `=SECCION("A";"mi pieza")`.
+
 ### Secciones
 Una sección es un grupo de dobleces que usted elige, seguidos o salteados, y que se suman
 con signo.

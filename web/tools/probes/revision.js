@@ -37,6 +37,26 @@
     caReset(); redo();
   });
 
+  step('estudio: con un reporte, Relaciones abre en la pieza medida y lo dice si es el diseño', () => {
+    const undo = JSON.parse(JSON.stringify(B.saveDoc())), n0 = S().datasets.length;
+    click('[data-md="meas"]');
+    B.angUI.method = 'angles'; B.angUI.draft = B.E.internalAngles(S().model).map(a => a - 2);
+    B.angUI.name = 'REAL'; B.angUI.rep = -1; S().dsActive = null; B.renderAll();
+    click('[data-a="angnew"]');
+    must(S().datasets.length === n0 + 1, 'no se creó la pieza');
+    const ds = S().datasets[n0];
+    try {
+      for (const [tab, at] of [['ssec', 'data-sef'], ['sface', 'data-faf']]) {
+        caReset(); caOpen(tab); redo();
+        const sel = () => q(`#panes [${at}="bar"]`);
+        must(sel().value === 'm:' + ds.id, tab + ' abre en ' + sel().value);
+        must(!document.querySelector('#panes [data-secdesign]'), tab + ': aviso de diseño sobre la pieza');
+        setval(`#panes [${at}="bar"]`, 'd:' + S().active);
+        must(q('#panes [data-secdesign]'), tab + ': sin aviso de que son nominales');
+      }
+    } finally { B.loadDoc(B.E.fromDoc(undo)); caReset(); redo(); }
+  });
+
   step('revisión: los botones de la hoja devuelven el teclado, y Esc-Tab la suelta', () => {
     S().ext.sheets.length = 0; caOpen('sheet'); B.renderAll();
     const f = () => document.activeElement?.dataset?.shf === 'cell' || document.activeElement?.hasAttribute('data-shgrid');
